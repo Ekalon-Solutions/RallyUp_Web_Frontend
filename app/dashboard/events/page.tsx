@@ -61,19 +61,6 @@ function EventsPageContent() {
   const [cancelTarget, setCancelTarget] = useState<{ event: Event; intent: EventCancelIntent } | null>(null)
   const [cancelLoading, setCancelLoading] = useState(false)
 
-  const fetchSeqRef = useRef(0)
-
-  // ponytail: debounce keystrokes; seq guard drops out-of-order responses
-  useEffect(() => {
-    const t = setTimeout(() => {
-      fetchEvents()
-      if (user && !isAdmin) {
-        fetchUserRegistrations()
-      }
-    }, searchTerm ? 300 : 0)
-    return () => clearTimeout(t)
-  }, [searchTerm, categoryFilter, statusFilter, timeFilter, user, isAdmin, clubId, tab])
-
   useEffect(() => {
     if (!clubId) return
     // Public endpoint: the authed one 403s for admins whose club access isn't on `club`/`clubs`.
@@ -159,13 +146,9 @@ function EventsPageContent() {
     }
   }
 
-  const handleCancelEvent = async (event: Event, mode: 'cancel' | 'cancel_refund') => {
-    const what = mode === 'cancel_refund'
-      ? `Cancel "${event.title}" AND refund every unscanned ticket in full? Platform and gateway fees will be charged to the club. This cannot be undone.`
-      : `Cancel "${event.title}"? All unscanned tickets will be cancelled (no refunds issued yet). This cannot be undone.`
-    if (!confirm(what)) return
+  const handleCancelEvent = async (event: Event, mode: 'cancel' | 'cancel_refund', reason?: string) => {
     try {
-      const response = await apiClient.cancelEvent(event._id, mode)
+      const response = await apiClient.cancelEvent(event._id, mode, reason)
       if (response.success) {
         const d = response.data?.data
         const failed = d?.refunds?.failed ?? 0
@@ -180,8 +163,21 @@ function EventsPageContent() {
     }
   }
 
+  const confirmCancelDialog = async ({ mode, reason }: { mode?: 'cancel' | 'cancel_refund'; reason?: string }) => {
+    if (!cancelTarget) return
+    const { event, intent } = cancelTarget
+    setCancelLoading(true)
+    try {
+      if (intent.kind === 'delete') await handleDeleteEvent(event._id)
+      else if (intent.kind === 'refund_all') await handleRefundAll(event)
+      else await handleCancelEvent(event, mode ?? intent.mode, reason)
+    } finally {
+      setCancelLoading(false)
+      setCancelTarget(null)
+    }
+  }
+
   const handleRefundAll = async (event: Event) => {
-    if (!confirm(`Refund every unrefunded ticket for "${event.title}" in full? Platform and gateway fees will be charged to the club.`)) return
     try {
       const response = await apiClient.refundAllEventTickets(event._id)
       if (response.success) {
@@ -321,7 +317,6 @@ function EventsPageContent() {
             open={Boolean(cancelTarget)}
             onOpenChange={(o) => { if (!o) setCancelTarget(null) }}
             eventTitle={cancelTarget?.event.title ?? ''}
-            venues={cancelTarget?.event.venues}
             intent={cancelTarget?.intent ?? null}
             loading={cancelLoading}
             onConfirm={confirmCancelDialog}
@@ -691,14 +686,14 @@ function EventsPageContent() {
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       disabled={Boolean(event.cancellation)}
-                                      onClick={() => handleCancelEvent(event, 'cancel')}
+                                      onClick={() => setCancelTarget({ event, intent: { kind: 'cancel', mode: 'cancel' } })}
                                     >
                                       <XOctagon className="w-4 h-4 mr-2" />
                                       Cancel Venue/Event
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       disabled={event.cancellation?.status === 'refunded'}
-                                      onClick={() => event.cancellation ? handleRefundAll(event) : handleCancelEvent(event, 'cancel_refund')}
+                                      onClick={() => setCancelTarget({ event, intent: event.cancellation ? { kind: 'refund_all' } : { kind: 'cancel', mode: 'cancel_refund' } })}
                                     >
                                       <RotateCcw className="w-4 h-4 mr-2" />
                                       {event.cancellation ? 'Process Refund for All Tickets' : 'Cancel and Refund All Tickets'}
@@ -742,9 +737,6 @@ function EventsPageContent() {
                                       <BarChart3 className="w-4 h-4 mr-2" />
                                       Refund Report
                                     </DropdownMenuItem>
-                                    </>
-                                    )}
-                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => setCancelTarget({ event, intent: { kind: 'delete' } })}>
                                       <Trash2 className="w-4 h-4 mr-2" />
                                       Delete
