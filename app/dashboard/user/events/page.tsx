@@ -198,6 +198,50 @@ function AttendanceMarker({
   );
 }
 
+const REFUND_STATUS_LABEL: Record<string, { label: string; className: string }> = {
+  requested: { label: "Pending", className: "bg-yellow-50 text-yellow-700 border-yellow-200" },
+  processed: { label: "Processed", className: "bg-green-50 text-green-700 border-green-200" },
+  failed: { label: "Failed — club notified", className: "bg-red-50 text-red-700 border-red-200" },
+};
+
+/** One line per registration that has tickets in a refund state, so members can see
+ *  Pending / Processed / Failed even after the event drops off the public list. */
+function TicketRefundStatusCard({ rows }: { rows: any[] }) {
+  const items = rows.flatMap((row) => {
+    const attendees: any[] = row?.registration?.attendees || [];
+    const counts: Record<string, number> = {};
+    for (const a of attendees) if (REFUND_STATUS_LABEL[a?.refundStatus]) counts[a.refundStatus] = (counts[a.refundStatus] || 0) + 1;
+    if (!Object.keys(counts).length) return [];
+    return [{ key: `${row.eventId}-${row.registration?.registrationId || ""}`, title: row.eventTitle, startTime: row.eventStartTime, counts }];
+  });
+  if (!items.length) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Ticket refunds</CardTitle>
+        <CardDescription>Refunds take 5-7 working days to reach your original payment method.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        {items.map((it) => (
+          <div key={it.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="min-w-0">
+              <div className="font-medium truncate">{it.title}</div>
+              {it.startTime && <div className="text-xs text-muted-foreground">{new Date(it.startTime).toLocaleDateString()}</div>}
+            </div>
+            <div className="flex gap-1">
+              {Object.entries(it.counts).map(([status, n]) => (
+                <Badge key={status} variant="outline" className={REFUND_STATUS_LABEL[status].className}>
+                  {n} {n === 1 ? "ticket" : "tickets"} · {REFUND_STATUS_LABEL[status].label}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 function UserEventsPageInner() {
   const { user } = useAuth() as { user: UserInterface };
   const { socket } = useSocket();
@@ -244,8 +288,11 @@ function UserEventsPageInner() {
   const [showVenueTierCartModal, setShowVenueTierCartModal] = useState(false);
   const [venueTierEvent, setVenueTierEvent] = useState<Event | null>(null);
   const [userRegistrations, setUserRegistrations] = useState<Map<string, any>>(new Map());
-  const validatedWaitlistLinkRef = useRef<string | null>(null);
-  const handledRefundLinkRef = useRef<string | null>(null);
+  // Raw rows from /my-registrations — cancelled events drop out of the public list, so ticket
+  // refund status is shown from here rather than from the event cards.
+  const [registrationRows, setRegistrationRows] = useState<any[]>([]);
+
+
   useEffect(() => {
     fetchEvents();
     if (user) {
@@ -360,6 +407,7 @@ function UserEventsPageInner() {
           registrationsMap.set(String(reg.eventId), reg.registration);
         });
         setUserRegistrations(registrationsMap);
+        setRegistrationRows(response.data);
       }
     } catch (error) {
       console.error("Failed to fetch user registrations:", error);
@@ -950,33 +998,10 @@ function UserEventsPageInner() {
                 }
               </div>
             </div>
-            <div
-              className="flex flex-wrap gap-2"
-              role="tablist"
-              aria-label="Event status">
-              {(Object.keys(tabLabels) as EventTab[]).map((tab) => {
-                const isActive = activeTab === tab;
-                return (
-                  <Button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    variant="outline"
-                    onClick={() => setActiveTab(tab)}
-                    className={`h-10 rounded-full px-5 font-medium shadow-none ${
-                      isActive && tab === "upcoming"
-                        ? "border-[#42dc79] bg-[#42dc79] text-white hover:bg-[#35c96c] hover:text-white"
-                        : isActive && tab === "past"
-                          ? "border-[#b8cbb7] bg-[#b8cbb7] text-white hover:bg-[#aabda9] hover:text-white"
-                          : isActive && tab === "canceled"
-                            ? "border-[#f04c28] bg-[#f04c28] text-white hover:bg-[#dc4020] hover:text-white"
-                            : "bg-background text-foreground hover:bg-muted"
-                    }`}>
-                    {tabLabels[tab]}
-                  </Button>
-                );
-              })}
+            <TicketRefundStatusCard rows={registrationRows} />
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-semibold">Upcoming Events</h2>
+              <Badge variant="outline">{upcomingEvents.length} events</Badge>
             </div>
 
             <div className="flex items-center justify-between">
