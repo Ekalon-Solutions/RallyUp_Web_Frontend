@@ -2898,74 +2898,15 @@ class ApiClient {
     return this.request(`/events/${eventId}/refund-policy/history?limit=${limit}`);
   }
 
-  async cancelEvent(id: string, mode: 'cancel' | 'cancel_refund', reason?: string, venueIds?: string[], refundBasis: 'policy' | 'full' = 'policy'): Promise<ApiResponse<{
+  async cancelEvent(id: string, mode: 'cancel' | 'cancel_refund', reason?: string): Promise<ApiResponse<{
     message: string;
-    data: { ticketsCancelled: number; pendingCancelled: number; urgent: boolean; venueIds: string[] | null; refunds: { processed: number; failed: number } | null; cancellation: Event['cancellation'] };
+    data: { ticketsCancelled: number; pendingCancelled: number; urgent: boolean; refunds: { processed: number; failed: number } | null; cancellation: Event['cancellation'] };
   }>> {
-    return this.request(`/events/${id}/cancel`, { method: 'POST', body: JSON.stringify({ mode, reason, venueIds, refundBasis }) });
+    return this.request(`/events/${id}/cancel`, { method: 'POST', body: JSON.stringify({ mode, reason }) });
   }
 
-  async refundAllEventTickets(id: string, refundBasis: 'policy' | 'full' = 'policy'): Promise<ApiResponse<{ message: string; data: { processed: number; failed: number; skipped: number; status: 'cancelled' | 'refunded' } }>> {
-    return this.request(`/events/${id}/refund-all`, { method: 'POST', body: JSON.stringify({ refundBasis }) });
-  }
-
-  async publishEvent(id: string): Promise<ApiResponse<{ message: string; event: Event }>> {
-    return this.patch(`/events/${id}/publish`)
-  }
-
-  async closeEvent(id: string): Promise<ApiResponse<{ message: string; event: Event }>> {
-    return this.patch(`/events/${id}/close`)
-  }
-
-  // ---- Donations ----
-
-  async getDonationConfig(clubId: string, eventId?: string): Promise<ApiResponse<{
-    clubName: string; kind: 'monetary' | 'items'; currency: string; minAmount: number; presetAmounts: number[]
-    feeHandlingType?: 'pass_to_buyer' | 'absorb'; platformFeePercent?: number
-  }>> {
-    return this.get(`/donations/public/${clubId}/config`, { params: eventId ? { eventId } : undefined })
-  }
-
-  async createDonationOrder(payload: {
-    clubId: string; eventId?: string; amount: number; donor: { name?: string; email?: string; phone?: string }
-  }): Promise<ApiResponse<{ donationId: string; razorpayOrderId: string; keyId: string; amount: number; currency: string; clubName: string }>> {
-    return this.post('/donations/order', payload)
-  }
-
-  async verifyDonation(payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<ApiResponse<{ success: boolean; donationId: string; amount: number; currency: string }>> {
-    return this.post('/donations/verify', payload)
-  }
-
-  async getDonationStatus(donationId: string): Promise<ApiResponse<{ status: 'pending' | 'paid' | 'pledged' | 'cancelled'; amount?: number; currency?: string }>> {
-    return this.get(`/donations/status/${donationId}`)
-  }
-
-  async createItemPledge(payload: {
-    clubId: string; eventId: string; items: { name: string; quantity: number }[];
-    dropOffMethod: 'location' | 'next_event' | 'pickup'; pickupAddress?: string;
-    preferredSlot?: { day: number }; donor: { name?: string; email?: string; phone?: string }
-  }): Promise<ApiResponse<{ success: boolean; pledgeId: string }>> {
-    return this.post('/donations/pledge', payload)
-  }
-
-  async getClubDonations(clubId: string, eventId?: string): Promise<ApiResponse<{ donations: DonationRecord[]; totalRaised: number; count: number }>> {
-    return this.get('/donations/club', { params: { clubId, ...(eventId ? { eventId } : {}) } })
-  }
-
-  async validateFeeWaiver(code: string, clubId?: string): Promise<ApiResponse<{ code: string; percentOff: number }>> {
-    return this.get('/donations/waivers/validate', { params: { code, ...(clubId ? { clubId } : {}) } })
-  }
-
-  async getFeeWaivers(): Promise<ApiResponse<PlatformFeeWaiver[]>> {
-    return this.get('/donations/waivers')
-  }
-
-  async createFeeWaiver(payload: { code: string; percentOff: number; clubId?: string; maxUses?: number; expiresAt?: string }): Promise<ApiResponse<PlatformFeeWaiver>> {
-    return this.post('/donations/waivers', payload)
-  }
-
-  async setFeeWaiverActive(id: string, isActive: boolean): Promise<ApiResponse<PlatformFeeWaiver>> {
-    return this.patch(`/donations/waivers/${id}`, { isActive })
+  async refundAllEventTickets(id: string): Promise<ApiResponse<{ message: string; data: { processed: number; failed: number; skipped: number; status: 'cancelled' | 'refunded' } }>> {
+    return this.request(`/events/${id}/refund-all`, { method: 'POST' });
   }
 
   async toggleEventStatus(id: string, isActive: boolean): Promise<ApiResponse<{ message: string; event: Event }>> {

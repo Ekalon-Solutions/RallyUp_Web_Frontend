@@ -6,10 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Calendar, Search, MoreHorizontal, Edit, Copy, Trash2, MapPin, Clock, Users, Filter, Ban, CheckCircle, Radio, ScanLine, ShieldCheck, ShieldOff, BarChart3, XOctagon, RotateCcw, ChevronDown, Send, Lock, HandHeart, Ticket, Award } from "lucide-react"
-import Link from "next/link"
-import { listingEditHref, listingPublicHref, listingTypeLabel, listingTypeOf } from "@/lib/listings"
-import { money } from "@/components/listings/listing-preview"
+import { Calendar, Search, MoreHorizontal, Edit, Copy, Trash2, MapPin, Clock, Users, Plus, Filter, Ban, CheckCircle, Radio, ScanLine, ShieldCheck, ShieldOff, BarChart3, XOctagon, RotateCcw } from "lucide-react"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { EventRegistrationModal } from "@/components/modals/event-registration-modal"
@@ -162,15 +159,18 @@ function EventsPageContent() {
     }
   }
 
-  const handleCancelEvent = async (event: Event, mode: 'cancel' | 'cancel_refund', reason?: string, venueIds?: string[], refundBasis: 'policy' | 'full' = 'policy') => {
+  const handleCancelEvent = async (event: Event, mode: 'cancel' | 'cancel_refund') => {
+    const what = mode === 'cancel_refund'
+      ? `Cancel "${event.title}" AND refund every unscanned ticket in full? Platform and gateway fees will be charged to the club. This cannot be undone.`
+      : `Cancel "${event.title}"? All unscanned tickets will be cancelled (no refunds issued yet). This cannot be undone.`
+    if (!confirm(what)) return
     try {
-      const response = await apiClient.cancelEvent(event._id, mode, reason, venueIds, refundBasis)
+      const response = await apiClient.cancelEvent(event._id, mode)
       if (response.success) {
         const d = response.data?.data
         const failed = d?.refunds?.failed ?? 0
-        const what = d?.venueIds ? 'Venue' : 'Event'
-        if (failed > 0) toast.warning(`${what} cancelled — ${failed} refund(s) failed at the gateway. See refund requests.`)
-        else toast.success(mode === 'cancel_refund' ? `${what} cancelled and refunds processed` : `${what} cancelled`)
+        if (failed > 0) toast.warning(`Event cancelled — ${failed} refund(s) failed at the gateway. See refund requests.`)
+        else toast.success(mode === 'cancel_refund' ? 'Event cancelled and refunds processed' : 'Event cancelled')
         fetchEvents()
       } else {
         toast.error(response.error || 'Failed to cancel event')
@@ -180,23 +180,10 @@ function EventsPageContent() {
     }
   }
 
-  const confirmCancelDialog = async ({ mode, reason, venueIds, refundBasis }: { mode?: 'cancel' | 'cancel_refund'; reason?: string; venueIds?: string[]; refundBasis?: 'policy' | 'full' }) => {
-    if (!cancelTarget) return
-    const { event, intent } = cancelTarget
-    setCancelLoading(true)
+  const handleRefundAll = async (event: Event) => {
+    if (!confirm(`Refund every unrefunded ticket for "${event.title}" in full? Platform and gateway fees will be charged to the club.`)) return
     try {
-      if (intent.kind === 'delete') await handleDeleteEvent(event._id)
-      else if (intent.kind === 'refund_all') await handleRefundAll(event, refundBasis)
-      else await handleCancelEvent(event, mode ?? intent.mode, reason, venueIds, refundBasis)
-    } finally {
-      setCancelLoading(false)
-      setCancelTarget(null)
-    }
-  }
-
-  const handleRefundAll = async (event: Event, refundBasis: 'policy' | 'full' = 'policy') => {
-    try {
-      const response = await apiClient.refundAllEventTickets(event._id, refundBasis)
+      const response = await apiClient.refundAllEventTickets(event._id)
       if (response.success) {
         const d = response.data?.data
         if (d?.failed) toast.warning(`${d.processed} refunded, ${d.failed} failed at the gateway. See refund requests.`)
@@ -208,13 +195,6 @@ function EventsPageContent() {
     } catch {
       toast.error('Error processing refunds')
     }
-  }
-
-  const handleLifecycle = async (event: Event, action: "publish" | "close") => {
-    const res = action === "publish" ? await apiClient.publishEvent(event._id) : await apiClient.closeEvent(event._id)
-    if (!res.success) return void toast.error(res.message || res.error || `Failed to ${action}`)
-    toast.success(action === "publish" ? `"${event.title}" is live` : `"${event.title}" closed — existing entries are kept`)
-    fetchEvents()
   }
 
   const handleToggleStatus = async (eventId: string, currentStatus: boolean) => {
@@ -626,13 +606,9 @@ function EventsPageContent() {
                           <TableCell>
                             <div className="flex flex-col gap-1">
                               {event.cancellation ? (
-                                <Badge variant="destructive" className={`${PILL} w-28`}>{event.cancellation.status === 'refunded' ? 'Cancelled · Refunded' : 'Cancelled'}</Badge>
-                              ) : isDraft ? (
-                                <Badge variant="outline" className={`${PILL} w-28`}>Draft</Badge>
-                              ) : isClosed ? (
-                                <Badge variant="secondary" className={`${PILL} w-28`}>Closed</Badge>
+                                <Badge variant="destructive">{event.cancellation.status === 'refunded' ? 'Cancelled · Refunded' : 'Cancelled'}</Badge>
                               ) : !event.isActive && (
-                                <Badge variant="secondary" className={`${PILL} w-28`}>Inactive</Badge>
+                                <Badge variant="secondary">Inactive</Badge>
                               )}
                               {!isDraft && !isClosed && event.startTime && (() => {
                                 const now = new Date()
@@ -713,27 +689,21 @@ function EventsPageContent() {
                                       <ScanLine className="w-4 h-4 mr-2" />
                                       Scan QR
                                     </DropdownMenuItem>
-                                    {!isDraft && (
-                                    <>
                                     <DropdownMenuItem
-                                      disabled={!canEditEvents || Boolean(event.cancellation)}
-                                      onClick={() => setCancelTarget({ event, intent: { kind: 'cancel', mode: 'cancel' } })}
+                                      disabled={Boolean(event.cancellation)}
+                                      onClick={() => handleCancelEvent(event, 'cancel')}
                                     >
                                       <XOctagon className="w-4 h-4 mr-2" />
                                       Cancel Venue/Event
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                      disabled={!canEditEvents || event.cancellation?.status === 'refunded'}
-                                      onClick={() => setCancelTarget({ event, intent: event.cancellation ? { kind: 'refund_all' } : { kind: 'cancel', mode: 'cancel_refund' } })}
+                                      disabled={event.cancellation?.status === 'refunded'}
+                                      onClick={() => event.cancellation ? handleRefundAll(event) : handleCancelEvent(event, 'cancel_refund')}
                                     >
                                       <RotateCcw className="w-4 h-4 mr-2" />
                                       {event.cancellation ? 'Process Refund for All Tickets' : 'Cancel and Refund All Tickets'}
                                     </DropdownMenuItem>
-                                    </>
-                                    )}
-                                    </>
-                                    )}
-                                    {canEditEvents && !event.cancellation && !isDraft && !isClosed && (
+                                    {!event.cancellation && (
                                     <DropdownMenuItem onClick={() => handleToggleStatus(event._id, event.isActive)}>
                                       {event.isActive ? (
                                         <>
@@ -748,9 +718,6 @@ function EventsPageContent() {
                                       )}
                                     </DropdownMenuItem>
                                     )}
-                                    {!isDonation && (
-                                    <>
-                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => { setRefundPolicyEvent(event); setRefundPolicyModalOpen(true) }}>
                                       {event.isRefundAllowed !== false && event.is_refund_allowed !== false ? (
                                         <>
