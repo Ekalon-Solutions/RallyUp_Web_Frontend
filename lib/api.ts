@@ -6744,9 +6744,17 @@ class ApiClient {
       planId?: string;
     } | null;
   }>> {
+    const verifiedPhone = typeof window !== 'undefined' ? sessionStorage.getItem('rallyup_guest_verified_phone') : null;
+    const suppliedPhone = data.phone?.replace(/\D/g, '');
+    const guestVerificationToken = verifiedPhone && suppliedPhone === verifiedPhone && typeof window !== 'undefined'
+      ? sessionStorage.getItem('rallyup_guest_verification_token')
+      : null;
+    const countryCode = typeof window !== 'undefined'
+      ? sessionStorage.getItem('rallyup_guest_verified_country_code') || data.countryCode
+      : data.countryCode;
     return this.request('/coupons/highest-eligible', {
       method: 'POST',
-      body: JSON.stringify({ ...data, ...this.guestPhoneProof(data.phone, data.countryCode) }),
+      body: JSON.stringify({ ...data, countryCode, guestVerificationToken }),
     });
   }
 

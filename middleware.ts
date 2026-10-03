@@ -87,17 +87,11 @@ function getClientIp(request: NextRequest): string | null {
 }
 
 async function checkRateLimit(
-  ip: string | null,
+  ip: string,
   bucket: keyof typeof RATE_LIMITS,
 ): Promise<{ allowed: boolean; retryAfterMs: number }> {
   const { windowMs, maxRequests } = RATE_LIMITS[bucket]
-  // Never merge unrelated visitors into a single "unknown" bucket. Hosting
-  // platforms normally provide one of the trusted forwarding headers above.
-  if (!ip) return { allowed: true, retryAfterMs: windowMs }
-
-  // Version the namespace so a deploy is not held hostage by stale counters
-  // created before the expiry-repair logic was added.
-  const result = await checkDistributedRateLimit(`web:v2:${bucket}:${ip}`, windowMs, maxRequests)
+  const result = await checkDistributedRateLimit(`web:${bucket}:${ip}`, windowMs, maxRequests)
   return { allowed: result.allowed, retryAfterMs: result.retryAfterMs }
 }
 
@@ -269,11 +263,6 @@ export async function middleware(request: NextRequest) {
     return finalize(applySecurityHeaders(pass(), pathname))
   }
 
-  // Public pages + static assets skip bot checks and rate limiting entirely.
-  if (PUBLIC_BYPASS_PATHS.has(pathname) || isStaticOrInternalPath(pathname)) {
-    return finalize(applySecurityHeaders(pass(), pathname))
-  }
-
   const challengeSecret = process.env.CHALLENGE_COOKIE_SECRET?.trim()
   const browserVerified = challengeSecret
     ? await verifyBrowserCookie(request.cookies.get(VERIFIED_COOKIE)?.value, challengeSecret)
@@ -288,11 +277,8 @@ export async function middleware(request: NextRequest) {
     return finalize(NextResponse.redirect(new URL('/challenge', request.url)))
   }
 
-  {
-    const dash = isDashboardPath(pathname)
-    const bucket = isNextJsNavigationRequest(request)
-      ? (dash ? 'rscDashboard' : 'rsc')
-      : (dash ? 'dashboard' : 'default')
+  if (!isNextJsNavigationRequest(request)) {
+    const bucket = isDashboardPath(pathname) ? 'dashboard' : 'default'
     const limit = await checkRateLimit(ip, bucket)
     if (!limit.allowed) {
       const retryAfterSec = Math.max(1, Math.ceil(limit.retryAfterMs / 1000))
