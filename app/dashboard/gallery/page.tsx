@@ -350,6 +350,17 @@ export default function GalleryManagementPage() {
     document.body.appendChild(script)
   }, [])
 
+  useEffect(() => {
+    if (!clubId) return
+    const token = localStorage.getItem('token')
+    fetch(`/api/razorpay/plans?clubId=${encodeURIComponent(clubId)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((r) => r.json())
+      .then((d) => { if (d.plans) setRazorpayPlans(d.plans) })
+      .catch(() => {})
+  }, [clubId])
+
   const loadData = async () => {
     try {
       setLoading(true)
@@ -636,8 +647,7 @@ export default function GalleryManagementPage() {
           "Content-Type": "application/json",
           ...(localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {}),
         },
-        // The server maps (storageGb, billingCycle) to the Razorpay plan itself.
-        body: JSON.stringify({ billingCycle: plan, storageGb, clubId }),
+        body: JSON.stringify({ planId: matchedPlan.id, billingCycle: plan, storageGb, clubId }),
       })
       const subData = await subRes.json()
       if (!subRes.ok || !subData.subscriptionId) {

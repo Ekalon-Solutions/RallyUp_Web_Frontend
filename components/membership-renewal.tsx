@@ -296,9 +296,9 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
                             />
                             <Button type="button" size="sm" disabled={reserving} onClick={async () => {
                               if (!redeemPoints || redeemPoints <= 0) { toast.error('Enter points to redeem'); return }
-                              if (!clubId) { toast.error('No active club selected'); return }
                               setReserving(true)
                               try {
+                                const clubId = (user as any)?.memberships?.[0]?.club_id?._id || (user as any)?.club
                                 const resp = await apiClient.createReservation(redeemPoints, clubId)
                                 if (resp.success) {
                                   const payload = (resp.data as any)?.data ?? resp.data
@@ -315,7 +315,7 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
                             </Button>
                             <Button type="button" variant="ghost" onClick={async () => {
                               if (reservationToken) {
-                                try { await apiClient.cancelReservation(reservationToken) } catch (e) { console.error("Failed to cancel reservation", e) }
+                                try { await apiClient.cancelReservation(reservationToken) } catch {}
                               }
                               setReservationToken(null)
                               setRedeemPoints(0)
