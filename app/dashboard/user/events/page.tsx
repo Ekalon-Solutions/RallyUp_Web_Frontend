@@ -754,39 +754,41 @@ function UserEventsPageInner() {
   const isEventCanceled = (event: Event) =>
     Boolean(event.cancellation) || event.isActive === false;
 
-  // Classify in one pass with one timestamp so an event can never appear in
-  // more than one tab. Cancellation wins over dates, and an ongoing event stays
-  // current/upcoming until its end time.
-  const eventListNow = Date.now();
-  const categorizedEvents = filteredEvents.reduce<{
-    upcoming: Event[];
-    past: Event[];
-    canceled: Event[];
-  }>((groups, event) => {
-    if (!isEventMembersOnly(event)) return groups;
+  const upcomingEvents = filteredEvents.filter((event) =>
+    !isEventCanceled(event) && isEventUpcoming(event) && isEventMembersOnly(event)
+  );
+  const pastEvents = filteredEvents.filter(
+    (event) => !isEventCanceled(event) && isEventPast(event)
+  );
 
-    if (isEventCanceled(event)) {
-      groups.canceled.push(event);
-    } else if (isEventPast(event, eventListNow)) {
-      groups.past.push(event);
-    } else {
-      groups.upcoming.push(event);
-    }
-    return groups;
-  }, { upcoming: [], past: [], canceled: [] });
-
-  const upcomingEvents = categorizedEvents.upcoming;
-  const pastEvents = categorizedEvents.past;
-
-  const canceledEventItems: CanceledEventListItem[] = categorizedEvents.canceled
-    .map((event) => ({
+  const canceledEventItems: CanceledEventListItem[] = [
+    ...filteredEvents.filter(isEventCanceled).map((event) => ({
       id: String(event._id),
       title: event.title,
       startTime: event.startTime,
       venue: getEventVenueDisplay(event),
       category: event.category,
       event,
-    }));
+    })), ...registrationRows
+      .filter((row) => ["cancelled", "canceled", "refunded"].includes(
+        String(row?.registration?.status || "").toLowerCase()
+      ))
+      .filter((row) => {
+        const query = searchTerm.trim().toLowerCase();
+        const searchMatch = !query || [row?.eventTitle, row?.eventVenue]
+          .some((value) => String(value || "").toLowerCase().includes(query));
+        const categoryMatch = categoryFilter === "all" || row?.eventCategory === categoryFilter;
+        return searchMatch && categoryMatch;
+      })
+      .map((row) => ({
+        id: String(row.eventId),
+        title: row.eventTitle,
+        startTime: row.eventStartTime,
+        venue: row.eventVenue,
+        category: row.eventCategory,
+        event: undefined,
+      })),
+  ];
 
   const canceledEvents = Array.from(
     new Map(canceledEventItems.map((item) => [item.id, item])).values()
@@ -999,9 +1001,34 @@ function UserEventsPageInner() {
               </div>
             </div>
             <TicketRefundStatusCard rows={registrationRows} />
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-semibold">Upcoming Events</h2>
-              <Badge variant="outline">{upcomingEvents.length} events</Badge>
+
+            <div
+              className="flex flex-wrap gap-2"
+              role="tablist"
+              aria-label="Event status">
+              {(Object.keys(tabLabels) as EventTab[]).map((tab) => {
+                const isActive = activeTab === tab;
+                return (
+                  <Button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    variant="outline"
+                    onClick={() => setActiveTab(tab)}
+                    className={`h-10 rounded-full px-5 font-medium shadow-none ${
+                      isActive && tab === "upcoming"
+                        ? "border-[#42dc79] bg-[#42dc79] text-white hover:bg-[#35c96c] hover:text-white"
+                        : isActive && tab === "past"
+                          ? "border-[#b8cbb7] bg-[#b8cbb7] text-white hover:bg-[#aabda9] hover:text-white"
+                          : isActive && tab === "canceled"
+                            ? "border-[#f04c28] bg-[#f04c28] text-white hover:bg-[#dc4020] hover:text-white"
+                            : "bg-background text-foreground hover:bg-muted"
+                    }`}>
+                    {tabLabels[tab]}
+                  </Button>
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between">

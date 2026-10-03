@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { useSocket } from '@/contexts/socket-context'
 import { apiClient } from '@/lib/api'
@@ -238,7 +238,7 @@ export default function UserOrdersPage() {
       setCurrentPage(1)
       loadOrders(1)
     }
-  }, [user, debouncedSearch, statusFilter, clubId])
+  }, [user, searchTerm, statusFilter, clubId])
 
   useEffect(() => {
     if (user && currentPage > 1) {
@@ -846,7 +846,7 @@ export default function UserOrdersPage() {
                         : "You haven't placed any orders yet."}
                     </p>
                     {!searchTerm && statusFilter === 'all' && (
-                      <Button className="mt-5" onClick={() => window.location.href = '/dashboard/user/merchandise'}>
+                      <Button className="mt-5" onClick={() => window.location.href = '/merchandise'}>
                         Browse Merchandise
                       </Button>
                     )}
