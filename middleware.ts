@@ -263,6 +263,11 @@ export async function middleware(request: NextRequest) {
     return finalize(applySecurityHeaders(pass(), pathname))
   }
 
+  // Public pages + static assets skip bot checks and rate limiting entirely.
+  if (PUBLIC_BYPASS_PATHS.has(pathname) || isStaticOrInternalPath(pathname)) {
+    return finalize(pass())
+  }
+
   const challengeSecret = process.env.CHALLENGE_COOKIE_SECRET?.trim()
   const browserVerified = challengeSecret
     ? await verifyBrowserCookie(request.cookies.get(VERIFIED_COOKIE)?.value, challengeSecret)
