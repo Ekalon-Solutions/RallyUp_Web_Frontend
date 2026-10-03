@@ -87,11 +87,17 @@ function getClientIp(request: NextRequest): string | null {
 }
 
 async function checkRateLimit(
-  ip: string,
+  ip: string | null,
   bucket: keyof typeof RATE_LIMITS,
 ): Promise<{ allowed: boolean; retryAfterMs: number }> {
   const { windowMs, maxRequests } = RATE_LIMITS[bucket]
-  const result = await checkDistributedRateLimit(`web:${bucket}:${ip}`, windowMs, maxRequests)
+  // Never merge unrelated visitors into a single "unknown" bucket. Hosting
+  // platforms normally provide one of the trusted forwarding headers above.
+  if (!ip) return { allowed: true, retryAfterMs: windowMs }
+
+  // Version the namespace so a deploy is not held hostage by stale counters
+  // created before the expiry-repair logic was added.
+  const result = await checkDistributedRateLimit(`web:v2:${bucket}:${ip}`, windowMs, maxRequests)
   return { allowed: result.allowed, retryAfterMs: result.retryAfterMs }
 }
 
