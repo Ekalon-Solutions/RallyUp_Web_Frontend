@@ -41,7 +41,6 @@ import {
   razorpayCheckoutMethods,
   razorpayPrefill,
 } from "@/lib/razorpay-presentment"
-import { asLooseUser, type RazorpayFailureResponse, type RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
   interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
@@ -1051,7 +1050,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         return
       }
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: amountToCharge,
         currency: event.currency ?? "INR",
         orderId: `EVT-${event?._id ? `${String(event._id)}-` : ""}${Date.now()}`,
@@ -1175,7 +1174,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: unknown) {
+    } catch (err: any) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -1272,7 +1271,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         return
       }
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: amountToCharge,
         currency: event.currency ?? "INR",
         orderId: `EVT-${event?._id ? `${String(event._id)}-` : ""}${Date.now()}`,
@@ -1516,7 +1515,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         return
       }
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: amountToCharge,
         currency: event.currency ?? "INR",
         orderId: `EVT-MTX-${Date.now()}`,
@@ -1644,7 +1643,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: unknown) {
+    } catch (err: any) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -1749,7 +1748,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       const authHeaders: Record<string, string> = { "Content-Type": "application/json" }
       if (token) authHeaders["Authorization"] = `Bearer ${token}`
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: amountToCharge,
         currency: event.currency ?? "INR",
         orderId: `EVT-MTX-${Date.now()}`,
@@ -1870,7 +1869,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: unknown) {
+    } catch (err: any) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)

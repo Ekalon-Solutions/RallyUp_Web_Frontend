@@ -21,6 +21,7 @@ import { VolunteerSignUpModal } from "@/components/volunteer/volunteer-signup-mo
 import { VolunteerProfile } from "@/lib/api"
 import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
+import { extractClubTeamId, isClubMemberIdMandatory } from "@/components/modals/join-membership-modal"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
 
 const isSystemAdmin = (role: string | undefined) =>

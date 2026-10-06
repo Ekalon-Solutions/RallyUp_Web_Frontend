@@ -34,8 +34,6 @@ import {
   razorpayCheckoutMethods,
   razorpayPrefill,
 } from "@/lib/razorpay-presentment"
-import { getBookingWindowClosedLabel, isBookingWindowOpen } from "@/lib/event-display-price"
-import { asLooseUser, type RazorpayFailureResponse, type RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
   interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
@@ -576,7 +574,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
       const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' }
       if (token) authHeaders['Authorization'] = `Bearer ${token}`
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: amountToCharge,
         currency: event.currency || 'INR',
         orderId: `EVT-${event?._id ? `${String(event._id)}-` : ""}${Date.now()}`,
@@ -646,7 +644,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
         order_id: razorpayOrderId,
         method: razorpayCheckoutMethods(orderCurrency),
         prefill: razorpayPrefill(user),
-        handler: async function (response: RazorpayPaymentResponse) {
+        handler: async function (response: any) {
           if (checkoutSettled) return
           checkoutSettled = true
           const paymentId: string = response.razorpay_payment_id

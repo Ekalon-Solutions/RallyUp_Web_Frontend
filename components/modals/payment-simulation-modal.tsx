@@ -24,7 +24,6 @@ import {
   presentmentFailureMessage,
   razorpayCheckoutMethods,
 } from "@/lib/razorpay-presentment"
-import type { RazorpayFailureResponse, RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
   interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
@@ -225,13 +224,11 @@ export function PaymentSimulationModal({
       const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' }
       if (token) authHeaders['Authorization'] = `Bearer ${token}`
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
-        amount: chargeTotal,
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+        amount: total,
         currency: currency,
         orderId: orderId,
         orderNumber: orderNumber,
-        // Gallery storage orders are priced and authorised per club on the server.
-        ...(clubId ? { clubId } : {}),
       }, authHeaders)
 
       if (onRazorpayOrderCreated) {
@@ -257,7 +254,7 @@ export function PaymentSimulationModal({
         description: `Payment for Order ${orderNumber}`,
         order_id: razorpayOrderId,
         method: razorpayCheckoutMethods(orderCurrency),
-        handler: async function (response: RazorpayPaymentResponse) {
+        handler: async function (response: any) {
           if (checkoutSettled) return
           checkoutSettled = true
           try {

@@ -473,14 +473,12 @@ export function GuestRegistrationForm({
         const feeBreakdown = calculateTransactionFees(resolvedPlan.price, club.platformFeePercent)
         const finalPrice = feeBreakdown ? feeBreakdown.finalAmount : resolvedPlan.price
 
-        const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+        const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
           amount: finalPrice,
           currency: resolvedPlan.currency || "INR",
           orderId,
           orderNumber,
-          // Server prices the plan; the amount above is only a display hint.
-          membershipPlanId: resolvedPlan._id,
-        }, { "Content-Type": "application/json", Authorization: `Bearer ${registerData.token}` })
+        })
 
         const pendingRes = await apiClient.createPendingMembershipPurchase(
           resolvedPlan._id,

@@ -674,7 +674,7 @@ function CheckoutContent() {
       const authHeaders: Record<string, string> = { "Content-Type": "application/json" }
       if (authToken) authHeaders["Authorization"] = `Bearer ${authToken}`
 
-      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: feeBreakdown.finalAmount,
         currency: selectedPlan.currency || "INR",
         orderId,
