@@ -7610,13 +7610,6 @@ class ApiClient {
     return this.request('/upload/card-background', { method: 'POST', body: formData })
   }
 
-  /** Club logo / hero image → storage URL (audit L7: never store these as data: URLs). */
-  async uploadClubDesignImage(file: Blob, kind: 'logo' | 'hero-image'): Promise<ApiResponse<{ url: string; filename: string }>> {
-    const formData = new FormData()
-    formData.append("image", file, file instanceof File ? file.name : `${kind}.jpg`)
-    return this.request(`/upload/${kind}`, { method: 'POST', body: formData })
-  }
-
   async uploadWhatsAppHeaderImage(
     clubId: string,
     file: File
