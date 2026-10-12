@@ -1714,25 +1714,18 @@ export default function OrdersPage() {
                         <span>{formatCurrency(selectedOrder.finalAmount, selectedOrder.currency)}</span>
                       </div>
                     )}
-                    {(selectedOrder as ChargedInfo).chargedCurrency &&
-                      (selectedOrder as ChargedInfo).chargedCurrency !== (selectedOrder.currency || 'INR') && (
+                    {(selectedOrder as any).chargedCurrency &&
+                      (selectedOrder as any).chargedCurrency !== (selectedOrder.currency || 'INR') && (
                       <div className="flex justify-between text-muted-foreground">
-                        <span>{selectedOrder.paymentStatus === 'paid' ? 'Customer paid:' : 'Customer price:'}</span>
-                        <span>{formatChargedMoney((selectedOrder as ChargedInfo).chargedAmount!, (selectedOrder as ChargedInfo).chargedCurrency)}</span>
+                        <span>Customer paid:</span>
+                        <span>{formatChargedMoney((selectedOrder as any).chargedAmount, (selectedOrder as any).chargedCurrency)}</span>
                       </div>
                     )}
-                    {paidInOtherCurrency(selectedOrder as ChargedInfo, selectedOrder.currency) &&
-                      fxSummary(selectedOrder as ChargedInfo, selectedOrder.currency) && (
+                    {(selectedOrder as any).amountInr != null && (selectedOrder as any).chargedCurrency &&
+                      (selectedOrder as any).chargedCurrency !== 'INR' && (
                       <div className="flex justify-between text-muted-foreground">
-                        <span>Exchange rate:</span>
-                        <span>{fxSummary(selectedOrder as ChargedInfo, selectedOrder.currency)}</span>
-                      </div>
-                    )}
-                    {(selectedOrder as ChargedInfo).amountInr != null && (selectedOrder as ChargedInfo).chargedCurrency &&
-                      (selectedOrder as ChargedInfo).chargedCurrency !== 'INR' && (
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>{selectedOrder.paymentStatus === 'paid' ? 'INR received:' : 'INR (estimate):'}</span>
-                        <span>{formatChargedMoney((selectedOrder as ChargedInfo).amountInr!, 'INR')}</span>
+                        <span>INR received:</span>
+                        <span>{formatChargedMoney((selectedOrder as any).amountInr, 'INR')}</span>
                       </div>
                     )}
                   </div>
@@ -1983,19 +1976,13 @@ export default function OrdersPage() {
                           </div>
                           {meta?.chargedCurrency && meta.chargedCurrency !== currency && (
                             <div className="flex justify-between text-muted-foreground">
-                              <span>{meta?.paymentId ? 'Customer paid:' : 'Customer price:'}</span>
+                              <span>Customer paid:</span>
                               <span>{formatChargedMoney(meta.chargedAmount, meta.chargedCurrency)}</span>
-                            </div>
-                          )}
-                          {paidInOtherCurrency(meta, currency) && fxSummary(meta, currency) && (
-                            <div className="flex justify-between text-muted-foreground">
-                              <span>Exchange rate:</span>
-                              <span>{fxSummary(meta, currency)}</span>
                             </div>
                           )}
                           {meta?.amountInr != null && meta?.chargedCurrency && meta.chargedCurrency !== 'INR' && (
                             <div className="flex justify-between text-muted-foreground">
-                              <span>{meta?.paymentId ? 'INR received:' : 'INR (estimate):'}</span>
+                              <span>INR received:</span>
                               <span>{formatChargedMoney(meta.amountInr, 'INR')}</span>
                             </div>
                           )}
