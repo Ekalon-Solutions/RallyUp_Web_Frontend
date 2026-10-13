@@ -574,7 +574,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
       const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' }
       if (token) authHeaders['Authorization'] = `Bearer ${token}`
 
-      const { razorpayOrderId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
+      const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
         amount: amountToCharge,
         currency: event.currency || 'INR',
         orderId: `EVT-${event?._id ? `${String(event._id)}-` : ""}${Date.now()}`,

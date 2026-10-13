@@ -20,9 +20,9 @@ export async function POST(request: NextRequest) {
     })
     const payload = await backendRes.json().catch(() => ({ error: 'Payment verification failed' }))
     return NextResponse.json(payload, { status: backendRes.status })
-  } catch (error: unknown) {
+  } catch (error: any) {
     return NextResponse.json(
-      { error: 'Payment verification failed', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Payment verification failed', details: error?.message || 'Unknown error' },
       { status: 500 }
     )
   }
