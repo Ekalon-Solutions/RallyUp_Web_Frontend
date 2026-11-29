@@ -4847,6 +4847,8 @@ class ApiClient {
     clubId?: string;
   }): Promise<ApiResponse<{
     myTotalScans: number;
+    ownScans?: number;
+    scope?: 'event' | 'own';
     memberCheckIns: number;
     guestWalkIns: number;
     zoneTurnout: number;
