@@ -66,7 +66,7 @@ export function VendorRoster({ onChanged }: VendorRosterProps) {
     setLoading(true)
     try {
       const res = await apiClient.listClubVendors(activeClubId)
-      if (res.success && res.data) setVendors(res.data as Vendor[])
+      if (res.success && Array.isArray(res.data)) setVendors(res.data as Vendor[])
     } finally {
       setLoading(false)
     }
@@ -175,7 +175,7 @@ export function VendorRoster({ onChanged }: VendorRosterProps) {
   }
 
   const initials = (name: string) =>
-    name
+    String(name)
       .split(" ")
       .map((n) => n[0])
       .join("")

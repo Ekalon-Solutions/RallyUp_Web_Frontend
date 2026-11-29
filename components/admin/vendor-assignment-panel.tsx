@@ -52,7 +52,7 @@ type AssignmentGate = {
 
 type AssignmentRow = {
   _id: string
-  vendorId: { _id: string; name?: string; email?: string } | string
+  vendorId: { _id: string; name?: string; email?: string } | string | null
   gateZone: string
   gates?: AssignmentGate[]
   eventIds: string[]
@@ -123,10 +123,10 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
         apiClient.getVendorAssignmentReschedulePrompts(activeClubId),
       ])
 
-      if (vendorRes.success && vendorRes.data) {
+      if (vendorRes.success && Array.isArray(vendorRes.data)) {
         setVendors(vendorRes.data as VendorRow[])
       }
-      if (eventRes.success && eventRes.data) {
+      if (eventRes.success && Array.isArray(eventRes.data)) {
         const upcoming = (eventRes.data as ClubEvent[]).filter((e) => {
           if (!e.startTime) return true
           const end = new Date(e.startTime).getTime() + 5 * 60 * 60 * 1000
@@ -134,10 +134,10 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
         })
         setEvents(upcoming)
       }
-      if (assignRes.success && assignRes.data) {
+      if (assignRes.success && Array.isArray(assignRes.data)) {
         setAssignments(assignRes.data as AssignmentRow[])
       }
-      if (promptRes.success && promptRes.data) {
+      if (promptRes.success && Array.isArray(promptRes.data)) {
         setReschedulePrompts(promptRes.data)
       }
     } catch {
@@ -372,7 +372,7 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
               {reschedulePrompts.map((p) => (
                 <li key={p.assignmentId} className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    {p.gateZone}: {p.events.map((e) => e.eventTitle || "Event").join(", ")}
+                    {p.gateZone}: {(p.events || []).map((e) => e.eventTitle || "Event").join(", ")}
                   </span>
                   <Button size="sm" variant="outline" onClick={() => handleSyncTimings(p.assignmentId)}>
                     Auto-update timings
@@ -629,17 +629,22 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
             <p className="text-sm text-muted-foreground">No active vendor assignments yet.</p>
           ) : (
             activeAssignments.map((row) => {
+              // vendorId is populated server-side; it is null when the vendor's user
+              // account was deleted, so never dereference it unguarded.
               const vendorLabel =
-                typeof row.vendorId === "object"
+                row.vendorId && typeof row.vendorId === "object"
                   ? row.vendorId.name || row.vendorId.email || "Vendor"
-                  : String(row.vendorId)
+                  : row.vendorId
+                    ? String(row.vendorId)
+                    : "Deleted vendor"
               const needsUpdate = row.eventWindows?.some((w) => w.needsTimingUpdate)
-              const gateList =
-                row.gates && row.gates.length
-                  ? row.gates.map((g) => g.label)
-                  : row.gateZone
-                    ? [row.gateZone]
-                    : []
+              const gateList = [
+                ...new Set(
+                  (row.gates?.length ? row.gates.map((g) => g?.label) : [row.gateZone]).filter(
+                    (label): label is string => Boolean(label)
+                  )
+                ),
+              ]
               return (
                 <div
                   key={row._id}
