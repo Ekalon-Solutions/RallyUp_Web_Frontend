@@ -7,6 +7,10 @@ import { Mail, Phone, X } from "lucide-react"
 import Button from "@/components/landing/button"
 import Image from "next/image"
 import SvgIcon from "../svg-icon"
+import { toast } from "sonner"
+import { apiClient } from "@/lib/api"
+import { useAuth } from "@/contexts/auth-context"
+import { getSafeRedirectPath } from "@/components/login-modal"
 
 type Props = {
     open: boolean
@@ -28,6 +32,53 @@ export default function LoginModal({ open, onClose }: Props) {
     const [mounted, setMounted] = useState(false)
     const [email, setEmail] = useState("")
     const [phone, setPhone] = useState("")
+    const [otp, setOtp] = useState("")
+    const [otpSent, setOtpSent] = useState(false)
+    const [sessionInfo, setSessionInfo] = useState<string | undefined>()
+    const [busy, setBusy] = useState(false)
+    const { login } = useAuth()
+    const countryCode = "+91"
+
+    // Email takes precedence over phone, same as the legacy modal.
+    const handleSend = async () => {
+        if (!email && !phone) return toast.error("Please enter your email or phone number")
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast.error("Please enter a valid email address")
+        if (!email && !/^\d{9,15}$/.test(phone)) return toast.error("Phone number must be 9–15 digits")
+        setBusy(true)
+        try {
+            const res = await apiClient.sendOtp(email ? { email } : { phoneNumber: phone, countryCode })
+            if (!res.success) return toast.error(res.message || res.error || "Failed to send OTP")
+            setSessionInfo(res.data?.sessionInfo)
+            setOtpSent(true)
+            toast.success(email ? `Code sent to ${email}` : `OTP sent to ${countryCode}${phone}`)
+        } catch {
+            toast.error("Failed to send OTP. Please try again.")
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const handleVerify = async () => {
+        if (!otp) return toast.error("Please enter the OTP")
+        setBusy(true)
+        try {
+            const res = email
+                ? await apiClient.verifyEmailOTP({ email, otp })
+                : await apiClient.verifyOTP({ phoneNumber: phone, countryCode, otp, sessionInfo })
+            if (!res.success) return toast.error(res.message || res.error || "Invalid or expired OTP")
+            const token = (res.data as any)?.token
+            if (token) localStorage.setItem("token", token)
+            const result = await login(email, phone, countryCode)
+            if (!result?.success) return toast.error(result?.error || "Login failed")
+            toast.success("Signed in successfully!")
+            onClose()
+            if (!result.navigated) window.location.href = getSafeRedirectPath() || "/splash"
+        } catch {
+            toast.error("Invalid OTP. Please try again.")
+        } finally {
+            setBusy(false)
+        }
+    }
 
     useEffect(() => setMounted(true), [])
 
@@ -185,12 +236,25 @@ export default function LoginModal({ open, onClose }: Props) {
                     </div>
 
                     {/* Send OTP (Primary Button) */}
+                    {otpSent && (
+                        <input
+                            value={otp}
+                            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                            inputMode="numeric"
+                            maxLength={6}
+                            placeholder="Enter 6-digit OTP"
+                            aria-label="OTP code"
+                            className={`${fieldClass} mt-[1.5rem] ${inputClass}`}
+                        />
+                    )}
                     <Button
                         type="button"
+                        onClick={otpSent ? handleVerify : handleSend}
+                        disabled={busy || (otpSent && otp.length < 6)}
                         variant="primary"
                         className="mt-[1.75rem] sm:mt-[2rem] h-[3rem] sm:h-[3.25rem] w-full gap-[0.5rem] !font-['Poppins',_sans-serif] !text-[0.875rem] !font-[600]"
                     >
-                        Send OTP
+                        {busy ? "Please wait..." : otpSent ? "Verify OTP" : "Send OTP"}
                         {/* <Phone className="h-[0.9375rem] w-[0.9375rem]" /> */}
                         <SvgIcon
                             src="/new-wingman/icons/phone.svg"
