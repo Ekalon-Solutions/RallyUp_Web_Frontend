@@ -15,7 +15,7 @@ import { formatLocalDate } from '@/lib/timezone'
 import { RefundButton } from '@/components/refund-button'
 import { ResendQrButton } from '@/components/resend-qr-button'
 import { getEventVenueDisplay, getEventCapacity, hasVenueTierMatrix } from '@/lib/event-display-price'
-import { isUserRegisteredForEvent } from '@/lib/event-registration'
+import { isUserRegisteredForEvent, resolveUserEventRegistration } from '@/lib/event-registration'
 
 interface EventDetailsModalProps {
   event: Event | null
@@ -29,7 +29,8 @@ export default function EventDetailsModal({ event, isOpen, onClose }: EventDetai
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL as string) || "https://wingman-pro.com";
 
   const isRegistered = isUserRegisteredForEvent(event, user?._id)
-  const isConfirmed = isRegistered
+  // ponytail: isRegistered is true for 'pending' (unpaid) too; QR/resend need a paid booking.
+  const isConfirmed = isRegistered && resolveUserEventRegistration(event, user?._id)?.status === 'confirmed'
 
   const eventHasEnded = (() => {
     const cutoffRaw = event?.endTime || event?.startTime
@@ -138,7 +139,7 @@ export default function EventDetailsModal({ event, isOpen, onClose }: EventDetai
                 )}
               </div>
               <div className="flex flex-col items-center justify-center py-6 space-y-4">
-                {registration && Array.isArray(registration.attendees) && registration.attendees.length > 0 ? (
+                {isConfirmed && registration && Array.isArray(registration.attendees) && registration.attendees.length > 0 ? (
                   <div className="w-full">
                     <Accordion type="single" collapsible>
                       {registration.attendees.map((att: any) => {
@@ -192,7 +193,7 @@ export default function EventDetailsModal({ event, isOpen, onClose }: EventDetai
                     </Accordion>
                   </div>
                 ) : (
-                  <p>No attendees registered for this event</p>
+                  <p>{isRegistered ? 'Payment pending — your QR will appear once payment is confirmed.' : 'No attendees registered for this event'}</p>
                 )}
               </div>
             </CardContent>

@@ -656,7 +656,7 @@ function EventsPageContent() {
                                   onClick={() => { setSelectedEvent(event); setRegistrationModalOpen(true) }}
                                   disabled={capacity.max != null && capacity.count >= capacity.max}
                                 >
-                                  {isUserRegistered(event._id) ? "Registered" : "Register"}
+                                  {isUserRegistered(event._id) ? (userRegistrations.get(event._id)?.status === 'pending' ? "Payment pending" : "Registered") : "Register"}
                                 </Button>
                               )}
 
