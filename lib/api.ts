@@ -7485,14 +7485,19 @@ class ApiClient {
     return { ...res, data: Array.isArray(payload) ? payload : [] };
   }
 
-  async getFulfillmentCouriers(orderId: string, params?: { pickupPin?: string; weight?: number; sort?: 'cost' | 'speed' }, clubId?: string): Promise<ApiResponse<any[]>> {
+  async getFulfillmentCouriers(orderId: string, params?: { pickupPin?: string; weight?: number; sort?: 'cost' | 'speed' }, clubId?: string): Promise<ApiResponse<any[]> & { pickupLocation?: any }> {
     const qs = new URLSearchParams();
     if (params?.pickupPin) qs.set('pickupPin', params.pickupPin);
     if (params?.weight) qs.set('weight', String(params.weight));
     if (params?.sort) qs.set('sort', params.sort);
     if (clubId) qs.set('clubId', clubId);
     const q = qs.toString();
-    return this.get(`/fulfillment/${orderId}/couriers${q ? `?${q}` : ''}`);
+    const res = await this.get(`/fulfillment/${orderId}/couriers${q ? `?${q}` : ''}`);
+    if (!res.success) return { ...res, data: [] };
+    // Backend body is { success, data: Courier[], pickupLocation }; request() hands back the whole body.
+    const body = res.data as any;
+    const payload = body?.data ?? body;
+    return { ...res, data: Array.isArray(payload) ? payload : [], pickupLocation: body?.pickupLocation ?? null };
   }
 
   async triggerReadyToShip(orderId: string, payload: { courierId: number; pickupDate: string; pickupLocationName?: string }, clubId?: string): Promise<ApiResponse<any>> {
