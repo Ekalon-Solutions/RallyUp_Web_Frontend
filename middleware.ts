@@ -244,10 +244,9 @@ function cameraPermissionsPolicy(pathname: string): string {
 }
 
 function applySecurityHeaders(response: NextResponse, pathname = '') {
-  response.headers.set('X-Frame-Options', 'SAMEORIGIN')
-  response.headers.set('X-Content-Type-Options', 'nosniff')
+  // X-Frame-Options, X-Content-Type-Options, Referrer-Policy, HSTS and CSP are set
+  // for every route in next.config.mjs headers(); don't set them here too.
   response.headers.set('X-XSS-Protection', '1; mode=block')
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   response.headers.set(
     'Permissions-Policy',
     `${cameraPermissionsPolicy(pathname)}, microphone=(), interest-cohort=()`
