@@ -26,7 +26,6 @@ import {
 import { toast } from "sonner"
 import { getApiUrl, API_ENDPOINTS } from "@/lib/config"
 import { apiClient } from "@/lib/api"
-import { extractClubTeamId, isClubMemberIdMandatory } from "@/components/modals/join-membership-modal"
 import { calculateTransactionFees } from "@/lib/transactionFees"
 import { PaymentSimulationModal } from "@/components/modals/payment-simulation-modal"
 import { cn } from "@/lib/utils"
@@ -111,8 +110,6 @@ const EMPTY_REGISTRATION = {
   id_proof_type: "Aadhar",
   id_proof_number: "",
   name: "",
-  tshirtSize: "",
-  tshirtColor: "",
   favoriteLeagueId: "",
   favoriteLeagueName: "",
   favoriteTeamId: "",
@@ -120,18 +117,6 @@ const EMPTY_REGISTRATION = {
   favoriteTeamBadge: "",
   club_member_id: "",
 }
-
-// ponytail: name-based single-club check — swap for a clubId/feature-flag lookup if more clubs need this.
-// Matches by substring (not exact equality) so it survives curly quotes, extra spacing, or suffix tweaks
-// (e.g. "Arsenal Hyderabad", "Arsenal Hyderabad Supporters' Club", "Arsenal Hyderabad Supporters’ Club").
-const TSHIRT_FIELD_CLUB_NAME_MATCH = "arsenal hyderabad"
-const TSHIRT_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "3XL"]
-const TSHIRT_COLOR_OPTIONS = ["Red", "White"]
-const TSHIRT_REFERENCE_IMAGES = [
-  { src: "/arsenal-hyderabad/tshirt-white.jpeg", alt: "White T-Shirt" },
-  { src: "/arsenal-hyderabad/tshirt-red.jpeg", alt: "Red T-Shirt" },
-  { src: "/arsenal-hyderabad/tshirt-size-chart.jpeg", alt: "Size Chart" },
-]
 
 // ---------------------------------------------------------------------------
 // Props
@@ -159,11 +144,6 @@ export function GuestRegistrationForm({
   const router = useRouter()
   useCheckoutCurrencyLock(true)
 
-  const showTshirtFields = (club.name ?? "")
-    .toLowerCase()
-    .includes(TSHIRT_FIELD_CLUB_NAME_MATCH)
-
-  const [clubTeamId, setClubTeamId] = useState<string>("")
   const [plan, setPlan] = useState<CheckoutPlan | undefined>(initialPlan)
   const [planLoading, setPlanLoading] = useState(false)
 
@@ -369,30 +349,6 @@ export function GuestRegistrationForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registrationData.favoriteLeagueId])
 
-  useEffect(() => {
-    if (!open || !club._id) return
-    let cancelled = false
-    const loadClubTeam = async () => {
-      try {
-        const clubRes: any = await apiClient.getClubById(club._id, true)
-        if (cancelled) return
-        let teamId = extractClubTeamId(clubRes?.data?.data || clubRes?.data || clubRes)
-        if (!teamId) {
-          const settingsRes: any = await apiClient.getClubSettings(club._id, true)
-          if (cancelled) return
-          teamId = extractClubTeamId(settingsRes?.data?.data || settingsRes?.data || settingsRes)
-        }
-        setClubTeamId(teamId)
-      } catch {
-        if (!cancelled) setClubTeamId("")
-      }
-    }
-    loadClubTeam()
-    return () => {
-      cancelled = true
-    }
-  }, [open, club._id])
-
   const getValidReferralPhone = (): string | undefined => {
     if (referralStatus !== "found") return undefined
     const digits = referralPhone.replace(/\D/g, "")
@@ -449,12 +405,6 @@ export function GuestRegistrationForm({
 
   const handleRegistration = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    const isMandatory = isClubMemberIdMandatory(clubTeamId)
-    if (isMandatory && !registrationData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${club.name}`)
-      return
-    }
 
     const phoneError = validatePhoneNumber(registrationData.phoneNumber)
     setRegistrationErrors({ phoneNumber: phoneError })
@@ -533,7 +483,7 @@ export function GuestRegistrationForm({
           resolvedPlan._id,
           razorpayOrderId,
           getValidReferralPhone(),
-          { tshirtSize: registrationData.tshirtSize, tshirtColor: registrationData.tshirtColor },
+          undefined,
           undefined,
           registrationData.club_member_id?.trim() || undefined,
           customFieldValues
@@ -584,10 +534,7 @@ export function GuestRegistrationForm({
                   razorpay_signature: paymentResponse.razorpay_signature,
                 },
                 getValidReferralPhone(),
-                {
-                  tshirtSize: registrationData.tshirtSize,
-                  tshirtColor: registrationData.tshirtColor,
-                },
+                undefined,
                 undefined,
                 registrationData.club_member_id?.trim() || undefined,
                 customFieldValues
@@ -657,10 +604,7 @@ export function GuestRegistrationForm({
             resolvedPlan._id,
             undefined,
             getValidReferralPhone(),
-            {
-              tshirtSize: registrationData.tshirtSize,
-              tshirtColor: registrationData.tshirtColor,
-            },
+            undefined,
             undefined,
             registrationData.club_member_id?.trim() || undefined,
             customFieldValues
@@ -761,10 +705,7 @@ export function GuestRegistrationForm({
           razorpay_signature: razorpaySignature,
         },
         pendingReferralPhone,
-        {
-          tshirtSize: pendingRegistrationData.tshirtSize,
-          tshirtColor: pendingRegistrationData.tshirtColor,
-        },
+        undefined,
         undefined,
         pendingRegistrationData.club_member_id?.trim() || undefined,
         customFieldValues,
@@ -871,86 +812,9 @@ export function GuestRegistrationForm({
                 onChange={(patch) => setRegistrationData((prev) => ({ ...prev, ...patch }))}
                 customFieldValues={customFieldValues}
                 onCustomChange={(label, value) => setCustomFieldValues((prev) => ({ ...prev, [label]: value }))}
-                clubTeamId={clubTeamId}
                 phoneError={registrationErrors.phoneNumber}
                 variant="plain"
               />
-              {showTshirtFields && (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="tshirtSize">Choose T-Shirt Size:</Label>
-                      <select
-                        id="tshirtSize"
-                        value={registrationData.tshirtSize}
-                        onChange={(e) =>
-                          setRegistrationData({
-                            ...registrationData,
-                            tshirtSize: e.target.value,
-                          })
-                        }
-                        className="w-full h-12 rounded-md border px-3"
-                      >
-                        <option value="">Select size</option>
-                        {TSHIRT_SIZE_OPTIONS.map((size) => (
-                          <option key={size} value={size}>
-                            {size}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="tshirtColor">Choose T-Shirt Colour:</Label>
-                      <select
-                        id="tshirtColor"
-                        value={registrationData.tshirtColor}
-                        onChange={(e) =>
-                          setRegistrationData({
-                            ...registrationData,
-                            tshirtColor: e.target.value,
-                          })
-                        }
-                        className="w-full h-12 rounded-md border px-3"
-                      >
-                        <option value="">Select colour</option>
-                        {TSHIRT_COLOR_OPTIONS.map((color) => (
-                          <option key={color} value={color}>
-                            {color}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-
-              {showTshirtFields && (
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium">
-                    T-Shirt Reference
-                  </Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {TSHIRT_REFERENCE_IMAGES.map((img) => (
-                      <a
-                        key={img.src}
-                        href={img.src}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block overflow-hidden rounded-lg border"
-                      >
-                        <img
-                          src={img.src}
-                          alt={img.alt}
-                          className="h-auto w-full object-cover"
-                        />
-                        <span className="block px-2 py-1 text-center text-xs text-muted-foreground">
-                          {img.alt}
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {plan?.referralReward?.enabled && (
               <div className="rounded-lg border border-border bg-muted/50 p-4 space-y-2">
                 <div className="flex items-center gap-1.5">

@@ -21,7 +21,6 @@ import { VolunteerSignUpModal } from "@/components/volunteer/volunteer-signup-mo
 import { VolunteerProfile } from "@/lib/api"
 import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
-import { extractClubTeamId, isClubMemberIdMandatory } from "@/components/modals/join-membership-modal"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
 
 const isSystemAdmin = (role: string | undefined) =>
@@ -68,7 +67,6 @@ export default function UserProfilePage() {
     country: "",
     club_member_id: "",
   })
-  const [clubTeamId, setClubTeamId] = useState("")
 
   const [showOtpInput, setShowOtpInput] = useState(false)
   const [otp, setOtp] = useState("")
@@ -136,38 +134,6 @@ export default function UserProfilePage() {
     const firstAdminClub = Array.isArray(u.clubs) ? u.clubs[0] : null
     return firstAdminClub && typeof firstAdminClub === "object" ? firstAdminClub : null
   }, [user, activeClubId])
-
-  useEffect(() => {
-    const clubId = currentClub?._id || activeClubId
-    if (!clubId || !isMember(user?.role)) {
-      setClubTeamId("")
-      return
-    }
-    let cancelled = false
-    const loadTeamId = async () => {
-      let teamId = extractClubTeamId(currentClub)
-      const sources = [
-        () => apiClient.getClubById(String(clubId)),
-        () => apiClient.getClubSettings(String(clubId)),
-        () => apiClient.getClubById(String(clubId), true),
-        () => apiClient.getClubSettings(String(clubId), true),
-      ]
-      for (const fetchSource of sources) {
-        if (teamId || cancelled) break
-        try {
-          const res: any = await fetchSource()
-          teamId = extractClubTeamId(res?.data?.data || res?.data || res)
-        } catch {
-          // try the next source
-        }
-      }
-      if (!cancelled) setClubTeamId(teamId)
-    }
-    loadTeamId()
-    return () => {
-      cancelled = true
-    }
-  }, [currentClub, activeClubId, user?.role])
 
   useEffect(() => {
     if (user) {
@@ -322,10 +288,6 @@ export default function UserProfilePage() {
 
   const saveProfile = async (tokens?: { email?: string; phone?: string }) => {
     const clubId = currentClub?._id || activeClubId
-    if (isMember(user?.role) && clubId && isClubMemberIdMandatory(clubTeamId) && !profileForm.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${currentClub?.name || "this club"}`)
-      return false
-    }
     setLoading(true)
     try {
       const result = await updateProfile({
@@ -752,14 +714,13 @@ export default function UserProfilePage() {
                           {(currentClub || activeClubId) && (
                             <div className="space-y-2">
                               <Label htmlFor="club_member_id">
-                                Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? " *" : <span className="text-muted-foreground text-xs ml-1">(Optional)</span>}
+                                Club Membership ID<span className="text-muted-foreground text-xs ml-1">(Optional)</span>
                               </Label>
                               <Input
                                 id="club_member_id"
                                 value={profileForm.club_member_id}
                                 onChange={(e) => setProfileForm({ ...profileForm, club_member_id: e.target.value })}
-                                placeholder={isClubMemberIdMandatory(clubTeamId) ? "Arsenal Membership No. (Digital or Red)" : "Optional — as registered on official site"}
-                                required={isClubMemberIdMandatory(clubTeamId)}
+                                placeholder="Optional — as registered on official site"
                               />
                             </div>
                           )}

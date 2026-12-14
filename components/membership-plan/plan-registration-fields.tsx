@@ -15,7 +15,6 @@ import {
   type PlanAttributeKey,
   type PlanAttributes,
 } from "@/lib/membershipPlanConfig"
-const CLUB_MEMBER_ID_MANDATORY_TEAM_ID = "133604"
 
 export type RegistrationFieldValues = {
   username: string
@@ -43,7 +42,6 @@ type Props = {
   onChange: (patch: Partial<RegistrationFieldValues>) => void
   customFieldValues: Record<string, string>
   onCustomChange: (label: string, value: string) => void
-  clubTeamId?: string
   phoneError?: string
   isDashboard?: boolean
   variant?: "themed" | "plain"
@@ -63,7 +61,6 @@ export function PlanRegistrationFields({
   onChange,
   customFieldValues,
   onCustomChange,
-  clubTeamId,
   phoneError,
   isDashboard = false,
   variant = "themed",
@@ -71,11 +68,7 @@ export function PlanRegistrationFields({
   profile = null,
 }: Props) {
   const attrs = hydratePlanAttributes(attributes)
-  const clubMandates = String(clubTeamId ?? "").trim() === CLUB_MEMBER_ID_MANDATORY_TEAM_ID
-  const show = (key: PlanAttributeKey) =>
-    key === "club_member_id" && clubMandates
-      ? true
-      : attributeVisibleForCheckout(attrs, key, profile, existingMember)
+  const show = (key: PlanAttributeKey) => attributeVisibleForCheckout(attrs, key, profile, existingMember)
   const required = (key: PlanAttributeKey) => isAttributeMandatory(attrs, key)
   const idProofTypes = attrs.idProofTypes
   const selectedIdProof = idProofTypes.find((t) => idProofLabelsMatch(t.label, values.id_proof_type))
@@ -215,8 +208,8 @@ export function PlanRegistrationFields({
     }
 
     if (key === "club_member_id") {
-      if (!show("club_member_id") && !clubMandates) return null
-      const isMandatory = clubMandates || req
+      if (!show("club_member_id")) return null
+      const isMandatory = req
       return (
         <div key={key} className="space-y-2 sm:col-span-2">
           <Label htmlFor="club_member_id" className={labelCls}>
@@ -228,11 +221,7 @@ export function PlanRegistrationFields({
             value={values.club_member_id}
             onChange={(e) => onChange({ club_member_id: e.target.value })}
             required={isMandatory}
-            placeholder={
-              clubMandates
-                ? "Arsenal Membership No. (Digital or Red)"
-                : "Optional — as registered on official site"
-            }
+            placeholder="Optional — as registered on official site"
             className={inputCls}
           />
         </div>

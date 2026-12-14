@@ -25,7 +25,6 @@ import { ProtectedRoute } from '@/components/protected-route'
 import { formatDisplayDate } from '@/lib/utils'
 import { AddMemberModal } from '@/components/modals/add-member-modal'
 import ImportMembersModal from '@/components/modals/import-members-modal'
-import { extractClubTeamId, isClubMemberIdMandatory } from '@/components/modals/join-membership-modal'
 import { 
   Search, 
   Users, 
@@ -155,7 +154,6 @@ export default function MembersPage() {
     isActive: true,
     club_member_id: '',
   })
-  const [clubTeamId, setClubTeamId] = useState('')
   type AddResultStatus = 'added' | 'updated' | 'already_member'
   interface AddResultEntry {
     name: string
@@ -166,23 +164,12 @@ export default function MembersPage() {
   const [currentClubName, setCurrentClubName] = useState<string>((user as any)?.club?.name || "")
 
   useEffect(() => {
-    if (!clubId) {
-      setClubTeamId('')
-      return
-    }
-    apiClient.getClubById(clubId).then(async (res: any) => {
+    if (!clubId) return
+    apiClient.getClubById(clubId).then((res: any) => {
       const club = res?.data?.data || res?.data || res
       const name = club?.name || res?.data?.name || res?.name
       if (name) setCurrentClubName(name)
-      let teamId = extractClubTeamId(club)
-      if (!teamId) {
-        const settingsRes: any = await apiClient.getClubSettings(clubId)
-        teamId = extractClubTeamId(settingsRes?.data?.data || settingsRes?.data || settingsRes)
-      }
-      setClubTeamId(teamId)
-    }).catch(() => {
-      setClubTeamId('')
-    })
+    }).catch(() => {})
   }, [clubId])
 
   useEffect(() => {
@@ -419,11 +406,6 @@ export default function MembersPage() {
 
   const handleEditMember = async () => {
     if (!selectedMember) return
-    if (isClubMemberIdMandatory(clubTeamId) && !editFormData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${currentClubName || 'this club'}`)
-      return
-    }
-
     try {
       const response = await apiClient.updateMember(selectedMember._id, {
         ...editFormData,
@@ -1618,14 +1600,13 @@ export default function MembersPage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="edit-club_member_id">
-                      Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? ' *' : <span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>}
+                      Club Membership ID<span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>
                     </Label>
                     <Input
                       id="edit-club_member_id"
                       value={editFormData.club_member_id}
                       onChange={(e: ChangeEvent<HTMLInputElement>) => setEditFormData({ ...editFormData, club_member_id: e.target.value })}
-                      placeholder={isClubMemberIdMandatory(clubTeamId) ? 'Arsenal Membership No. (Digital or Red)' : 'Optional — as registered on official site'}
-                      required={isClubMemberIdMandatory(clubTeamId)}
+                      placeholder='Optional — as registered on official site'
                     />
                   </div>
                   <div className="flex items-center space-x-2">

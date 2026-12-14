@@ -119,37 +119,8 @@ const EMPTY_REGISTRATION = {
   id_proof_type: "Aadhar",
   id_proof_number: "",
   name: "",
-  tshirtSize: "",
-  tshirtColor: "",
   club_member_id: "",
 }
-
-export const CLUB_MEMBER_ID_MANDATORY_TEAM_ID = "133604"
-
-export function extractClubTeamId(source?: any): string {
-  if (!source) return ""
-  const teamId =
-    source.sports?.teamId ??
-    source.data?.sports?.teamId ??
-    source.data?.data?.sports?.teamId ??
-    source.teamId ??
-    ""
-  return String(teamId).trim()
-}
-
-export const isClubMemberIdMandatory = (teamId?: string | number | null) =>
-  String(teamId ?? "").trim() === CLUB_MEMBER_ID_MANDATORY_TEAM_ID
-
-// ponytail: name-based single-club check — swap for a clubId/feature-flag lookup if more clubs need this.
-// Substring match (not exact equality) survives curly quotes / spacing / suffix tweaks in the club name.
-const TSHIRT_FIELD_CLUB_NAME_MATCH = "arsenal hyderabad"
-const TSHIRT_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "3XL"]
-const TSHIRT_COLOR_OPTIONS = ["Red", "White"]
-const TSHIRT_REFERENCE_IMAGES = [
-  { src: "/arsenal-hyderabad/tshirt-white.jpeg", alt: "White T-Shirt" },
-  { src: "/arsenal-hyderabad/tshirt-red.jpeg", alt: "Red T-Shirt" },
-  { src: "/arsenal-hyderabad/tshirt-size-chart.jpeg", alt: "Size Chart" },
-]
 
 const formatPrice = (price: number, currency: string) => formatMoney(price, currency)
 
@@ -202,7 +173,6 @@ export function JoinMembershipModal({
   useCheckoutCurrencyLock(open)
   const [internalPlans, setInternalPlans] = useState<JoinablePlan[]>([])
   const [internalClubName, setInternalClubName] = useState<string>("")
-  const [clubTeamId, setClubTeamId] = useState<string>("")
 
   useEffect(() => {
     if (!open || !clubId) return
@@ -221,26 +191,18 @@ export function JoinMembershipModal({
 
     let cancelled = false
 
-    const loadClubTeam = async () => {
+    const loadClubName = async () => {
       try {
-        setClubTeamId("")
         const clubRes: any = await apiClient.getClubById(clubId, true)
         if (cancelled) return
         const club = clubRes?.data?.data || clubRes?.data || clubRes
         if (!propClubName && club?.name) setInternalClubName(club.name)
-        let teamId = extractClubTeamId(club)
-        if (!teamId) {
-          const settingsRes: any = await apiClient.getClubSettings(clubId, true)
-          if (cancelled) return
-          teamId = extractClubTeamId(settingsRes?.data?.data || settingsRes?.data || settingsRes)
-        }
-        setClubTeamId(teamId)
       } catch {
-        if (!cancelled) setClubTeamId("")
+        // name stays at the "Club" fallback
       }
     }
 
-    loadClubTeam()
+    loadClubName()
     return () => {
       cancelled = true
     }
@@ -250,7 +212,6 @@ export function JoinMembershipModal({
   const clubName = propClubName || internalClubName || "Club"
   const effectiveInitialPlanId = propSelectedPlanId || initialPlanId
 
-  const showTshirtFields = clubName.toLowerCase().includes(TSHIRT_FIELD_CLUB_NAME_MATCH)
   const [selectedPlanId, setSelectedPlanId] = useState<string>(effectiveInitialPlanId || plans[0]?._id || "")
   const [isProcessing, setIsProcessing] = useState(false)
   const [registrationData, setRegistrationData] = useState({ ...EMPTY_REGISTRATION })
@@ -802,7 +763,7 @@ export function JoinMembershipModal({
         plan._id,
         razorpayOrderId,
         validReferral,
-        { tshirtSize: registrationData.tshirtSize, tshirtColor: registrationData.tshirtColor },
+        undefined,
         appliedCoupon?.code,
         registrationData.club_member_id?.trim() || undefined,
         customFieldValues,
@@ -854,7 +815,7 @@ export function JoinMembershipModal({
                 razorpay_signature: paymentResponse.razorpay_signature,
               },
               validReferral || undefined,
-              { tshirtSize: registrationData.tshirtSize, tshirtColor: registrationData.tshirtColor },
+              undefined,
               appliedCoupon?.code,
               registrationSnapshot?.club_member_id?.trim() || registrationData.club_member_id?.trim() || undefined,
               customFieldValues,
@@ -947,11 +908,6 @@ export function JoinMembershipModal({
   const handleRegistration = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!(await syncLiveFieldConfig())) return
-    const isMandatoryClubMemberId = isClubMemberIdMandatory(clubTeamId)
-    if (isMandatoryClubMemberId && !registrationData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${clubName}`)
-      return
-    }
 
     const phoneError = validatePhoneNumber(registrationData.phoneNumber)
     setRegistrationErrors({ phoneNumber: phoneError })
@@ -1023,7 +979,7 @@ export function JoinMembershipModal({
             selectedPlan._id,
             undefined,
             validReferral,
-            { tshirtSize: registrationData.tshirtSize, tshirtColor: registrationData.tshirtColor },
+            undefined,
             appliedCoupon?.code,
             registrationData.club_member_id?.trim() || undefined,
             customFieldValues,
@@ -1055,10 +1011,7 @@ export function JoinMembershipModal({
       if (registerResponse.ok && registerData.token) {
         localStorage.setItem("token", registerData.token)
         localStorage.setItem("userType", "member")
-        const subscribeRes = await apiClient.subscribeMembershipPlan(selectedPlan._id, undefined, validReferral, {
-          tshirtSize: registrationData.tshirtSize,
-          tshirtColor: registrationData.tshirtColor,
-        }, appliedCoupon?.code, registrationData.club_member_id?.trim() || undefined, customFieldValues, submittedFieldValues())
+        const subscribeRes = await apiClient.subscribeMembershipPlan(selectedPlan._id, undefined, validReferral, undefined, appliedCoupon?.code, registrationData.club_member_id?.trim() || undefined, customFieldValues, submittedFieldValues())
         if (subscribeRes.success) {
           toast.success("Successfully joined the club!")
           onOpenChange(false)
@@ -1079,11 +1032,6 @@ export function JoinMembershipModal({
 
   const handleSubscribeOrUpgrade = async () => {
     if (!selectedPlan || !user?._id) return
-    const isMandatoryClubMemberId = isClubMemberIdMandatory(clubTeamId)
-    if (isMandatoryClubMemberId && !registrationData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${clubName}`)
-      return
-    }
     if (isAdmin) {
       toast.error("Admin accounts cannot purchase memberships. Please log in as a member.")
       return
@@ -1123,10 +1071,7 @@ export function JoinMembershipModal({
 
     setIsProcessing(true)
     try {
-      const response = await apiClient.subscribeMembershipPlan(selectedPlan._id, undefined, validReferral, {
-        tshirtSize: registrationData.tshirtSize,
-        tshirtColor: registrationData.tshirtColor,
-      }, appliedCoupon?.code, registrationData.club_member_id?.trim() || undefined, customFieldValues, submittedFieldValues())
+      const response = await apiClient.subscribeMembershipPlan(selectedPlan._id, undefined, validReferral, undefined, appliedCoupon?.code, registrationData.club_member_id?.trim() || undefined, customFieldValues, submittedFieldValues())
       if (response.success) {
         const upgraded = response.data && "isUpgrade" in response.data && response.data.isUpgrade
         toast.success(upgraded ? "Membership upgraded successfully!" : "Membership activated successfully!")
@@ -1157,10 +1102,7 @@ export function JoinMembershipModal({
         planId,
         { razorpay_payment_id: paymentId, razorpay_order_id: razorpayOrderId, razorpay_signature: razorpaySignature },
         pendingReferral,
-        {
-          tshirtSize: pendingRegistrationData?.tshirtSize ?? registrationData.tshirtSize,
-          tshirtColor: pendingRegistrationData?.tshirtColor ?? registrationData.tshirtColor,
-        },
+        undefined,
         pendingPayment.couponCode,
         pendingRegistrationData?.club_member_id ?? registrationData.club_member_id,
         customFieldValues,
@@ -1280,49 +1222,6 @@ export function JoinMembershipModal({
       <div className={cn("rounded-xl border p-4", isDashboard ? "border-input" : "border-secondary/30")}>
         <h3 className="mb-1 text-sm font-bold">Membership benefits</h3>
         <PlanBenefits plan={selectedPlan} />
-      </div>
-    )
-  }
-
-  const renderTshirtFields = () => {
-    if (!showTshirtFields) return null
-    return (
-      <>
-        <div className="space-y-2">
-          <Label htmlFor="tshirtSize" className={cn("text-[10px] font-bold tracking-widest uppercase", isDashboard ? "text-muted-foreground" : "text-secondary")}>Choose T-Shirt Size:</Label>
-          <select id="tshirtSize" value={registrationData.tshirtSize} onChange={(e) => setRegistrationData({ ...registrationData, tshirtSize: e.target.value })} className={cn("w-full h-12 rounded-xl border px-3 focus:outline-none focus:border-primary", isDashboard ? "border-input bg-background text-foreground" : "border-secondary bg-white text-black")}>
-            <option value="">Select size</option>
-            {TSHIRT_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="tshirtColor" className={cn("text-[10px] font-bold tracking-widest uppercase", isDashboard ? "text-muted-foreground" : "text-secondary")}>Choose T-Shirt Colour:</Label>
-          <select id="tshirtColor" value={registrationData.tshirtColor} onChange={(e) => setRegistrationData({ ...registrationData, tshirtColor: e.target.value })} className={cn("w-full h-12 rounded-xl border px-3 focus:outline-none focus:border-primary", isDashboard ? "border-input bg-background text-foreground" : "border-secondary bg-white text-black")}>
-            <option value="">Select colour</option>
-            {TSHIRT_COLOR_OPTIONS.map((color) => (
-              <option key={color} value={color}>{color}</option>
-            ))}
-          </select>
-        </div>
-      </>
-    )
-  }
-
-  const renderTshirtGallery = () => {
-    if (!showTshirtFields) return null
-    return (
-      <div className="space-y-2">
-        <Label className={cn("text-[10px] font-bold tracking-widest uppercase", isDashboard ? "text-muted-foreground" : "text-secondary")}>T-Shirt Reference</Label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {TSHIRT_REFERENCE_IMAGES.map((img) => (
-            <a key={img.src} href={img.src} target="_blank" rel="noopener noreferrer" className={cn("block overflow-hidden rounded-xl border", isDashboard ? "border-border" : "border-secondary/30")}>
-              <img src={img.src} alt={img.alt} className="h-auto w-full object-cover" />
-              <span className={cn("block px-2 py-1 text-center text-xs", isDashboard ? "text-muted-foreground" : "text-slate-500")}>{img.alt}</span>
-            </a>
-          ))}
-        </div>
       </div>
     )
   }
@@ -1576,14 +1475,9 @@ export function JoinMembershipModal({
                   onChange={(patch) => setRegistrationData((prev) => ({ ...prev, ...patch }))}
                   customFieldValues={customFieldValues}
                   onCustomChange={(label, value) => setCustomFieldValues((prev) => ({ ...prev, [label]: value }))}
-                  clubTeamId={clubTeamId}
                   phoneError={registrationErrors.phoneNumber}
                   isDashboard={isDashboard}
                 />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {renderTshirtFields()}
-                </div>
-                {renderTshirtGallery()}
                 {renderPlanBenefits()}
                 {selectedPlan?.referralReward?.enabled && renderReferralField()}
                 {renderCouponField()}
@@ -1602,17 +1496,12 @@ export function JoinMembershipModal({
                   onChange={(patch) => setRegistrationData((prev) => ({ ...prev, ...patch }))}
                   customFieldValues={customFieldValues}
                   onCustomChange={(label, value) => setCustomFieldValues((prev) => ({ ...prev, [label]: value }))}
-                  clubTeamId={clubTeamId}
                   isDashboard={isDashboard}
                   existingMember
                   profile={profileRecord}
                 />
                 {renderCouponField()}
                 {renderPlanSummary()}
-                {showTshirtFields && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{renderTshirtFields()}</div>
-                )}
-                {renderTshirtGallery()}
                 {selectedPlan?.referralReward?.enabled && renderReferralField()}
                 <Button
                   className={cn(

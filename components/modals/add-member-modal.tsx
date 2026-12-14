@@ -23,7 +23,6 @@ import { toast } from "sonner"
 import { useAuth } from "@/contexts/auth-context"
 import { getApiUrl } from "@/lib/config"
 import { apiClient } from "@/lib/api"
-import { extractClubTeamId, isClubMemberIdMandatory } from "./join-membership-modal"
 
 interface MembershipPlan {
   _id: string
@@ -87,32 +86,19 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true)
   const [lastAddStatus, setLastAddStatus] = useState<AddMemberResultStatus>('added')
   const [fetchedClubName, setFetchedClubName] = useState<string>("")
-  const [clubTeamId, setClubTeamId] = useState<string>("")
   const resolvedClubName = clubNameProp || (user as any)?.club?.name || fetchedClubName
 
   const resolvedClubId = clubIdProp ?? (user as any)?.club?._id ?? (user as any)?.clubs?.[0]?._id ?? (user as any)?.clubs?.[0]
 
   useEffect(() => {
-    if (!resolvedClubId) {
-      setClubTeamId("")
-      return
-    }
+    if (!resolvedClubId) return
     let cancelled = false
-    apiClient.getClubById(resolvedClubId).then(async (res: any) => {
+    apiClient.getClubById(resolvedClubId).then((res: any) => {
       if (cancelled) return
       const club = res?.data?.data || res?.data || res
       const name = club?.name || res?.data?.name || res?.name
       if (name) setFetchedClubName(name)
-      let teamId = extractClubTeamId(club)
-      if (!teamId) {
-        const settingsRes: any = await apiClient.getClubSettings(resolvedClubId)
-        if (cancelled) return
-        teamId = extractClubTeamId(settingsRes?.data?.data || settingsRes?.data || settingsRes)
-      }
-      setClubTeamId(teamId)
-    }).catch(() => {
-      if (!cancelled) setClubTeamId("")
-    })
+    }).catch(() => {})
     return () => {
       cancelled = true
     }
@@ -164,11 +150,6 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
         toast.error(`Please fill in ${field.replace('_', ' ')}`)
         return false
       }
-    }
-    const isMandatory = isClubMemberIdMandatory(clubTeamId)
-    if (isMandatory && !userData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${resolvedClubName || "this club"}`)
-      return false
     }
     if (!/^[a-zA-Z0-9_.'-]+$/.test(userData.username)) {
       toast.error("Username can only contain letters, numbers, underscores, periods, apostrophes, and hyphens")
@@ -315,14 +296,13 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
     <div className="space-y-4 max-h-[60vh] overflow-y-auto">
       <div className="grid gap-2">
         <Label htmlFor="club_member_id">
-          Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? " *" : <span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>}
+          Club Membership ID<span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>
         </Label>
         <Input
           id="club_member_id"
-          placeholder={isClubMemberIdMandatory(clubTeamId) ? "Arsenal Membership No. (Digital or Red)" : "Optional — as registered on official site"}
+          placeholder="Optional — as registered on official site"
           value={userData.club_member_id}
           onChange={(e) => handleUserDataChange("club_member_id", e.target.value)}
-          required={isClubMemberIdMandatory(clubTeamId)}
         />
       </div>
 
