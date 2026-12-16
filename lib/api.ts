@@ -5376,19 +5376,6 @@ class ApiClient {
     });
   }
 
-  async systemOwnerRegister(data: {
-    name: string;
-    email: string;
-    phoneNumber: string;
-    countryCode: string;
-    accessKey: string;
-  }): Promise<ApiResponse<{ token: string; systemOwner: SystemOwner }>> {
-    return this.request('/system-owner/create', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  }
-
   async systemOwnerLogin(data: {
     email?: string;
     phoneNumber?: string;

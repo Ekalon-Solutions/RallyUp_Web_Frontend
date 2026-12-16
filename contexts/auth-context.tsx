@@ -46,7 +46,7 @@ interface AuthContextType {
   setActiveClubId: (clubId: string | null) => void;
   login: (email: string, phoneNumber: string, countryCode: string, isAdmin?: boolean, isSystemOwner?: boolean) => Promise<{ success: boolean; error?: string; navigated?: boolean }>;
   switchRole: (accountType: 'user' | 'admin' | 'system_owner', accountId: string, targetClubId?: string) => Promise<{ success: boolean; error?: string }>;
-  register: (userData: unknown, isSystemOwner?: boolean) => Promise<{ success: boolean; error?: string }>;
+  register: (userData: unknown) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   updateProfile: (data: unknown) => Promise<{ success: boolean; error?: string }>;
   checkAuth: () => Promise<void>;
@@ -546,37 +546,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (userData: unknown, isSystemOwner = false): Promise<{ success: boolean; error?: string }> => {
+  const register = async (userData: unknown): Promise<{ success: boolean; error?: string }> => {
     try {
-      let response;
-      if (isSystemOwner) {
-        response = await apiClient.systemOwnerRegister(userData as Parameters<typeof apiClient.systemOwnerRegister>[0]);
-      } else {
-        response = await apiClient.userRegister(userData as Parameters<typeof apiClient.userRegister>[0]);
-      }
+      const response = await apiClient.userRegister(userData as Parameters<typeof apiClient.userRegister>[0]);
 
       if (response.success && response.data) {
         const regPayload = response.data as AuthPayload;
         localStorage.setItem('token', regPayload.token ?? '');
         setAuthSessionCookie();
-        let createdUserData: User | Admin | SystemOwner;
-
-        let userType: string;
-
-        if (isSystemOwner) {
-          createdUserData = regPayload.systemOwner || (response.data as unknown as SystemOwner);
-          userType = 'system_owner';
-        } else {
-          createdUserData = regPayload.user || (response.data as unknown as User);
-          userType = 'member';
-        }
+        const createdUserData: User | Admin | SystemOwner = regPayload.user || (response.data as unknown as User);
+        const userType = 'member';
 
         localStorage.setItem('userType', userType);
 
         setUser(createdUserData);
         const hydrated = await hydrateUserProfile({
           isAdmin: false,
-          isSystemOwner,
+          isSystemOwner: false,
           fallbackUserData: createdUserData
         });
         setUser(hydrated);

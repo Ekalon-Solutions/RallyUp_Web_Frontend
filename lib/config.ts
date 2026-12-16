@@ -76,7 +76,6 @@ export const API_ENDPOINTS = {
   
   systemOwner: {
     login: '/system-owner/login',
-    create: '/system-owner/create',
     profile: '/system-owner/profile',
     update: '/system-owner/update',
     verifyPhone: '/system-owner/verify-phone',
