@@ -13,6 +13,7 @@ import Analytics from "@/components/Analytics"
 import { AntiScrapingProtection } from "@/components/anti-scraping-protection"
 import { EkalonBranding } from "@/components/ekalon-branding"
 import { DashboardThemeProvider } from "@/components/dashboard-theme-provider"
+import { AisensyChatWidget } from "@/components/aisensy-chat-widget"
 import { AppUpdateWatcher } from "@/components/app-update-watcher"
 import { AnalyticsConsent } from "@/components/analytics-consent"
 import { CANONICAL_ORIGIN } from "@/lib/canonical-host"
@@ -146,6 +147,7 @@ export default function RootLayout({
                 <CurrencyProvider>
                 {children}
                 <EkalonBranding />
+                <AisensyChatWidget />
                 <Toaster />
                 </CurrencyProvider>
               </CartProvider>

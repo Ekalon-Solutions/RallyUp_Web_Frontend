@@ -2,7 +2,7 @@ import Script from "next/script"
 
 const AISENSY_WIDGET_ID = "SIG-oVhpDI13I3"
 
-// AiSensy website chat button + tracking. Rendered on the landing page only.
+// AiSensy website chat button + tracking. Mounted once in the root layout (every page).
 export function AisensyChatWidget() {
   return (
     <Script id="aisensy-chat-widget" strategy="afterInteractive">
