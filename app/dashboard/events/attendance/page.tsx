@@ -46,6 +46,9 @@ function AttendanceLandingPageInner() {
   const attendeeId = searchParams.get('attendeeId')
   const clubId = searchParams.get('clubId') ?? undefined
   const expectedEventId = searchParams.get('eventId') ?? undefined
+  const scannerUrl = expectedEventId
+    ? `/dashboard/events/scanner?eventId=${encodeURIComponent(expectedEventId)}`
+    : '/dashboard/events/scanner'
 
   const [state, setState] = useState<PageState>('loading')
   const [preview, setPreview] = useState<ScanPreview | null>(null)
@@ -118,7 +121,7 @@ function AttendanceLandingPageInner() {
   }
 
   const handleReject = () => {
-    router.push('/dashboard/events/scanner')
+    router.push(scannerUrl)
   }
 
   const renderVenueItems = (items: VenueItem[] | undefined | null) => {
@@ -283,7 +286,7 @@ function AttendanceLandingPageInner() {
               <Button
                 variant="outline"
                 className="w-full mt-4"
-                onClick={() => router.push('/dashboard/events/scanner')}
+                onClick={() => router.push(scannerUrl)}
               >
                 <ScanLine className="w-4 h-4 mr-2" />
                 Scan Next
@@ -315,7 +318,7 @@ function AttendanceLandingPageInner() {
               <Button
                 variant="outline"
                 className="w-full mt-4"
-                onClick={() => router.push('/dashboard/events/scanner')}
+                onClick={() => router.push(scannerUrl)}
               >
                 <ScanLine className="w-4 h-4 mr-2" />
                 Scan Next
@@ -345,7 +348,7 @@ function AttendanceLandingPageInner() {
               <Button
                 variant="outline"
                 className="w-full mt-2"
-                onClick={() => router.push('/dashboard/events/scanner')}
+                onClick={() => router.push(scannerUrl)}
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back to Scanner

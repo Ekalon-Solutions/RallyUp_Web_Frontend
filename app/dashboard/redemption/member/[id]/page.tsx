@@ -37,7 +37,10 @@ export default function MemberRedemptionPage() {
     load()
   }, [memberId])
 
-  const totalPoints = batches.reduce((s, b) => s + (b.points || 0), 0)
+  const totalPoints = batches.reduce(
+    (s, b) => (b.expired || (b.expiresAt && new Date(b.expiresAt).getTime() <= Date.now()) ? s : s + (b.points || 0)),
+    0
+  )
 
   return (
     <ProtectedRoute requireAdmin>

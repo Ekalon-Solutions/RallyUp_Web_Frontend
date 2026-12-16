@@ -144,10 +144,14 @@ export default function EventTicketRefundsReportPage() {
       } else {
         toast.error(res.message || "Failed to load event ticket refunds")
         setData([])
+        setPagination(undefined)
+        setSummaryData({ totalRefunds: 0, totalRefundedAmount: 0, approvedRefunds: 0, pendingRefunds: 0 })
       }
     } catch {
       toast.error("Error loading event ticket refunds report")
       setData([])
+      setPagination(undefined)
+      setSummaryData({ totalRefunds: 0, totalRefundedAmount: 0, approvedRefunds: 0, pendingRefunds: 0 })
     } finally {
       setLoading(false)
     }

@@ -69,6 +69,10 @@ export default function QuickScannerPageInner() {
   }, [socket, activeAssignment?.assignmentId]);
 
   const handleSelectAssignment = useCallback(async (assignment: VendorActiveAssignment) => {
+    if (revokedIds.includes(assignment.assignmentId)) {
+      toast.error('This assignment has been revoked');
+      return;
+    }
     setStartingSession(true);
     setGeofenceWarning(null);
     try {
@@ -115,10 +119,12 @@ export default function QuickScannerPageInner() {
         venueLatitude: lat,
         venueLongitude: lng,
       });
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not start scan session');
     } finally {
       setStartingSession(false);
     }
-  }, []);
+  }, [revokedIds]);
 
   const handleChangeAssignment = useCallback(() => {
     clearVendorSession();
@@ -127,7 +133,7 @@ export default function QuickScannerPageInner() {
     setOverrideActive(false);
   }, []);
 
-  if (isLoading || !isAuthenticated) {
+  if (isLoading || !isAuthenticated || !(isVendor || user?.role === 'vendor' || isDashboardStaff)) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-400" />

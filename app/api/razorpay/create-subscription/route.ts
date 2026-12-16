@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
     const data = await response.json()
     return NextResponse.json({ subscriptionId: data.id, status: data.status })
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to create subscription' }, { status: 500 })
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : '') || 'Failed to create subscription' }, { status: 500 })
   }
 }

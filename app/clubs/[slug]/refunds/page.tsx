@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { CheckCircle2, Loader2, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
@@ -30,30 +30,13 @@ export default function ClubGuestRefundsPage() {
   const [auth, setAuth] = useState<GuestVerification | null>(null);
   const [loading, setLoading] = useState(false);
   const [clubName, setClubName] = useState<string>('');
-  const [clubId, setClubId] = useState<string>('');
   const [tickets, setTickets] = useState<GuestTicket[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [cancelledCount, setCancelledCount] = useState(0);
 
   const ticketKey = (t: GuestTicket) => `${t.eventId}:${t.attendeeId}`;
 
-  useEffect(() => {
-    const fetchClub = async () => {
-      const res = await apiClient.getClubById(clubSlug, true);
-      if (res.success && res.data) {
-        setClubId(res.data._id);
-      }
-    };
-    if (clubSlug) {
-      fetchClub();
-    }
-  }, [clubSlug]);
-
   const loadTickets = async (verification: GuestVerification) => {
-    if (!clubId) {
-      toast.error('Could not load club information');
-      return;
-    }
     setAuth(verification);
     const res = await apiClient.listGuestRefundTickets({
       clubSlug,
@@ -85,8 +68,8 @@ export default function ClubGuestRefundsPage() {
       toast.error('Select at least one ticket to cancel');
       return;
     }
-    if (!clubId || !auth) {
-      toast.error('Could not load club information');
+    if (!auth) {
+      toast.error('Please verify your phone number first');
       return;
     }
     setLoading(true);

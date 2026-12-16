@@ -19,7 +19,7 @@ import { eventVariantUrl } from "@/lib/eventImageCache"
 import { formatDisplayDate } from "@/lib/utils"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/auth-context"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useAdminModulePermission } from "@/hooks/useAdminModulePermission"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -63,11 +63,17 @@ function EventsPageContent() {
   const [cancelTarget, setCancelTarget] = useState<{ event: Event; intent: EventCancelIntent } | null>(null)
   const [cancelLoading, setCancelLoading] = useState(false)
 
+  const fetchSeqRef = useRef(0)
+
+  // ponytail: debounce keystrokes; seq guard drops out-of-order responses
   useEffect(() => {
-    fetchEvents()
-    if (user && !isAdmin) {
-      fetchUserRegistrations()
-    }
+    const t = setTimeout(() => {
+      fetchEvents()
+      if (user && !isAdmin) {
+        fetchUserRegistrations()
+      }
+    }, searchTerm ? 300 : 0)
+    return () => clearTimeout(t)
   }, [searchTerm, categoryFilter, statusFilter, timeFilter, user, isAdmin, clubId, tab])
 
   useEffect(() => {
@@ -77,6 +83,7 @@ function EventsPageContent() {
   }, [clubId])
 
   const fetchEvents = async () => {
+    const seq = ++fetchSeqRef.current
     try {
       setLoading(true)
       if (!clubId) {
@@ -87,6 +94,7 @@ function EventsPageContent() {
       // Time tab is filtered and sorted by the backend, same rules as the app.
       const status = timeFilter === "live" ? "active" : timeFilter === "all" ? undefined : (timeFilter as "upcoming" | "past" | "cancelled")
       const response = await apiClient.getEventsByClub(clubId, status)
+      if (seq !== fetchSeqRef.current) return
 
       if (response.success && response.data) {
         // All listing types (events, contests, donation drives, drafts) share this table.
@@ -116,9 +124,9 @@ function EventsPageContent() {
         toast.error("Failed to fetch events")
       }
     } catch {
-      toast.error("Error fetching events")
+      if (seq === fetchSeqRef.current) toast.error("Error fetching events")
     } finally {
-      setLoading(false)
+      if (seq === fetchSeqRef.current) setLoading(false)
     }
   }
 

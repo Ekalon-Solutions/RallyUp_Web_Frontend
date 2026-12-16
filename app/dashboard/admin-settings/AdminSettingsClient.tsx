@@ -51,7 +51,9 @@ export default function AdminSettingsClient() {
     if (nextTab && nextTab !== activeTab) {
       setActiveTab(nextTab)
     }
-  }, [activeTab, searchParams, showRefundTab, showMarketingTab])
+    // activeTab intentionally omitted: it must not re-run on click, or the stale URL would revert the new tab
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, showRefundTab, showMarketingTab])
 
   useEffect(() => {
     if (activeTab === "refund" && !showRefundTab) setActiveTab("website")

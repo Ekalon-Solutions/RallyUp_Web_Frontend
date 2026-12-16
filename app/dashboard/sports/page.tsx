@@ -114,7 +114,7 @@ export default function SportsPage() {
         teamName: selected.name,
         teamId: String(selected.idTeam),
         teamBadge: selected.badge || "",
-        teamLogo: selected.badge || "",
+        teamLogo: selected.logo || "",
       })
       if (resp.success) {
         toast.success("Team saved")
@@ -244,7 +244,11 @@ export default function SportsPage() {
                           <div
                             key={r.idTeam}
                             className={`p-2 border rounded flex items-center gap-3 cursor-pointer ${selected?.idTeam === r.idTeam ? "border-primary bg-primary/5" : ""}`}
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={selected?.idTeam === r.idTeam}
                             onClick={() => setSelected(r)}
+                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(r) } }}
                           >
                             {r.badge ? <img src={r.badge} alt="badge" className="w-10 h-10 object-contain" /> : <div className="w-10 h-10 bg-gray-100" />}
                             <div className="flex-1">

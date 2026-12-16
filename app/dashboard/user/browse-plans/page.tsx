@@ -161,7 +161,7 @@ export default function BrowseMembershipPlansPage() {
       if (user && 'memberships' in user && user.memberships) {
         
         const clubMemberships = user.memberships.filter((m: any) => 
-          m.club_id?._id === clubId && m.status === 'active'
+          String(typeof m.club_id === 'string' ? m.club_id : m.club_id?._id) === clubId && m.status === 'active'
         )
         
         let membership = null
@@ -176,6 +176,7 @@ export default function BrowseMembershipPlansPage() {
         setCurrentMembership(membership)
       }
     } catch (error) {
+      console.error("Failed to resolve current membership:", error)
     }
   }
 
@@ -226,7 +227,7 @@ export default function BrowseMembershipPlansPage() {
   const formatPrice = (price: number, currency: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency
+      currency: currency || 'INR'
     }).format(price)
   }
 

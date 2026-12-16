@@ -35,14 +35,14 @@ function renderValueBadge(val: string) {
       if ("enabled" in parsed) v = String(parsed.enabled)
       else if ("state" in parsed) v = parsed.state
     }
-  } catch {}
+  } catch { /* plain (non-JSON) value */ }
   if (v === "true" || v === "enabled" || v === "active") {
     return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0 font-medium">Enabled</Badge>
   }
   if (v === "false" || v === "disabled" || v === "inactive") {
     return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">Disabled</Badge>
   }
-  return <Badge variant="outline">{val.charAt(0).toUpperCase() + val.slice(1)}</Badge>
+  return <Badge variant="outline">{String(val ?? "").charAt(0).toUpperCase() + String(val ?? "").slice(1)}</Badge>
 }
 
 interface FeatureSelectorRow extends Record<string, unknown> {
@@ -131,7 +131,7 @@ export default function FeatureSelectorReportPage() {
                 ? JSON.parse(res.data.summary.featureOptions)
                 : res.data.summary.featureOptions
               if (Array.isArray(parsed)) setFeatureOptions(parsed)
-            } catch {}
+            } catch (err) { console.error("Report: failed to parse response field", err) }
           }
         }
       } else {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Users, UserCheck, UserX, UserMinus, Clock } from "lucide-react"
 import { toast } from "sonner"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
@@ -84,12 +84,13 @@ export default function MemberDirectoryReportPage() {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<MemberDirectoryRow[]>([])
   const [pagination, setPagination] = useState<ReportPaginationMeta | undefined>()
-  const [summaryData, setSummaryData] = useState({
+  const initialSummary = {
     totalMembers: 0,
     activeMembers: 0,
     expiredMembers: 0,
     pendingMembers: 0,
-  })
+  }
+  const [summaryData, setSummaryData] = useState(initialSummary)
   const [plans, setPlans] = useState<PlanOption[]>([])
 
   const [filters, setFilters] = useState<ReportFiltersState>({
@@ -109,8 +110,11 @@ export default function MemberDirectoryReportPage() {
 
   // ── Fetch Report Data ───────────────────────────────────────────────────────
 
+  const reqIdRef = useRef(0)
+
   const fetchReport = useCallback(async () => {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
+    const reqId = ++reqIdRef.current
     setLoading(true)
     try {
       const queryParams = buildReportQueryParams({
@@ -128,11 +132,14 @@ export default function MemberDirectoryReportPage() {
       }
 
       const res = await apiClient.getMemberDirectoryReport(queryParams)
+      if (reqId !== reqIdRef.current) return // stale response
       if (res.success && res.data) {
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
         setData(rawRows)
         if (res.data.meta?.pagination) {
           setPagination(res.data.meta.pagination)
+        } else {
+          setPagination(undefined)
         }
         if (res.data.summary) {
           setSummaryData({
@@ -153,12 +160,17 @@ export default function MemberDirectoryReportPage() {
       } else {
         toast.error(res.message || "Failed to load member directory")
         setData([])
+        setPagination(undefined)
+        setSummaryData(initialSummary)
       }
     } catch {
+      if (reqId !== reqIdRef.current) return
       toast.error("Error loading member directory report")
       setData([])
+      setPagination(undefined)
+      setSummaryData(initialSummary)
     } finally {
-      setLoading(false)
+      if (reqId === reqIdRef.current) setLoading(false)
     }
   }, [clubId, selectedClubId, isSystemOwner, page, sort, filters, auth.authorized])
 
@@ -301,7 +313,10 @@ export default function MemberDirectoryReportPage() {
     {
       key: "idProofNumber",
       header: "ID Proof Details",
-      accessor: "idProofNumber",
+      accessor: (row) => {
+        const v = String(row.idProofNumber ?? "")
+        return v.length > 4 ? `${"•".repeat(v.length - 4)}${v.slice(-4)}` : v
+      },
       width: "w-40",
     },
     {
@@ -388,17 +403,18 @@ export default function MemberDirectoryReportPage() {
             {/* Custom Extra Filter: Membership Plan Dropdown */}
             {plans.length > 0 && (
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Membership Plan</Label>
+                <Label htmlFor="membership-plan-filter" className="text-xs text-muted-foreground">Membership Plan</Label>
                 <Select
                   value={filters.extras?.membershipPlanId || "all"}
-                  onValueChange={(val) =>
+                  onValueChange={(val) => {
                     setFilters((prev) => ({
                       ...prev,
                       extras: { ...prev.extras, membershipPlanId: val },
                     }))
-                  }
+                    setPage(1)
+                  }}
                 >
-                  <SelectTrigger className="w-full sm:w-44">
+                  <SelectTrigger id="membership-plan-filter" className="w-full sm:w-44">
                     <SelectValue placeholder="All Plans" />
                   </SelectTrigger>
                   <SelectContent>
@@ -423,7 +439,10 @@ export default function MemberDirectoryReportPage() {
           loading={loading}
           pagination={pagination}
           sort={sort}
-          onSortChange={setSort}
+          onSortChange={(s) => {
+            setSort(s)
+            setPage(1)
+          }}
           onPageChange={setPage}
           emptyMessage="No members match the selected criteria."
           showClubColumn={isSystemOwner && !selectedClubId}

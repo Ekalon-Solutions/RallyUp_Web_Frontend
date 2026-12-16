@@ -433,6 +433,7 @@ export function GuestRegistrationForm({
     }
 
     setIsRegistering(true)
+    let checkoutOpen = false
     try {
       const resolvedPlan = await resolvePlan()
 
@@ -580,6 +581,7 @@ export function GuestRegistrationForm({
           setIsRegistering(false)
         })
         rzp.open()
+        checkoutOpen = true
       } else {
         // ---- Free plan: register directly ----
         const registerResponse = await fetch(
@@ -630,7 +632,8 @@ export function GuestRegistrationForm({
       const fail = presentmentFailureMessage(error)
       toast.error(fail.retryable ? fail.message : "An error occurred during registration", fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
     } finally {
-      setIsRegistering(false)
+      // Razorpay callbacks re-enable the button once checkout closes.
+      if (!checkoutOpen) setIsRegistering(false)
     }
   }
 
@@ -827,7 +830,9 @@ export function GuestRegistrationForm({
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                        <button type="button" aria-label="About referral mobile number" className="cursor-help">
+                          <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                        </button>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs">
                         Enter the registered mobile number of the member who
@@ -923,7 +928,10 @@ export function GuestRegistrationForm({
                     <span className="text-muted-foreground">Price:</span>
                     <span className="font-semibold text-primary">
                       {plan
-                        ? formatPrice(plan.price, plan.currency)
+                        ? formatPrice(
+                            calculateTransactionFees(plan.price, club.platformFeePercent)?.finalAmount ?? plan.price,
+                            plan.currency
+                          )
                         : planLoading
                           ? "Loading…"
                           : "—"}

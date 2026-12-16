@@ -20,7 +20,6 @@ interface ClubTierInfo {
   billingStatus: string;
   estimatedMonthlyUsd: number;
   activeAddOns: number;
-  unresolvedAlerts: number;
 }
 
 export default function BillingTiersManagementPage() {
@@ -46,7 +45,6 @@ export default function BillingTiersManagementPage() {
             billingStatus: club.billing_status || 'active',
             estimatedMonthlyUsd: club.estimated_monthly_usd || 0,
             activeAddOns: (club.flags?.filter((f: any) => f.enabled && f.key !== 'events' && f.key !== 'membership') || []).length,
-            unresolvedAlerts: 0, // TODO: fetch from auditor
           }));
 
           setClubs(tierInfos);
@@ -193,12 +191,6 @@ export default function BillingTiersManagementPage() {
                           <div>
                             <span className="text-gray-600">Active Add-ons:</span>
                             <div className="font-semibold">{club.activeAddOns}</div>
-                          </div>
-                          <div>
-                            <span className="text-gray-600">Unresolved Alerts:</span>
-                            <div className={`font-semibold ${club.unresolvedAlerts > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                              {club.unresolvedAlerts}
-                            </div>
                           </div>
                         </div>
                       </div>

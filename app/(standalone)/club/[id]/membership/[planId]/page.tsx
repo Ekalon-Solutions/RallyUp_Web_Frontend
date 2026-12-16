@@ -259,6 +259,15 @@ export default async function MembershipCheckoutPage({
   // The authenticated plan fetch will be handled client-side in the checkout UI.
   // If the plan belongs to a different club, the checkout component will catch it.
 
+  if (planResult !== "auth-required" && planResult.isActive === false) {
+    return (
+      <NotFoundCard
+        title="Plan Not Found"
+        description="The membership plan you're looking for doesn't exist or is no longer available. Please go back and select a valid plan."
+      />
+    )
+  }
+
   if (planResult !== "auth-required") {
     // We got the plan data — verify it belongs to this club
     const planClubId =

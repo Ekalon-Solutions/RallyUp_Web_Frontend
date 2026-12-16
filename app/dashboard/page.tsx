@@ -122,7 +122,7 @@ export default function DashboardPage() {
               if (event.registrations && Array.isArray(event.registrations)) {
                 event.registrations.forEach((reg: any) => {
                   if (reg.status === 'confirmed' && (!reg.paymentStatus || reg.paymentStatus === 'paid')) {
-                    eventsRevenue += reg.amountPaid || event.ticketPrice || 0
+                    eventsRevenue += reg.amountPaid ?? event.ticketPrice ?? 0
                   }
                 })
               }

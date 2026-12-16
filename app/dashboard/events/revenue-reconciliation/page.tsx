@@ -44,18 +44,24 @@ export default function RevenueReconciliationPage() {
     return u?.club?._id ?? u?.club ?? ""
   })()
 
-  const allClubs = Array.from(
-    new Set(data.map((g) => g._id).filter(Boolean) as string[])
-  ).sort()
+  // Keep every club seen so the filter list doesn't shrink to the selected club.
+  const [knownClubs, setKnownClubs] = useState<string[]>([])
+  const allClubs = knownClubs
 
   const fetch = useCallback(async () => {
-    if (!clubId) return
+    if (!clubId) {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     try {
       const club = filterClub === "__all__" ? undefined : filterClub
       const res = await apiClient.getRevenueReconciliation(clubId, club)
       if (res.success && res.data) {
         setData(res.data)
+        setKnownClubs((prev) =>
+          Array.from(new Set([...prev, ...(res.data as ReconciliationGroup[]).map((g) => g._id).filter(Boolean) as string[]])).sort()
+        )
       } else {
         toast.error(res.error ?? "Failed to load reconciliation data")
       }
@@ -71,10 +77,24 @@ export default function RevenueReconciliationPage() {
   }, [fetch])
 
   const formatCurrency = (amount: number, currency = "INR") => {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)
+    try {
+      return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR", maximumFractionDigits: 0 }).format(amount)
+    } catch {
+      return `${currency} ${amount}`
+    }
   }
 
-  const grandTotal = data.reduce((sum, g) => sum + g.totalRevenue, 0)
+  // Totals per currency; never add across currencies.
+  const formatTotals = (regs: ReconciliationGroup["registrations"]) => {
+    const byCur = new Map<string, number>()
+    for (const r of regs) {
+      const c = r.currency || "INR"
+      byCur.set(c, (byCur.get(c) ?? 0) + (r.amountPaid ?? 0))
+    }
+    return byCur.size ? Array.from(byCur, ([c, a]) => formatCurrency(a, c)).join(" + ") : formatCurrency(0)
+  }
+
+  const grandTotalLabel = formatTotals(data.flatMap((g) => g.registrations))
   const grandCount = data.reduce((sum, g) => sum + g.ticketCount, 0)
 
   return (
@@ -136,7 +156,7 @@ export default function RevenueReconciliationPage() {
               <Card>
                 <CardContent className="py-4">
                   <p className="text-sm text-muted-foreground">Total Revenue</p>
-                  <p className="text-2xl font-bold">{formatCurrency(grandTotal)}</p>
+                  <p className="text-2xl font-bold">{grandTotalLabel}</p>
                 </CardContent>
               </Card>
               <Card>
@@ -156,7 +176,16 @@ export default function RevenueReconciliationPage() {
                   <Card key={key}>
                     <CardHeader
                       className="cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
                       onClick={() => setExpandedGroup(isExpanded ? null : key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault()
+                          setExpandedGroup(isExpanded ? null : key)
+                        }
+                      }}
                     >
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <CardTitle className="flex items-center gap-2 text-base">
@@ -164,7 +193,7 @@ export default function RevenueReconciliationPage() {
                         </CardTitle>
                         <div className="flex items-center gap-4 text-sm">
                           <span className="text-muted-foreground">{group.ticketCount} ticket{group.ticketCount !== 1 ? "s" : ""}</span>
-                          <span className="font-semibold">{formatCurrency(group.totalRevenue)}</span>
+                          <span className="font-semibold">{formatTotals(group.registrations)}</span>
                           <span className="text-muted-foreground">{isExpanded ? "▲" : "▼"}</span>
                         </div>
                       </div>

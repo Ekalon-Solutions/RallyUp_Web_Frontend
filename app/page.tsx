@@ -295,7 +295,7 @@ function FeaturesShowcase() {
     const delay = 1500 // Reduced from 3000ms to 1500ms for faster animation
     const id = setInterval(() => {
       setActiveIdx((i) => {
-        if (i < 2) return i + 1;
+        if (i < tabConfig.length - 1) return i + 1;
         return 0;
       })
     }, delay)

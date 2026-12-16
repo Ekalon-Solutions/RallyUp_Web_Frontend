@@ -204,7 +204,7 @@ function DonationDialog({ event, clubId, primaryColor, open, onOpenChange }: { e
             allowCustom={d.amountMode === "custom"}
             primaryColor={primaryColor}
             feeHandlingType={event.feeHandlingType}
-            platformFeePercent={((event as any).platformFeePercent ?? 5) * (1 - (d.waiverPercent ?? 0) / 100)}
+            platformFeePercent={(event.platformFeePercent ?? 5) * (1 - (d.waiverPercent ?? 0) / 100)}
             onBusyChange={setLocked}
           />
         )}
@@ -315,7 +315,9 @@ export default function EventDetailPage() {
           setEvent(normalizeEventVenues(loaded))
         }
       }
-    } catch {
+    } catch (err) {
+      console.error("Failed to load event", err)
+      toast.error("Could not load this event. Please refresh and try again.")
     } finally {
       setLoading(false)
     }
@@ -336,7 +338,10 @@ export default function EventDetailPage() {
           return
         }
       }
-    } catch {}
+    } catch (err) {
+      // Best-effort pre-check; the backend re-validates on purchase.
+      console.warn("Registration pre-check failed", err)
+    }
 
     setShowVenueTierCartModal(true)
   }

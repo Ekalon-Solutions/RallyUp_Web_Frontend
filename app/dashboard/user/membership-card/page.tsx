@@ -68,6 +68,7 @@ export default function UserMembershipCardPage() {
     const fetchCards = async () => {
       try {
         setLoading(true)
+        setError(null)
 
         if (!clubId) {
           setCards([])
@@ -340,8 +341,8 @@ export default function UserMembershipCardPage() {
                   <CardContent>
                     <div className="space-y-3">
                       <div>
-                        <p className="font-medium">{displaySelectedCard.membershipPlan.name}</p>
-                        <p className="text-sm text-muted-foreground">{displaySelectedCard.membershipPlan.description}</p>
+                        <p className="font-medium">{displaySelectedCard.membershipPlan?.name ?? 'Membership'}</p>
+                        <p className="text-sm text-muted-foreground">{displaySelectedCard.membershipPlan?.description}</p>
                       </div>
                       
                       <div className="pt-3 border-t">
@@ -394,7 +395,7 @@ export default function UserMembershipCardPage() {
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Plan:</span>
-                          <span className="font-medium">{card.membershipPlan.name}</span>
+                          <span className="font-medium">{card.membershipPlan?.name ?? 'Membership'}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Status:</span>

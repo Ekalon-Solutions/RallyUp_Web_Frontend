@@ -214,10 +214,7 @@ export default function ClubMembersPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-purple-600">
-                  {members.filter(m => {
-                    if (!m.membershipExpiry) return false
-                    return new Date(m.membershipExpiry) > new Date()
-                  }).length}
+                  {metadata.active}
                 </div>
               </CardContent>
             </Card>

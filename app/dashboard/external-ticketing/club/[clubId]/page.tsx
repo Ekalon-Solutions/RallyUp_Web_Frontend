@@ -155,7 +155,9 @@ function ClubExternalTicketsPageInner() {
                           </TableCell>
                           <TableCell>
                             <Badge className={r.status === 'fulfilled' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}>
-                              {r.status === 'fulfilled' ? (
+                              {['rejected', 'on_hold', 'cancelled_by_member'].includes(r.status) ? (
+                                <>{r.status === 'on_hold' ? 'On Hold' : r.status === 'rejected' ? 'Rejected' : 'Cancelled by Member'}</>
+                              ) : r.status === 'fulfilled' ? (
                                 <>
                                   <CheckCircle className="w-3 h-3 mr-1" />
                                   Fulfilled
@@ -179,7 +181,7 @@ function ClubExternalTicketsPageInner() {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            {r.status !== 'fulfilled' ? (
+                            {['rejected', 'on_hold', 'cancelled_by_member'].includes(r.status) ? null : r.status !== 'fulfilled' ? (
                               <Button variant="default" size="sm" onClick={() => updateStatus(r._id, 'fulfilled')}>
                                 Mark Fulfilled
                               </Button>

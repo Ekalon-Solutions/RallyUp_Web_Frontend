@@ -20,11 +20,11 @@ export async function POST(request: NextRequest) {
     })
     const payload = await backendRes.json().catch(() => ({ error: 'Failed to create payment order' }))
     return NextResponse.json(payload, { status: backendRes.status })
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         error: 'Failed to create payment order',
-        details: error?.message || 'Unknown error',
+        details: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
     )

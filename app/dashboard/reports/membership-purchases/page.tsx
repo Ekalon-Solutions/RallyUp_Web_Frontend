@@ -32,23 +32,23 @@ function renderStatusBadge(status: string) {
   switch (s) {
     case "active":
     case "paid":
-      return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     case "free":
       return <Badge className="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-300 border-0 font-medium">Free</Badge>
     case "expired":
     case "pending":
-      return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     case "cancelled":
       return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">Cancelled</Badge>
     default:
-      return <Badge variant="outline">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge variant="outline">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
   }
 }
 
 function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }
@@ -148,7 +148,7 @@ export default function MembershipPurchaseReportPage() {
             try {
               const parsed = typeof res.data.summary.plans === "string" ? JSON.parse(res.data.summary.plans) : res.data.summary.plans
               if (Array.isArray(parsed)) setPlans(parsed)
-            } catch {}
+            } catch (err) { console.error("Report: failed to parse response field", err) }
           }
         }
       } else {

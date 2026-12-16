@@ -58,10 +58,10 @@ function renderDeliveryStatusBadge(status: string) {
   }
 }
 
-function formatCurrency(amount: number) {
+function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }

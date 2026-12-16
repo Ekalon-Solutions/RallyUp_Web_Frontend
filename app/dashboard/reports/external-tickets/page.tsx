@@ -160,7 +160,7 @@ export default function ExternalTicketReportPage() {
       if (filters.startDate) queryParams.startDate = filters.startDate
       if (filters.endDate) queryParams.endDate = filters.endDate
       if (filters.search) queryParams.search = filters.search
-      if (filters.status) queryParams.status = filters.status
+      if (filters.status && filters.status !== "all") queryParams.status = filters.status
 
       const res = await apiClient.downloadExternalTicketReport(queryParams)
       if (!res.success) {

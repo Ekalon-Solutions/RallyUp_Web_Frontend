@@ -123,14 +123,17 @@ export default function BillingSettingsPage() {
   const [original,  setOriginal]  = useState<Settings | null>(null)
   const [settings,  setSettings]  = useState<Settings | null>(null)
   const [loading,   setLoading]   = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [saving,    setSaving]    = useState<string | null>(null) // which tab is saving
 
   // ── Load ──────────────────────────────────────────────────────────────
 
   const load = useCallback(async () => {
     setLoading(true)
+    setLoadFailed(false)
     try {
       const res = await apiClient.getBillingSettings()
+      if (!(res.success && res.data)) setLoadFailed(true)
       if (res.success && res.data) {
         const raw = res.data as Settings
         raw.tier_prices      ??= {}
@@ -141,6 +144,7 @@ export default function BillingSettingsPage() {
         setSettings(structuredClone(raw))
       }
     } catch {
+      setLoadFailed(true)
       toast.error("Failed to load billing settings")
     } finally {
       setLoading(false)
@@ -161,7 +165,14 @@ export default function BillingSettingsPage() {
       if (res.success && res.data) {
         const updated = res.data as Settings
         setOriginal(updated)
-        setSettings(structuredClone(updated))
+        // merge only the saved keys so unsaved edits on other tabs survive
+        const saved = structuredClone(updated)
+        setSettings((cur) => {
+          if (!cur) return saved
+          const next = { ...cur }
+          for (const k of Object.keys(payload) as (keyof Settings)[]) (next as any)[k] = saved[k]
+          return next
+        })
         toast.success("Settings saved")
       } else {
         toast.error("Failed to save")
@@ -220,8 +231,15 @@ export default function BillingSettingsPage() {
     return (
       <ProtectedRoute>
         <DashboardLayout>
-          <div className="flex items-center justify-center h-64 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" />
+          <div className="flex flex-col items-center justify-center gap-3 h-64 text-muted-foreground">
+            {loadFailed && !loading ? (
+              <>
+                <p>Failed to load billing settings.</p>
+                <Button variant="outline" size="sm" onClick={load}>Retry</Button>
+              </>
+            ) : (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            )}
           </div>
         </DashboardLayout>
       </ProtectedRoute>
@@ -325,7 +343,7 @@ export default function BillingSettingsPage() {
                                 step={1}
                                 className="h-7 text-sm w-24"
                                 value={settings.tier_prices?.[tier] ?? 0}
-                                onChange={(e) => setTierPrice(tier, Math.max(0, parseInt(e.target.value) || 0))}
+                                onChange={(e) => setTierPrice(tier, Math.max(0, parseInt(e.target.value, 10) || 0))}
                               />
                               <span className="text-xs text-muted-foreground">/mo</span>
                             </div>
@@ -397,7 +415,7 @@ export default function BillingSettingsPage() {
                                 step={1}
                                 className="h-7 text-sm w-24"
                                 value={settings.addon_pricing?.[key] ?? 0}
-                                onChange={(e) => setAddonPrice(key, Math.max(0, parseInt(e.target.value) || 0))}
+                                onChange={(e) => setAddonPrice(key, Math.max(0, parseInt(e.target.value, 10) || 0))}
                               />
                               <span className="text-xs text-muted-foreground">/mo</span>
                             </div>
@@ -531,8 +549,8 @@ export default function BillingSettingsPage() {
                                 className="h-7 text-xs w-full text-center"
                                 value={val ?? ""}
                                 onChange={(e) => {
-                                  const n = parseInt(e.target.value)
-                                  setConstraint(tier, cKey, isNaN(n) || n === 0 ? null : n)
+                                  const n = parseInt(e.target.value, 10)
+                                  setConstraint(tier, cKey, isNaN(n) ? null : Math.max(0, n))
                                 }}
                               />
                             </td>
@@ -582,7 +600,7 @@ export default function BillingSettingsPage() {
                       className="h-8 w-20 text-sm text-center"
                       value={settings.trial_period_days}
                       onChange={(e) => {
-                        const n = Math.max(1, parseInt(e.target.value) || 1)
+                        const n = Math.max(1, parseInt(e.target.value, 10) || 1)
                         setSettings((s) => s ? { ...s, trial_period_days: n } : s)
                       }}
                     />
@@ -610,7 +628,7 @@ export default function BillingSettingsPage() {
                       className="h-8 w-20 text-sm text-center"
                       value={settings.delinquent_auto_toggle_hours}
                       onChange={(e) => {
-                        const n = Math.max(1, parseInt(e.target.value) || 1)
+                        const n = Math.max(1, parseInt(e.target.value, 10) || 1)
                         setSettings((s) => s ? { ...s, delinquent_auto_toggle_hours: n } : s)
                       }}
                     />

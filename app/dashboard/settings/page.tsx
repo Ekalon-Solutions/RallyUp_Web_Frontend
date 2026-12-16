@@ -370,14 +370,18 @@ export default function SettingsPage() {
                       <Label className="text-sm font-medium">Website</Label>
                       <div className="flex items-center gap-2">
                         <Globe className="w-4 h-4 text-muted-foreground" />
-                        <a 
-                          href={currentClub.website} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-sm text-blue-600 hover:underline"
-                        >
-                          {currentClub.website}
-                        </a>
+                        {/^https?:\/\//i.test(String(currentClub.website).trim()) ? (
+                          <a 
+                            href={String(currentClub.website).trim()} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-sm text-blue-600 hover:underline"
+                          >
+                            {currentClub.website}
+                          </a>
+                        ) : (
+                          <span className="text-sm">{currentClub.website}</span>
+                        )}
                       </div>
                     </div>
                   )}

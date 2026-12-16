@@ -144,7 +144,7 @@ export default function ClubMembershipPlansPage() {
       : activeMembership.membership_level_id?._id
     : null
   const currentPlanPrice =
-    (typeof activeMembership?.membership_level_id === "object" && activeMembership.membership_level_id?.price) ??
+    (typeof activeMembership?.membership_level_id === "object" ? activeMembership.membership_level_id?.price : undefined) ??
     plans.find((p) => p._id === currentPlanId)?.price ??
     0
 
