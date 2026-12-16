@@ -624,38 +624,11 @@ export default function UserOrdersPage() {
     if (!cpOrder) return
     setCpLoading(true)
     try {
-      const updatePayload: any = {
-        finalAmount: cpFinalAmount,
-      }
-
-      if (cpAppliedCoupon) {
-        updatePayload.couponCode = cpAppliedCoupon.code
-      } else {
-        updatePayload.clearCoupon = true
-      }
-
-      if (cpReservationToken) {
-        updatePayload.reservationToken = cpReservationToken
-        updatePayload.redeemedPoints = cpRedeemPoints
-        updatePayload.redeemedDiscount = cpReservedDiscount
-      } else {
-        // Clear any old reservation from order
-        updatePayload.reservationToken = null
-        updatePayload.redeemedPoints = 0
-        updatePayload.redeemedDiscount = 0
-      }
-
-      if (cpFeeBreakdown) {
-        updatePayload.platformFee = cpFeeBreakdown.platformFee
-        updatePayload.platformFeeGst = cpFeeBreakdown.platformFeeGst
-        updatePayload.razorpayFee = cpFeeBreakdown.razorpayFee
-        updatePayload.razorpayFeeGst = cpFeeBreakdown.razorpayFeeGst
-      } else {
-        updatePayload.platformFee = 0
-        updatePayload.platformFeeGst = 0
-        updatePayload.razorpayFee = 0
-        updatePayload.razorpayFeeGst = 0
-      }
+      // The server re-validates the coupon/reservation and recomputes totals and fees itself.
+      const updatePayload: any = cpAppliedCoupon
+        ? { couponCode: cpAppliedCoupon.code }
+        : { clearCoupon: true }
+      updatePayload.reservationToken = cpReservationToken || null
 
       const resp = await apiClient.updatePendingOrderPayment(cpOrder._id, updatePayload)
       if (!resp.success) {
@@ -681,9 +654,14 @@ export default function UserOrdersPage() {
         }
         setCpReservationToken(null)
       }
-      await apiClient.patch(`/orders/admin/${orderId}/payment-status`, {
+      const statusRes = await apiClient.patch(`/orders/admin/${orderId}/payment-status`, {
         paymentStatus: 'paid', paymentId, razorpayOrderId, razorpaySignature
       })
+      if (!statusRes.success) {
+        toast.error(statusRes.error || statusRes.message || 'Payment received but could not be confirmed yet. It will update shortly.')
+        loadOrders()
+        return
+      }
       toast.success('Payment successful! Order confirmed.')
       setShowCpPayment(false)
       closeContinuePayment(true)

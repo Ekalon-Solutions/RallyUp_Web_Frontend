@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiClient, User, Admin, SystemOwner, SESSION_EXPIRED_EVENT } from '../lib/api';
 import { buildAccessibleClubs, reconcileActiveClubId, isClubUsable } from '../lib/clubContext';
 import { clearAllFeatureCaches } from '../lib/featureCacheStore';
@@ -10,11 +10,14 @@ import {
   syncAuthSessionCookieFromStorage,
 } from '../lib/auth-session-cookie';
 import { analytics } from '../lib/analytics';
+import { clearVendorScanCache } from '../lib/vendorScanCache';
 
 interface AuthContextType {
   user: User | Admin | SystemOwner | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** Current access token; changes whenever the user object is (re)established (login, switchRole, reload). */
+  token: string | null;
   isAdmin: boolean;
   isVendor: boolean;
   isDashboardStaff: boolean;
@@ -578,6 +581,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('hasSeenUserDashboardLogo');
     clearAuthSessionCookie();
     clearAllFeatureCaches();
+    void clearVendorScanCache();
     try {
       sessionStorage.removeItem('vendorScanSessionToken');
       sessionStorage.removeItem('vendorScanSessionMeta');
@@ -646,10 +650,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // localStorage token rotates exactly when `user` is re-set (login/switchRole/profile reload)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const token = useMemo(() => (user && typeof window !== 'undefined' ? localStorage.getItem('token') : null), [user]);
+
   const value: AuthContextType = {
     user,
     isLoading,
     isAuthenticated: !!user,
+    token,
     isAdmin: user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'system_owner',
     isVendor: user?.role === 'vendor' || (user as Admin)?.isVendor === true,
     isDashboardStaff:

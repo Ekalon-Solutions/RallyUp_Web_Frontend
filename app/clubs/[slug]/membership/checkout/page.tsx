@@ -1163,6 +1163,7 @@ function CheckoutContent() {
                   </label>
                   <div className="relative">
                     <select
+                      aria-label="Gender"
                       value={formData.gender}
                       onChange={(e) => updateField("gender", e.target.value)}
                       required={fieldRequired("gender")}
@@ -1233,6 +1234,7 @@ function CheckoutContent() {
                 <div className="flex gap-2">
                   <div className="relative w-[88px] shrink-0">
                     <select
+                      aria-label="Country code"
                       value={formData.countryCode}
                       onChange={(e) => updateField("countryCode", e.target.value)}
                       className="w-full h-10 appearance-none rounded-lg border border-input bg-background pl-3 pr-7 text-sm font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -1423,6 +1425,7 @@ function CheckoutContent() {
                       {field.type === "dropdown" ? (
                         <div className="relative">
                           <select
+                            aria-label={field.label}
                             value={customFieldValues[field.label] ?? ""}
                             onChange={(e) => updateCustomField(field.label, e.target.value)}
                             required={field.mandatory}
@@ -1493,6 +1496,7 @@ function CheckoutContent() {
                   </label>
                   <div className="relative">
                     <select
+                      aria-label="ID proof type"
                       value={formData.id_proof_type}
                       onChange={(e) => updateField("id_proof_type", e.target.value)}
                       required={fieldRequired("id_proof")}

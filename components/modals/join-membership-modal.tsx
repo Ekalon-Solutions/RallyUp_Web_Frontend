@@ -84,6 +84,9 @@ interface JoinMembershipModalProps {
   primaryColor?: string
   returnPath?: string
   initialPlanId?: string
+  /** Pre-filled referral number / coupon code captured on the plans page. */
+  initialReferralPhone?: string
+  initialCoupon?: string
   mode?: "register" | "subscribe" | "upgrade"
   selectedPlanId?: string
   isDashboard?: boolean
@@ -165,6 +168,8 @@ export function JoinMembershipModal({
   primaryColor = "#3b82f6",
   returnPath,
   initialPlanId,
+  initialReferralPhone,
+  initialCoupon,
   selectedPlanId: propSelectedPlanId,
   isDashboard = false,
 }: JoinMembershipModalProps) {
@@ -580,6 +585,20 @@ export function JoinMembershipModal({
     setAutoCouponRemoved(false)
   }, [selectedPlanId])
 
+  const initialCouponTried = useRef(false)
+  useEffect(() => {
+    if (!open) initialCouponTried.current = false
+  }, [open])
+  useEffect(() => {
+    if (open && initialReferralPhone) setReferralPhone(initialReferralPhone.replace(/\D/g, "").slice(0, 8))
+  }, [open, initialReferralPhone])
+  useEffect(() => {
+    if (!open || !initialCoupon || !selectedPlan || initialCouponTried.current) return
+    if (effectiveInitialPlanId && selectedPlanId !== effectiveInitialPlanId) return
+    initialCouponTried.current = true
+    void handleValidateCoupon(initialCoupon)
+  }, [open, initialCoupon, selectedPlanId])
+
   const hasAppliedCoupon = Boolean(appliedCoupon)
   useEffect(() => {
     if (!open || !selectedPlan || hasAppliedCoupon || autoCouponRemoved) return
@@ -624,8 +643,9 @@ export function JoinMembershipModal({
     autoCouponRemoved,
   ])
 
-  const handleValidateCoupon = async () => {
-    if (!selectedPlan || !couponCode.trim()) {
+  const handleValidateCoupon = async (codeOverride?: string) => {
+    const code = (codeOverride ?? couponCode).trim()
+    if (!selectedPlan || !code) {
       toast.error("Please enter a coupon code")
       return
     }
@@ -643,7 +663,7 @@ export function JoinMembershipModal({
       const email = (mode === "register" ? registrationData.email : user?.email) || undefined
 
       const response = await apiClient.validateCoupon(
-        couponCode.trim().toUpperCase(),
+        code.toUpperCase(),
         {
           ticketPrice: chargeAmount,
           clubId,

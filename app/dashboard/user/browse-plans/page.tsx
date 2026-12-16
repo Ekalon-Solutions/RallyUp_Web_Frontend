@@ -17,7 +17,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { JoinMembershipModal } from "@/components/modals/join-membership-modal"
 import { PlanDetailsModal } from "@/components/modals/plan-details-modal"
-import { computeMembershipPlanCharge } from "@/lib/transactionFees"
+import { calculateTransactionFees, computeMembershipPlanCharge } from "@/lib/transactionFees"
 import { planBenefits } from "@/lib/membershipPlanConfig"
 
 export default function BrowseMembershipPlansPage() {
@@ -294,18 +294,25 @@ export default function BrowseMembershipPlansPage() {
     return endDate <= now
   }
 
-  /** Single source of truth for what a plan actually costs — same calculation feeds both the
-   *  card price shown here and the amount handed to Razorpay in handleSelectPlan. */
+  /** What a plan costs, including the applied coupon. The join modal re-validates the coupon and
+   *  computes the amount actually sent to Razorpay. */
   const getPlanCharge = (plan: MembershipPlan) => {
     const currentPlanPrice = currentMembership?.membership_level_id?.price ?? 0
     const isUpgradeEligible = Boolean(currentMembership && !isMembershipExpired())
     const platformFeePercent = Number((plan as any)?.club?.platformFeePercent)
-    return computeMembershipPlanCharge({
+    const feePercent = Number.isFinite(platformFeePercent) ? platformFeePercent : undefined
+    const charge = computeMembershipPlanCharge({
       planPrice: plan.price,
       currentPlanPrice,
       isUpgradeEligible,
-      platformFeePercent: Number.isFinite(platformFeePercent) ? platformFeePercent : undefined,
+      platformFeePercent: feePercent,
     })
+    if (!appliedCoupon || charge.baseAmount <= 0) return charge
+    const raw = appliedCoupon.discountType === 'flat'
+      ? Number(appliedCoupon.discountValue)
+      : (charge.baseAmount * Number(appliedCoupon.discountValue)) / 100
+    const discount = Math.min(Number.isFinite(raw) ? Math.max(raw, 0) : 0, charge.baseAmount)
+    return { isUpgrade: charge.isUpgrade, ...calculateTransactionFees(charge.baseAmount - discount, feePercent) }
   }
 
   const isCurrentPlan = (plan: MembershipPlan) => {
@@ -749,6 +756,8 @@ export default function BrowseMembershipPlansPage() {
               clubId={clubId}
               plans={plans as any}
               initialPlanId={selectedPlanId}
+              initialReferralPhone={referralStatus === "found" ? referralPhone : undefined}
+              initialCoupon={appliedCoupon?.code || undefined}
               mode={currentMembership ? "upgrade" : "subscribe"}
               isDashboard={true}
             />

@@ -80,16 +80,16 @@ export default function SportsPage() {
     if (!query || query.trim().length === 0) return toast.error("Enter a team name to search")
     try {
       setLoading(true)
-      const response = await fetch(`https://www.thesportsdb.com/api/v1/json/104775/searchteams.php?t=${encodeURIComponent(query.trim())}`)
-      const data = await response.json()
-      if (data.teams) {
-        setResults(data.teams.map((team: any) => ({
+      const response = await apiClient.get<{ data: any[] }>('/sports/search-teams', { params: { q: query.trim() } })
+      const teams = response.success && Array.isArray(response.data?.data) ? response.data.data : []
+      if (teams.length) {
+        setResults(teams.map((team: any) => ({
           idTeam: team.idTeam,
-          name: team.strTeam,
-          badge: team.strBadge,
-          logo: team.strLogo,
-          league: team.strLeague,
-          country: team.strCountry,
+          name: team.name,
+          badge: team.badge,
+          logo: team.logo,
+          league: team.leagueName,
+          country: team.country,
         })))
       } else {
         toast.error("No results")

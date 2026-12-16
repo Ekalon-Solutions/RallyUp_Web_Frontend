@@ -231,6 +231,8 @@ export function PaymentSimulationModal({
         currency: currency,
         orderId: orderId,
         orderNumber: orderNumber,
+        // Gallery storage orders are priced and authorised per club on the server.
+        ...(clubId ? { clubId } : {}),
       }, authHeaders)
 
       if (onRazorpayOrderCreated) {
@@ -239,14 +241,12 @@ export function PaymentSimulationModal({
       }
 
       // Persist Razorpay order id on the merchandise order before checkout (Mongo ObjectId orders only).
-      const persist = await apiClient.patch(`/orders/admin/${orderId}/razorpay-order-id`, {
-        razorpayOrderId,
-      })
-      if (!persist.success) {
-        console.warn(
-          "[Razorpay] Could not save razorpayOrderId on order (non-merchandise or wrong id is ok):",
-          persist.error || persist.message
-        )
+      // Customer-scoped endpoint: the server checks the order belongs to the caller.
+      if (/^[a-f0-9]{24}$/i.test(orderId)) {
+        const persist = await apiClient.patch(`/orders/${orderId}/razorpay-order-id`, { razorpayOrderId })
+        if (!persist.success) {
+          throw new Error(persist.error || persist.message || 'Could not link this payment to your order')
+        }
       }
 
       let checkoutSettled = false

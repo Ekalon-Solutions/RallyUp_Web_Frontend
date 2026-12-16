@@ -4,6 +4,8 @@ const DB_NAME = 'rallyup-vendor-scan';
 const DB_VERSION = 1;
 const PASS_STORE = 'passes';
 const QUEUE_STORE = 'pendingAttendance';
+// cached guest lists older than this are ignored (stale refunds/cancellations, data minimisation)
+const PASS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const SESSION_COUNT_KEY = 'rallyup-vendor-scan-count';
 
 function openDb(): Promise<IDBDatabase> {
@@ -35,6 +37,7 @@ export async function cacheVendorPass(key: string, pass: VendorScanPass): Promis
       tx.objectStore(PASS_STORE).put({ key, pass, cachedAt: Date.now() });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
     db.close();
   } catch {
@@ -48,7 +51,10 @@ export async function getCachedVendorPass(key: string): Promise<VendorScanPass |
     const result = await new Promise<VendorScanPass | null>((resolve, reject) => {
       const tx = db.transaction(PASS_STORE, 'readonly');
       const req = tx.objectStore(PASS_STORE).get(key);
-      req.onsuccess = () => resolve(req.result?.pass ?? null);
+      req.onsuccess = () => {
+        const r = req.result;
+        resolve(r && Date.now() - (r.cachedAt ?? 0) <= PASS_MAX_AGE_MS ? r.pass : null);
+      };
       req.onerror = () => reject(req.error);
     });
     db.close();
@@ -78,6 +84,7 @@ export async function queuePendingAttendance(entry: PendingAttendance): Promise<
       tx.objectStore(QUEUE_STORE).put(entry);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
     db.close();
     return true;
@@ -110,6 +117,7 @@ export async function removePendingAttendance(key: string): Promise<void> {
       tx.objectStore(QUEUE_STORE).delete(key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
     db.close();
   } catch {
@@ -132,6 +140,7 @@ export async function bulkCacheVendorPasses(
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
     db.close();
     return entries.length;
@@ -168,6 +177,7 @@ export async function clearVendorScanCache(): Promise<void> {
       tx.objectStore(QUEUE_STORE).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
     });
     db.close();
   } catch {

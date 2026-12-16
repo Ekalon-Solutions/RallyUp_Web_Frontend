@@ -478,7 +478,9 @@ export function GuestRegistrationForm({
           currency: resolvedPlan.currency || "INR",
           orderId,
           orderNumber,
-        })
+          // Server prices the plan; the amount above is only a display hint.
+          membershipPlanId: resolvedPlan._id,
+        }, { "Content-Type": "application/json", Authorization: `Bearer ${registerData.token}` })
 
         const pendingRes = await apiClient.createPendingMembershipPurchase(
           resolvedPlan._id,

@@ -232,7 +232,7 @@ export default function PublicEventsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background public-theme">
+    <main className="min-h-screen bg-background public-theme">
       <div className="container mx-auto px-4 py-8">
         <div className="space-y-6">
           <div className="text-center space-y-2">
@@ -287,7 +287,7 @@ export default function PublicEventsPage() {
                   </div>
                 </div>
                 <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger className="w-full sm:w-48">
+                  <SelectTrigger aria-label="Filter by category" className="w-full sm:w-48">
                     <Filter className="w-4 h-4 mr-2" />
                     <SelectValue placeholder="Filter by category" />
                   </SelectTrigger>
@@ -490,6 +490,6 @@ export default function PublicEventsPage() {
           </Card>
         </div>
       </div>
-    </div>
+    </main>
   )
 }

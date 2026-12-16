@@ -93,6 +93,8 @@ export function WhatsAppBulkSend({ clubId }: Props) {
   const [sending, setSending] = useState(false)
   const [preview, setPreview] = useState<WhatsAppBulkPreview | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  // One key per confirmed blast: a retry after a timeout reuses it so the server dedupes.
+  const sendKeyRef = useRef<string | null>(null)
 
   const selectedTemplate = templates.find((template) => template.name === templateName)
   const selectedEvent = events.find((event) => event._id === eventId) || null
@@ -273,6 +275,7 @@ export function WhatsAppBulkSend({ clubId }: Props) {
       })
       if (res.success && res.data) {
         setPreview(res.data.preview)
+        sendKeyRef.current = null
         setConfirmOpen(true)
       } else {
         toast.error(res.error || "Preview failed")
@@ -299,14 +302,21 @@ export function WhatsAppBulkSend({ clubId }: Props) {
       return
     }
     setSending(true)
-    const res = await apiClient.sendBulkMarketing(clubId, {
-      templateName: templateName.trim(),
-      variables: buildVariables(),
-      headerImageUrl: headerImageUrl.trim() || undefined,
-      buttonUrls,
-      audience: { type: "all_active_members" },
-    })
+    sendKeyRef.current ??= crypto.randomUUID()
+    let res: Awaited<ReturnType<typeof apiClient.sendBulkMarketing>>
+    try {
+      res = await apiClient.sendBulkMarketing(clubId, {
+        templateName: templateName.trim(),
+        variables: buildVariables(),
+        headerImageUrl: headerImageUrl.trim() || undefined,
+        buttonUrls,
+        audience: { type: "all_active_members" },
+      }, sendKeyRef.current)
+    } catch {
+      res = { success: false, error: "Network error - retry is safe, the blast will not be sent twice" } as typeof res
+    }
     if (res.success && res.data) {
+      sendKeyRef.current = null
       const r = res.data.result
       toast.success(`Blast ${r.result}: ${r.sent} sent, ${r.failed} failed`)
       setConfirmOpen(false)

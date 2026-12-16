@@ -92,7 +92,7 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-8 text-slate-700 dark:text-slate-200 text-sm uppercase tracking-wider">
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-8 text-slate-700 dark:text-slate-200 text-sm uppercase tracking-wider">
             <Link href="/affiliations" className="text-white transition-all hover:-translate-y-0.5 decoration-primary decoration-2 hover:underline hover:underline-offset-8">Affiliations</Link>
             <Link href="/faqs" className="text-white transition-all hover:-translate-y-0.5 decoration-primary decoration-2 hover:underline hover:underline-offset-8">FAQs</Link>
             <Link href="/about" className="text-white transition-all hover:-translate-y-0.5 decoration-primary decoration-2 hover:underline hover:underline-offset-8">About Us</Link>

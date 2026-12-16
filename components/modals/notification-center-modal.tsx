@@ -21,7 +21,7 @@ type NotificationsResponse = {
 
 export function NotificationCenterModal() {
   const router = useRouter()
-  const { user, activeClubId } = useAuth()
+  const { activeClubId } = useAuth()
   const [open, setOpen] = useState(false)
 
   const [unreadCount, setUnreadCount] = useState(0)
@@ -47,33 +47,8 @@ export function NotificationCenterModal() {
       const res = await apiClient.getMyNotifications({ page: 1, limit: 30, clubId: activeClubId ?? undefined })
       const data = (res.success ? res.data : null) as unknown as NotificationsResponse | null
       if (data?.notifications) {
-        let list = data.notifications
-        if (user?.role === 'vendor') {
-          const ADMIN_TYPES = [
-            "event_created",
-            "system_alert",
-            "new_poll",
-            "news_published",
-            "ticketing",
-            "volunteering",
-            "event_update",
-            "refund_request",
-          ]
-          list = list.filter((n) => {
-            const type = (n.type || "").toLowerCase()
-            const title = (n.title || "").toLowerCase()
-            if (ADMIN_TYPES.some((at) => type.includes(at))) return false
-            if (
-              title.includes("event created") ||
-              title.includes("system alert") ||
-              title.includes("new poll") ||
-              title.includes("news published")
-            ) {
-              return false
-            }
-            return true
-          })
-        }
+        // Vendor audience filtering is enforced server-side (list, unread count and mark-all-read).
+        const list = data.notifications
         setItems(list)
       } else {
         setItems([])
@@ -81,7 +56,7 @@ export function NotificationCenterModal() {
     } finally {
       setLoadingList(false)
     }
-  }, [user?.role, activeClubId])
+  }, [activeClubId])
 
   useEffect(() => {
     fetchUnreadCount()

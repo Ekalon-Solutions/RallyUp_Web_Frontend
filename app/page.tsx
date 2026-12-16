@@ -786,6 +786,7 @@ export default function LandingPage() {
     <div className="min-h-screen bg-white text-slate-900 relative overflow-x-clip public-theme">
       {/* <JellyCursor /> */}
       <SiteNavbar brandName="Wingman Pro" />
+      <main>
       <FadeIn>
         <Hero />
       </FadeIn>
@@ -799,6 +800,7 @@ export default function LandingPage() {
       <FadeIn>
         <FAQ />
       </FadeIn>
+      </main>
       <SiteFooter brandName="Wingman Pro" />
       <ScrollToTop />
     </div>

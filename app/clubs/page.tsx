@@ -848,6 +848,7 @@ function ClubsPageContent() {
   return (
     <div className="min-h-screen bg-white public-theme overflow-x-hidden">
       <SiteNavbar brandName="Wingman Pro" />
+      <main>
       <div className="relative overflow-hidden bg-primary py-14 sm:py-20 md:py-32">
         <div className="absolute inset-0 bg-black/10"></div>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(255,255,255,0.1),transparent_50%)]"></div>
@@ -880,7 +881,7 @@ function ClubsPageContent() {
 
             <div className="flex flex-wrap gap-3 sm:gap-4 w-full lg:w-auto">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
+                <SelectTrigger aria-label="Filter by status" className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
                   <Filter className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -892,7 +893,7 @@ function ClubsPageContent() {
               </Select>
 
               <Select value={priceFilter} onValueChange={setPriceFilter}>
-                <SelectTrigger className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
+                <SelectTrigger aria-label="Filter by price" className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
                   <Tag className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Price" />
                 </SelectTrigger>
@@ -2062,6 +2063,7 @@ function ClubsPageContent() {
         )
       })()}
 
+      </main>
       <SiteFooter brandName="Wingman Pro" />
     </div>
   )

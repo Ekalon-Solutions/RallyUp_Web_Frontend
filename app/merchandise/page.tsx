@@ -116,31 +116,16 @@ export default function MerchandisePage() {
        if (categoryFilter && categoryFilter !== 'all') params.append('category', categoryFilter)
        if (showFeaturedOnly) params.append('featured', 'true')
        if (clubId) params.append('clubId', clubId)
+       params.append('sort', sortBy)
 
       const response = await apiClient.get(`/merchandise/public?${params}`)
       // A newer request has started; drop this (older) response.
       if (requestId !== requestIdRef.current) return
       
       if (response.data) {
-        let items = response.data.merchandise || []
+        const items = response.data.merchandise || []
         
         if (items.length > 0) {
-        }
-        
-        switch (sortBy) {
-          case 'price-low':
-            items.sort((a: Merchandise, b: Merchandise) => a.price - b.price)
-            break
-          case 'price-high':
-            items.sort((a: Merchandise, b: Merchandise) => b.price - a.price)
-            break
-          case 'name':
-            items.sort((a: Merchandise, b: Merchandise) => a.name.localeCompare(b.name))
-            break
-          case 'newest':
-          default:
-            items.sort((a: Merchandise, b: Merchandise) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-            break
         }
         
         setMerchandise(items)
@@ -235,7 +220,7 @@ export default function MerchandisePage() {
         <div className="space-y-6">
           <Card>
             <CardContent className="py-10 text-center space-y-3">
-              <h2 className="text-xl font-semibold">No club selected</h2>
+              <h1 className="text-xl font-semibold">No club selected</h1>
               <p className="text-muted-foreground">
                 Please select a club to browse merchandise.
               </p>
@@ -285,7 +270,7 @@ export default function MerchandisePage() {
 
               {/* Category Filter */}
               <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1) }}>
-                <SelectTrigger className="w-full lg:w-[180px]">
+                <SelectTrigger aria-label="Filter by category" className="w-full lg:w-[180px]">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                                  <SelectContent>
@@ -299,8 +284,8 @@ export default function MerchandisePage() {
               </Select>
 
               {/* Sort */}
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="w-full lg:w-[180px]">
+              <Select value={sortBy} onValueChange={(v) => { setSortBy(v); setPage(1) }}>
+                <SelectTrigger aria-label="Sort by" className="w-full lg:w-[180px]">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>

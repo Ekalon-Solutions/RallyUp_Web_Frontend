@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { SocketProvider } from '@/contexts/socket-context';
 import { useSocket } from '@/contexts/socket-context';
 import { useAuth } from '@/contexts/auth-context';
@@ -29,18 +29,7 @@ function ForceLogoutListener() {
 }
 
 export const SocketWrapper: React.FC<SocketWrapperProps> = ({ children }) => {
-  const { isAuthenticated, user } = useAuth();
-  const [token, setToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      const storedToken = localStorage.getItem('token');
-      setToken(storedToken);
-    } else {
-      setToken(null);
-    }
-  // user changes on login/switchRole/profile reload, which is when the stored token rotates
-  }, [isAuthenticated, user]);
+  const { token } = useAuth();
 
   return (
     <SocketProvider token={token || undefined}>

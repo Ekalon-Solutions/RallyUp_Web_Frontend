@@ -92,7 +92,7 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-sky-50 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950 public-theme">
       <SiteNavbar brandName="Wingman Pro" />
 
-      <div className="max-w-6xl mx-auto px-6 py-12 space-y-8">
+      <main className="max-w-6xl mx-auto px-6 py-12 space-y-8">
         <div className="text-center space-y-3">
           <div className="flex items-center justify-center gap-3">
             <div className="rounded-2xl bg-primary/10 p-3">
@@ -254,7 +254,7 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
             )}
           </>
         )}
-      </div>
+      </main>
 
       <SiteFooter brandName="Wingman Pro" />
 

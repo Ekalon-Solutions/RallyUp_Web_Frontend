@@ -3362,10 +3362,10 @@ class ApiClient {
     return this.request(url);
   }
 
-  async updateLeaderboardPoints(userId: string, points: number, clubId?: string): Promise<ApiResponse<any>> {
+  async updateLeaderboardPoints(userId: string, points: number, clubId?: string, expectedPoints?: number): Promise<ApiResponse<any>> {
     return this.request(`/leaderboard/${encodeURIComponent(userId)}/points`, {
       method: 'PATCH',
-      body: JSON.stringify({ points, ...(clubId ? { clubId } : {}) }),
+      body: JSON.stringify({ points, ...(clubId ? { clubId } : {}), ...(expectedPoints !== undefined ? { expectedPoints } : {}) }),
     });
   }
 
@@ -6444,6 +6444,7 @@ class ApiClient {
     category?: string;
     clubId?: string;
     featured?: boolean;
+    sort?: 'newest' | 'price-low' | 'price-high' | 'name';
   }): Promise<ApiResponse<{
     merchandise: any[];
     pagination: {
@@ -7382,8 +7383,8 @@ class ApiClient {
     return res;
   }
 
-  async getBillingAlertCount(): Promise<ApiResponse<{ count: number }>> {
-    const res = await this.get('/billing/alerts/count');
+  async getBillingAlertCount(clubId?: string): Promise<ApiResponse<{ count: number }>> {
+    const res = await this.get('/billing/alerts/count', { params: clubId ? { clubId } : undefined });
     if (res.success && res.data) return { ...res, data: (res.data as any).data ?? res.data };
     return res;
   }
@@ -7638,9 +7639,11 @@ class ApiClient {
       headerImageUrl?: string
       buttonUrls?: Record<string, string>
       audience?: any
-    }
+    },
+    idempotencyKey?: string
   ): Promise<ApiResponse<{ result: WhatsAppBulkSendResult }>> {
-    return this.post(`/clubs/${clubId}/whatsapp-marketing/bulk/send`, data);
+    return this.post(`/clubs/${clubId}/whatsapp-marketing/bulk/send`, data,
+      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined);
   }
 
   /** Uploads a membership-card asset (background image or custom logo) and returns its URL. */

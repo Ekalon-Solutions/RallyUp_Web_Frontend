@@ -306,7 +306,6 @@ export default function GalleryManagementPage() {
   const [selectedBillingCycle, setSelectedBillingCycle] = useState<BillingCycle>("monthly")
   const [addonAutoRenew, setAddonAutoRenew] = useState(true)
 
-  const [razorpayPlans, setRazorpayPlans] = useState<any[]>([])
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const razorpayScriptRef = useRef(false)
 
@@ -351,17 +350,6 @@ export default function GalleryManagementPage() {
     script.onload = () => { razorpayScriptRef.current = true }
     document.body.appendChild(script)
   }, [])
-
-  useEffect(() => {
-    if (!clubId) return
-    const token = localStorage.getItem('token')
-    fetch(`/api/razorpay/plans?clubId=${encodeURIComponent(clubId)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    })
-      .then((r) => r.json())
-      .then((d) => { if (d.plans) setRazorpayPlans(d.plans) })
-      .catch((err) => console.error('Failed to load Razorpay plans', err))
-  }, [clubId])
 
   const loadData = async () => {
     try {
@@ -635,22 +623,6 @@ export default function GalleryManagementPage() {
   }
 
   const handleSubscriptionCheckout = async (storageGb: StorageGb, plan: BillingCycle) => {
-    const priceInr = STORAGE_PRICING[storageGb]?.[plan] ?? 0
-    const priceInPaise = priceInr * 100
-
-    const matchedPlan = razorpayPlans.find(
-      (p) => Number(p.item?.amount) === priceInPaise
-    )
-
-    if (!matchedPlan) {
-      toast.error(
-        razorpayPlans.length === 0
-          ? "Could not load Razorpay plans. Please try again."
-          : `No Razorpay plan found for ₹${priceInr} (${storageGb} GB ${BILLING_LABELS[plan]}). Check your Razorpay dashboard.`
-      )
-      return
-    }
-
     if (!razorpayScriptRef.current) {
       toast.error("Payment system is still loading. Please wait a moment.")
       return
@@ -664,7 +636,8 @@ export default function GalleryManagementPage() {
           "Content-Type": "application/json",
           ...(localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {}),
         },
-        body: JSON.stringify({ planId: matchedPlan.id, billingCycle: plan, storageGb, clubId }),
+        // The server maps (storageGb, billingCycle) to the Razorpay plan itself.
+        body: JSON.stringify({ billingCycle: plan, storageGb, clubId }),
       })
       const subData = await subRes.json()
       if (!subRes.ok || !subData.subscriptionId) {
@@ -1353,6 +1326,7 @@ export default function GalleryManagementPage() {
           total={pendingUpgrade.total}
           currency={pendingUpgrade.currency}
           paymentMethod="all"
+          clubId={clubId ?? undefined}
           dialogTitle={`Buy ${pendingUpgrade.storageGb} GB Storage`}
           dialogDescription={`${BILLING_LABELS[pendingUpgrade.plan]} add-on — ${pendingUpgrade.storageGb} GB extra gallery storage`}
           payButtonLabel="Pay & Activate Storage"

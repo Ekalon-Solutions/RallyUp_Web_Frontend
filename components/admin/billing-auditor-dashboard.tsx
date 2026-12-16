@@ -60,7 +60,7 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
       }
 
       // Also load count of unresolved
-      const countRes = await apiClient.getBillingAlertCount();
+      const countRes = await apiClient.getBillingAlertCount(clubFilter);
       if (countRes.success && countRes.data) {
         setUnresolvedCount(countRes.data.count);
       }
@@ -164,7 +164,7 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-red-600">{unresolvedCount}</div>
-            <p className="text-xs text-gray-500 mt-1">System-wide</p>
+            <p className="text-xs text-gray-500 mt-1">{clubFilter ? "This club" : "System-wide"}</p>
           </CardContent>
         </Card>
 
