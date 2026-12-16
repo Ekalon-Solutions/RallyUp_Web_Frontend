@@ -1,5 +1,6 @@
 "use client"
 
+import { safeNotificationUrl } from "@/lib/safe-notification-url"
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { Bell, CheckCheck, ExternalLink, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -92,13 +93,13 @@ export function NotificationCenterModal() {
         }
       }
 
-      const url = targetUrl || n.cta?.url
+      const url = safeNotificationUrl(targetUrl || n.cta?.url)
       if (url) {
         setOpen(false)
-        if (url.startsWith("http://") || url.startsWith("https://")) {
-          window.location.href = url
-        } else {
+        if (url.startsWith("/")) {
           router.push(url)
+        } else {
+          window.location.href = url
         }
       }
     },

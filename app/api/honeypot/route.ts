@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 
+// Public by design; per-IP rate limit applied for all /api in middleware.ts.
 export async function GET(request: NextRequest) {
   const ip = request.headers.get('x-forwarded-for') || 
              request.headers.get('x-real-ip') || 

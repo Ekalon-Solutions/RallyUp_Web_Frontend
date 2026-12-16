@@ -271,23 +271,26 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
           return 'male'
         }
 
-        const normalizeIdProofType = (idProofType: string): string => {
+        // Never invent an ID type: unknown/missing stays undefined.
+        const normalizeIdProofType = (idProofType: string): string | undefined => {
           const normalized = idProofType.trim()
           if (/^aadha?r$/i.test(normalized)) return 'Aadhar'
           if (/^voter\s*(id)?$/i.test(normalized) || normalized.toLowerCase() === 'voterid') return 'Voter ID'
           if (/^passport$/i.test(normalized)) return 'Passport'
           if (/^driver['\s]?s?\s*(license|licence)$/i.test(normalized) || normalized.toLowerCase() === 'driving license' || normalized.toLowerCase() === 'drivers license') return 'Driver License'
-          return 'Aadhar'
+          return undefined
         }
 
-        const rawIdProofType = (row.id_proof_type || row['ID Proof Type'] || 'Aadhar').trim()
+        const rawIdProofType = (row.id_proof_type || row['ID Proof Type'] || '').trim()
         const rawGender = (row.gender || row.Gender || 'male').trim()
 
         // Keep the ZIP as given; the per-row validation below rejects bad ones.
         const zip_code = (row.zip_code || row.zip || row.zipCode || row['Zip Code'] || '').trim()
 
-        const rawDob = (row.date_of_birth || row.date_of_bi || row['Date of Birth'] || '1990-01-01').trim()
-        let date_of_birth = '1990-01-01'
+        const rawDob = (row.date_of_birth || row.date_of_bi || row['Date of Birth'] || '').trim()
+        // Never invent a date of birth: missing/unparseable stays undefined.
+        let date_of_birth: string | undefined
+        if (rawDob) {
         try {
           const parts = rawDob.split(/[\/\-\.]/)
           if (parts.length === 3) {
@@ -321,7 +324,8 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             }
           }
         } catch (e) {
-          date_of_birth = '1990-01-01'
+          date_of_birth = undefined
+        }
         }
 
         const payload = {

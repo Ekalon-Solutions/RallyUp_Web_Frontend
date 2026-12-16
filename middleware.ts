@@ -50,6 +50,15 @@ const RATE_LIMITS = {
     windowMs: 60 * 1000,
     maxRequests: 400,
   },
+  // RSC/prefetch headers are client-controlled, so these requests are limited too, at 5x the normal cap.
+  rsc: {
+    windowMs: 60 * 1000,
+    maxRequests: 500,
+  },
+  rscDashboard: {
+    windowMs: 60 * 1000,
+    maxRequests: 2000,
+  },
 } as const
 
 function isBlockedUserAgent(userAgent: string): boolean {
@@ -279,8 +288,11 @@ export async function middleware(request: NextRequest) {
     return finalize(NextResponse.redirect(new URL('/challenge', request.url)))
   }
 
-  if (!isNextJsNavigationRequest(request)) {
-    const bucket = isDashboardPath(pathname) ? 'dashboard' : 'default'
+  {
+    const dash = isDashboardPath(pathname)
+    const bucket = isNextJsNavigationRequest(request)
+      ? (dash ? 'rscDashboard' : 'rsc')
+      : (dash ? 'dashboard' : 'default')
     const limit = await checkRateLimit(ip, bucket)
     if (!limit.allowed) {
       const retryAfterSec = Math.max(1, Math.ceil(limit.retryAfterMs / 1000))

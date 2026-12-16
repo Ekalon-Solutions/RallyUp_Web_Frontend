@@ -388,7 +388,7 @@ export default function PollsManagementPage() {
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total Votes:</span>
-                    <span className="font-medium">{poll.options.reduce((sum, option) => sum + (option.voters?.length ?? 0), 0)}</span>
+                    <span className="font-medium">{poll.options.reduce((sum, option) => sum + (option.votes ?? option.voters?.length ?? 0), 0)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total Voters:</span>

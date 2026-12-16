@@ -7,12 +7,17 @@ declare global {
   }
 }
 
+// Same key/value written by components/analytics-consent.tsx.
+function hasAnalyticsConsent(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem("analytics-consent") === "accepted";
+}
+
 class WebAnalyticsService {
   /**
    * Log custom event
    */
   async logEvent(eventName: string, eventParams?: Record<string, unknown>): Promise<void> {
-    if (typeof window === "undefined") return;
+    if (!hasAnalyticsConsent()) return;
 
     try {
       if (window.gtag) {
@@ -64,7 +69,7 @@ class WebAnalyticsService {
    * Set user ID
    */
   async setUserId(userId: string | null): Promise<void> {
-    if (typeof window === "undefined") return;
+    if (!hasAnalyticsConsent()) return;
 
     try {
       if (window.gtag) {
@@ -84,7 +89,7 @@ class WebAnalyticsService {
    * Set user properties
    */
   async setUserProperties(properties: Record<string, unknown>): Promise<void> {
-    if (typeof window === "undefined") return;
+    if (!hasAnalyticsConsent()) return;
 
     try {
       if (window.gtag) {

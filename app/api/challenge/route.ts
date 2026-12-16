@@ -20,6 +20,7 @@ export async function GET() {
   }
 }
 
+// Public by design; per-IP rate limit applied for all /api in middleware.ts.
 export async function POST(request: NextRequest) {
   try {
     const { token, answer } = await request.json() as { token?: string; answer?: unknown }

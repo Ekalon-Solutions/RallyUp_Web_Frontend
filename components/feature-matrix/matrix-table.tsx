@@ -212,7 +212,7 @@ export function MatrixTable({
                           {club.billing_status}
                         </span>
                         <span className="text-xs font-mono">
-                          {club.platformFeePercent ?? 5}% fee
+                          {club.platformFeePercent != null ? `${club.platformFeePercent}% fee` : '- fee'}
                         </span>
                         <span className="text-xs font-mono ml-auto">
                           ${club.estimated_monthly_usd.toLocaleString()}/mo
@@ -449,7 +449,7 @@ export function MatrixTable({
 
                     {/* Platform fee */}
                     <div className="text-center text-xs font-mono">
-                      {club.platformFeePercent ?? 5}%
+                      {club.platformFeePercent != null ? `${club.platformFeePercent}%` : '-'}
                     </div>
 
                     {/* MRR */}

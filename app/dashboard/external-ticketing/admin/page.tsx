@@ -87,6 +87,7 @@ export default function AdminExternalTicketsPage() {
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const canExport = isFeatureEnabled(clubFeatureConfig, 'reporting')
   const [bulkUpdating, setBulkUpdating] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   
@@ -202,6 +203,10 @@ export default function AdminExternalTicketsPage() {
       toast.error('Missing club id')
       return
     }
+    if (!canExport) {
+      toast.error('Export requires the Reporting add-on')
+      return
+    }
     
     try {
       setExporting(true)
@@ -287,7 +292,7 @@ export default function AdminExternalTicketsPage() {
               <Button 
                 variant="outline" 
                 onClick={() => handleExport('csv')} 
-                disabled={exporting}
+                disabled={exporting || !canExport}
               >
                 <Download className="w-4 h-4 mr-2" />
                 {exporting ? 'Exporting…' : 'Export CSV'}
@@ -295,7 +300,7 @@ export default function AdminExternalTicketsPage() {
               <Button 
                 variant="default" 
                 onClick={() => handleExport('xlsx')} 
-                disabled={exporting}
+                disabled={exporting || !canExport}
               >
                 <Download className="w-4 h-4 mr-2" />
                 {exporting ? 'Exporting…' : 'Export XLSX'}

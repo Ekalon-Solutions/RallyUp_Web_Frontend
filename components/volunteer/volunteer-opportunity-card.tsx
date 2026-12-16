@@ -104,7 +104,7 @@ export function VolunteerOpportunityCard({
                     )}
                   </div>
                 </div>
-                {onSignUp && ['open', 'draft', 'active'].includes(opportunity.status) && !isSignedUpForTimeSlot(slot) && (
+                {onSignUp && opportunity.status === 'open' && !isSignedUpForTimeSlot(slot) && (
                   <Button
                     variant="outline"
                     size="sm"
