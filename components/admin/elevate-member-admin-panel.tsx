@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { apiClient } from "@/lib/api"
 import { usePrimaryClubOwner } from "@/hooks/usePrimaryClubOwner"
@@ -71,8 +71,11 @@ export function ElevateMemberAdminPanel() {
   const [acknowledged, setAcknowledged] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
+  const searchSeq = useRef(0)
+
   const runSearch = useCallback(
     async (q: string) => {
+      const seq = ++searchSeq.current
       if (!clubId || q.trim().length < 2) {
         setMembers([])
         return
@@ -80,15 +83,16 @@ export function ElevateMemberAdminPanel() {
       setSearching(true)
       try {
         const res = await apiClient.searchMembersForElevation(clubId, q.trim())
+        if (seq !== searchSeq.current) return
         if (res.success && res.data?.members) {
           setMembers(res.data.members)
         } else {
           setMembers([])
         }
       } catch {
-        setMembers([])
+        if (seq === searchSeq.current) setMembers([])
       } finally {
-        setSearching(false)
+        if (seq === searchSeq.current) setSearching(false)
       }
     },
     [clubId]
@@ -158,7 +162,7 @@ export function ElevateMemberAdminPanel() {
         setConfirmOpen(false)
         setSelectedMember(null)
       } else if (
-        (res.data as any)?.code === "ADMIN_QUOTA_REACHED" ||
+        (res.data as { code?: string } | undefined)?.code === "ADMIN_QUOTA_REACHED" ||
         res.error?.toLowerCase().includes("admin limit")
       ) {
         toast.error("Admin limit reached", {

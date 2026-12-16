@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { cn } from "@/lib/utils"
 import { formatChargedMoney } from "@/lib/display-currency"
 import { calculateTransactionFees } from "@/lib/transactionFees"
+import { asLooseUser } from "@/lib/loose-types"
 
 /** Shows the amount in the drive's own currency — the donor types and is charged in it, so no display conversion. */
 const fmt = (n: number, currency: string) => formatChargedMoney(n, currency)
@@ -18,7 +19,7 @@ const fmt = (n: number, currency: string) => formatChargedMoney(n, currency)
 /** Half-to-even at the currency's precision — same as the backend's roundMajorAmount (utils/currency.ts). */
 export function roundDonationAmount(n: number, currency: string): number {
   let exp = 2
-  try { exp = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2 } catch {}
+  try { exp = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2 } catch { /* unknown currency code: default to 2 decimals */ }
   const factor = 10 ** exp
   const scaled = n * factor
   const lower = Math.floor(scaled)
@@ -43,7 +44,7 @@ export function parseDonationAmount(raw: string, minAmount: number, currency = "
 
 function loadRazorpay(): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false)
-  if ((window as any).Razorpay) return Promise.resolve(true)
+  if (window.Razorpay) return Promise.resolve(true)
   return new Promise((resolve) => {
     const script = document.createElement("script")
     script.src = "https://checkout.razorpay.com/v1/checkout.js"
@@ -106,7 +107,7 @@ export function DonateForm({ clubId, eventId, presetAmounts, minAmount: propMinA
   onBusyChange?: (busy: boolean) => void
 }) {
   const { user } = useAuth()
-  const isMember = (user as any)?.role === "member"
+  const isMember = asLooseUser(user)?.role === "member"
   const [selected, setSelected] = useState<number | null>(presetAmounts[0] ?? null)
   // With a custom amount allowed, the preset chips just fill the amount box.
   const [custom, setCustom] = useState(allowCustom && presetAmounts[0] ? String(presetAmounts[0]) : "")
@@ -172,14 +173,14 @@ export function DonateForm({ clubId, eventId, presetAmounts, minAmount: propMinA
       } else if (failMessage) setMessage(failMessage)
     }
 
-    const rzp = new (window as any).Razorpay({
+    const rzp = new window.Razorpay({
       key: keyId,
       order_id: razorpayOrderId,
       amount: subunits,
       currency,
       name: clubName,
       description: `Donation — ${title}`,
-      prefill: isMember ? { name: (user as any)?.name, email: (user as any)?.email } : { name: donor.name, email: donor.email, contact: donor.phone },
+      prefill: isMember ? { name: asLooseUser(user)?.name, email: asLooseUser(user)?.email } : { name: donor.name, email: donor.email, contact: donor.phone },
       theme: primaryColor ? { color: primaryColor } : undefined,
       handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
         const verified = await apiClient.verifyDonation(resp)
@@ -295,7 +296,7 @@ export function DonateForm({ clubId, eventId, presetAmounts, minAmount: propMinA
         ) : null}
 
         {isMember && (
-          <p className="text-sm text-muted-foreground">Donating as <span className="font-medium text-foreground">{(user as any)?.name || (user as any)?.email}</span></p>
+          <p className="text-sm text-muted-foreground">Donating as <span className="font-medium text-foreground">{asLooseUser(user)?.name || asLooseUser(user)?.email}</span></p>
         )}
       </div>
 

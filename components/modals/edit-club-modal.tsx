@@ -38,7 +38,7 @@ interface ClubWithDetails extends Club {
     name: string
     email: string
   }
-  stats?: any
+  stats?: unknown
 }
 
 interface EditClubModalProps {
@@ -88,7 +88,7 @@ export function EditClubModal({ club, trigger, onClubUpdated }: EditClubModalPro
     if (club && open) {
       setFormData({
         name: club.name || '',
-        slug: (club as any).slug || '',
+        slug: (club as { slug?: string }).slug || '',
         description: club.description || '',
         contactEmail: club.contactEmail || '',
         contactPhone: club.contactPhone || '',
@@ -148,7 +148,9 @@ export function EditClubModal({ club, trigger, onClubUpdated }: EditClubModalPro
     try {
       setLoading(true)
       
-      const response = await apiClient.updateClub(club._id, formData)
+      // Blank slug means "keep current" - don't send it.
+      const { slug, ...rest } = formData
+      const response = await apiClient.updateClub(club._id, slug ? formData : rest)
       
       if (response.success) {
         toast.success('Club updated successfully!')

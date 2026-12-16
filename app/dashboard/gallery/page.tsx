@@ -34,9 +34,8 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled, getFeatureConstraint } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay, UsageMeter } from "@/components/feature-gate"
 
-declare global {
-  interface Window { Razorpay: any }
-}
+import type { CaughtError } from '@/lib/caught-error'
+// window.Razorpay is declared globally by the checkout modals
 
 const bytesToReadable = (bytes: number): string => {
   if (!bytes) return "0 B"
@@ -178,7 +177,7 @@ function uploadAlbumChunk(
   files: File[],
   sessionId: string,
   onChunkProgress: (percent: number) => void
-): Promise<any> {
+): Promise<unknown> {
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
   const endpoint = getApiUrl(`/gallery/albums/${albumId}/upload`)
   const formData = new FormData()
@@ -222,7 +221,7 @@ async function uploadAlbumFiles(
   files: File[],
   onProgress: (p: number) => void,
   sessionId: string
-): Promise<any> {
+): Promise<unknown> {
   const totalBytes = files.reduce((sum, f) => sum + f.size, 0)
   const chunks: File[][] = []
   for (let i = 0; i < files.length; i += UPLOAD_CHUNK_FILES) {
@@ -236,10 +235,11 @@ async function uploadAlbumFiles(
     onProgress(totalBytes > 0 ? Math.min(100, Math.round((loaded / totalBytes) * 100)) : 0)
   }
 
-  let lastResult: any = null
+  let lastResult: unknown = null
+  const uploaded: File[] = []
   for (let i = 0; i < chunks.length; i += UPLOAD_CONCURRENT_CHUNKS) {
     const wave = chunks.slice(i, i + UPLOAD_CONCURRENT_CHUNKS)
-    const results = await Promise.all(
+    const results = await Promise.allSettled(
       wave.map((chunk, waveIdx) => {
         const idx = i + waveIdx
         return uploadAlbumChunk(albumId, chunk, sessionId, (chunkPct) => {
@@ -248,11 +248,18 @@ async function uploadAlbumFiles(
         }).then((res) => {
           chunkLoaded[idx] = chunkBytes[idx]
           reportProgress()
+          uploaded.push(...chunk)
           return res
         })
       })
     )
-    lastResult = results[results.length - 1]
+    const failed = results.find((x): x is PromiseRejectedResult => x.status === "rejected")
+    if (failed) {
+      // Callers drop already-saved files from the selection so a retry doesn't duplicate them.
+      throw Object.assign(failed.reason instanceof Error ? failed.reason : new Error("Upload failed"), { uploaded })
+    }
+    const last = results[results.length - 1]
+    lastResult = last.status === "fulfilled" ? last.value : lastResult
   }
   onProgress(100)
   return lastResult
@@ -298,7 +305,6 @@ export default function GalleryManagementPage() {
   const [selectedBillingCycle, setSelectedBillingCycle] = useState<BillingCycle>("monthly")
   const [addonAutoRenew, setAddonAutoRenew] = useState(true)
 
-  const [razorpayPlans, setRazorpayPlans] = useState<any[]>([])
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const razorpayScriptRef = useRef(false)
 
@@ -343,17 +349,6 @@ export default function GalleryManagementPage() {
     script.onload = () => { razorpayScriptRef.current = true }
     document.body.appendChild(script)
   }, [])
-
-  useEffect(() => {
-    if (!clubId) return
-    const token = localStorage.getItem('token')
-    fetch(`/api/razorpay/plans?clubId=${encodeURIComponent(clubId)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    })
-      .then((r) => r.json())
-      .then((d) => { if (d.plans) setRazorpayPlans(d.plans) })
-      .catch(() => {})
-  }, [clubId])
 
   const loadData = async () => {
     try {
@@ -400,6 +395,8 @@ export default function GalleryManagementPage() {
         setCooldownNow(Date.now())
       }
       toast.error(res.error || payload?.message || "Could not send notification")
+    } catch {
+      toast.error("Could not send notification")
     } finally {
       setPublishingAlbumId(null)
     }
@@ -470,10 +467,6 @@ export default function GalleryManagementPage() {
       setServerProgress(data.percent)
       const fileNum = Math.min(data.processed + 1, data.total)
       setProcessingLabel(`Uploading to S3 — file ${fileNum}/${data.total}: ${data.currentFile}`)
-      if (data.processed >= data.total) {
-        uploadAlbumIdRef.current = ""
-        uploadSessionIdRef.current = ""
-      }
     }
     socket.on("gallery:upload-progress", handleProgress)
     return () => { socket.off("gallery:upload-progress", handleProgress) }
@@ -505,12 +498,18 @@ export default function GalleryManagementPage() {
       setSelectedFiles([])
       await loadData()
       setSelectedAlbumId(selectedAlbumId)
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
+      const done: File[] = e?.uploaded ?? []
+      if (done.length) {
+        setSelectedFiles((prev) => prev.filter((f) => !done.includes(f)))
+        void loadData()
+      }
       toast.error(e?.message || "Upload failed")
-      uploadAlbumIdRef.current = ""
-      uploadSessionIdRef.current = ""
     }
     finally {
+      uploadAlbumIdRef.current = ""
+      uploadSessionIdRef.current = ""
       setUploading(false)
       setUploadStartedAt(null)
     }
@@ -518,10 +517,12 @@ export default function GalleryManagementPage() {
 
   const handleSetCover = async (albumId: string, mediaItem: AlbumMediaItem) => {
     if (mediaItem.type !== "image") { toast.error("Only image can be set as cover"); return }
-    const res = await apiClient.setAlbumCoverImage(albumId, mediaItem._id)
-    if (!res.success) { toast.error(res.error || "Failed to set cover image"); return }
-    toast.success("Cover image updated")
-    await loadData()
+    try {
+      const res = await apiClient.setAlbumCoverImage(albumId, mediaItem._id)
+      if (!res.success) { toast.error(res.error || "Failed to set cover image"); return }
+      toast.success("Cover image updated")
+      await loadData()
+    } catch { toast.error("Failed to set cover image") }
   }
 
   const removeSelectedFile = (index: number) => {
@@ -622,22 +623,6 @@ export default function GalleryManagementPage() {
   }
 
   const handleSubscriptionCheckout = async (storageGb: StorageGb, plan: BillingCycle) => {
-    const priceInr = STORAGE_PRICING[storageGb]?.[plan] ?? 0
-    const priceInPaise = priceInr * 100
-
-    const matchedPlan = razorpayPlans.find(
-      (p) => Number(p.item?.amount) === priceInPaise
-    )
-
-    if (!matchedPlan) {
-      toast.error(
-        razorpayPlans.length === 0
-          ? "Could not load Razorpay plans. Please try again."
-          : `No Razorpay plan found for ₹${priceInr} (${storageGb} GB ${BILLING_LABELS[plan]}). Check your Razorpay dashboard.`
-      )
-      return
-    }
-
     if (!razorpayScriptRef.current) {
       toast.error("Payment system is still loading. Please wait a moment.")
       return
@@ -651,7 +636,8 @@ export default function GalleryManagementPage() {
           "Content-Type": "application/json",
           ...(localStorage.getItem('token') ? { Authorization: `Bearer ${localStorage.getItem('token')}` } : {}),
         },
-        body: JSON.stringify({ planId: matchedPlan.id, billingCycle: plan, storageGb, clubId }),
+        // The server maps (storageGb, billingCycle) to the Razorpay plan itself.
+        body: JSON.stringify({ billingCycle: plan, storageGb, clubId }),
       })
       const subData = await subRes.json()
       if (!subRes.ok || !subData.subscriptionId) {
@@ -666,7 +652,7 @@ export default function GalleryManagementPage() {
         name: "RallyUp",
         description: `${storageGb} GB Gallery Storage — ${BILLING_LABELS[plan]}`,
         theme: { color: "#3b82f6" },
-        handler: async (response: any) => {
+        handler: async (response: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) => {
           if (checkoutSettled) return
           checkoutSettled = true
           try {
@@ -688,7 +674,8 @@ export default function GalleryManagementPage() {
               response.razorpay_subscription_id,
               response.razorpay_signature,
             )
-          } catch (e: any) {
+          } catch (eRaw: unknown) {
+            const e = eRaw as CaughtError
             toast.error(e?.message || "Payment verified but activation failed. Contact support.")
           } finally {
             setCheckoutBusy(false)
@@ -707,13 +694,14 @@ export default function GalleryManagementPage() {
       }
 
       const rzp = new window.Razorpay(options)
-      rzp.on("payment.failed", (r: any) => {
+      rzp.on("payment.failed", (r: { error?: { description?: string } }) => {
         toast.error(r.error?.description || "Payment failed.")
         setCheckoutBusy(false)
       })
       setUpgradeModalOpen(false)
       rzp.open()
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
       toast.error(e?.message || "Failed to initiate subscription checkout.")
       setCheckoutBusy(false)
     }
@@ -745,7 +733,8 @@ export default function GalleryManagementPage() {
     try {
       await activateStorage(storageGb, plan, paymentId, razorpayOrderId, undefined, razorpaySignature)
       setPendingUpgrade(null)
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
       toast.error(e?.message || "Failed to activate storage upgrade after payment")
     }
   }
@@ -1340,6 +1329,7 @@ export default function GalleryManagementPage() {
           total={pendingUpgrade.total}
           currency={pendingUpgrade.currency}
           paymentMethod="all"
+          clubId={clubId ?? undefined}
           dialogTitle={`Buy ${pendingUpgrade.storageGb} GB Storage`}
           dialogDescription={`${BILLING_LABELS[pendingUpgrade.plan]} add-on — ${pendingUpgrade.storageGb} GB extra gallery storage`}
           payButtonLabel="Pay & Activate Storage"

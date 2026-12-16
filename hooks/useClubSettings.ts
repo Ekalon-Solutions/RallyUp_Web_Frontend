@@ -12,7 +12,8 @@ export function invalidateClubSettings(clubId: string) {
 
   try {
     window.sessionStorage.removeItem(`clubSettings:${clubId}`)
-  } catch {
+  } catch (e) {
+    console.warn("Failed to clear club settings cache:", e)
   }
 
   window.dispatchEvent(new CustomEvent(CLUB_SETTINGS_INVALIDATED_EVENT, {
@@ -68,6 +69,7 @@ export function useClubSettings(clubId?: string) {
 
     const fetchSettings = async () => {
       const currentClubId = clubId
+      let usedCache = false
       try {
         const cacheKey = `clubSettings:${currentClubId}`
         if (typeof window !== "undefined") {
@@ -77,10 +79,12 @@ export function useClubSettings(clubId?: string) {
               const parsed = JSON.parse(cached)
               if (parsed && typeof parsed === "object") {
                 setSettings(parsed)
+                usedCache = true
                 setLoadedForClubId(currentClubId)
                 setLoading(false)
               }
-            } catch {
+            } catch (e) {
+              console.warn("Failed to read cached club settings:", e)
             }
           }
         }
@@ -116,12 +120,22 @@ export function useClubSettings(clubId?: string) {
           if (typeof window !== "undefined") {
             try {
               window.sessionStorage.setItem(cacheKey, JSON.stringify(normalized))
-            } catch {
+            } catch (e) {
+              console.warn("Failed to cache club settings:", e)
             }
           }
+        } else {
+          // Mark as resolved (settings stay null) so scopedLoading can clear.
+          if (!usedCache) setSettings(null)
+          setLoadedForClubId(currentClubId)
         }
       } catch (error) {
-        if (!cancelled) setLoading(false)
+        console.warn("Failed to load club settings:", error)
+        if (!cancelled) {
+          if (!usedCache) setSettings(null)
+          setLoadedForClubId(currentClubId)
+          setLoading(false)
+        }
         return
       }
       if (!cancelled) setLoading(false)

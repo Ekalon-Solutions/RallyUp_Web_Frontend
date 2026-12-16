@@ -59,6 +59,7 @@ export function LatestNewsWidget({ limit = 3, showManageButton = true }: LatestN
         setNews(sortedNews)
       }
     } catch (error) {
+      console.error('Failed to load news', error)
     } finally {
       setLoading(false)
     }

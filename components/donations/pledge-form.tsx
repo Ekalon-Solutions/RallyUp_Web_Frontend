@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { WEEKDAYS } from "@/lib/listings"
 import { cn } from "@/lib/utils"
 import { DonationCard, IconInput, dialogBody, dialogFooter } from "@/components/donations/donate-form"
+import { asLooseUser } from "@/lib/loose-types"
 
 type Method = "location" | "next_event" | "pickup"
 
@@ -29,7 +30,7 @@ export function PledgeForm({ clubId, eventId, donation, primaryColor }: {
   primaryColor?: string
 }) {
   const { user } = useAuth()
-  const isMember = (user as any)?.role === "member"
+  const isMember = asLooseUser(user)?.role === "member"
   const dropOff = donation.dropOff
   const methods = ([
     dropOff?.atLocation && { value: "location", label: "Self Drop-off at Location" },
@@ -45,8 +46,8 @@ export function PledgeForm({ clubId, eventId, donation, primaryColor }: {
   const [day, setDay] = useState("")
   // Prefilled from the profile; whatever is sent overrides it on the pledge (backend resolveDonor).
   const [donor, setDonor] = useState({
-    name: isMember ? (user as any)?.name ?? "" : "",
-    phone: isMember ? [(user as any)?.countryCode, (user as any)?.phoneNumber].filter(Boolean).join("") : "",
+    name: isMember ? asLooseUser(user)?.name ?? "" : "",
+    phone: isMember ? [asLooseUser(user)?.countryCode, asLooseUser(user)?.phoneNumber].filter(Boolean).join("") : "",
   })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)

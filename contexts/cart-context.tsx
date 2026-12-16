@@ -43,6 +43,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const firstClubId = parsed[0]?.club?._id
         setItems(firstClubId ? parsed.filter((item) => item.club?._id === firstClubId) : [])
       } catch (error) {
+        console.warn('Ignoring corrupt saved cart:', error)
       }
     }
   }, [])

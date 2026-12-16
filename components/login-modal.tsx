@@ -46,7 +46,7 @@ const setupRecaptcha = (phoneNumber: string) => {
   if (!window.recaptchaVerifier) {
     window.recaptchaVerifier = new RecaptchaVerifier(auth, 'modal-recaptcha-container', {
       'size': 'invisible',
-      'callback': (response: any) => {
+      'callback': () => {
         // reCAPTCHA solved, allow signInWithPhoneNumber.
       }
     });
@@ -199,8 +199,8 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
         const res = await apiClient.verifyEmailOTP({ email, otp })
         if (res.success) {
           otpVerified = true;
-          if ((res.data as any)?.token) {
-            localStorage.setItem("token", (res.data as any).token)
+          if ((res.data as { token?: string } | undefined)?.token) {
+            localStorage.setItem("token", (res.data as { token: string }).token)
           }
         } else {
           toast.error(res.message || res.error || "Invalid OTP")
@@ -287,6 +287,8 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
         <div className="relative bg-secondary px-5 pt-4">
           <div className="flex items-center justify-between mb-4">
             <button
+              type="button"
+              aria-label="Close"
               onClick={() => { resetForm(); onOpenChange(false) }}
               className="text-white/70 hover:text-white transition-colors"
             >
@@ -324,10 +326,11 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
             <div className="space-y-4">
               {/* Email */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold tracking-widest text-secondary uppercase">Email</label>
+                <label htmlFor="login-email" className="text-[10px] font-bold tracking-widest text-secondary uppercase">Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary" />
                   <Input
+                    id="login-email"
                     type="email"
                     placeholder="Enter your email"
                     value={email}
@@ -349,13 +352,14 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
               {/* Phone */}
               <div className="space-y-1.5">
                 <div className="grid grid-cols-2 gap-1 items-start">
-                  <label className="text-[10px] font-bold tracking-widest text-secondary uppercase">Country Code</label>
-                  <label className="text-[10px] font-bold tracking-widest text-secondary uppercase">Phone Number</label>
+                  <label htmlFor="login-country-code" className="text-[10px] font-bold tracking-widest text-secondary uppercase">Country Code</label>
+                  <label htmlFor="login-phone" className="text-[10px] font-bold tracking-widest text-secondary uppercase">Phone Number</label>
                 </div>
                 <div className="flex gap-2">
                   <div className="relative w-[100px]">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-secondary" />
                     <select
+                      id="login-country-code"
                       value={countryCode}
                       onChange={(e) => setCountryCode(e.target.value)}
                       disabled={!!email}
@@ -369,6 +373,7 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
                   <div className="relative flex-1">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-secondary" />
                     <Input
+                      id="login-phone"
                       type="tel"
                       placeholder="Enter your phone number"
                       value={phone}
@@ -398,8 +403,9 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
                 A 6-digit code was sent to <strong className="text-secondary">{email || `${countryCode}${phone}`}</strong>
               </p>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">OTP Code</label>
+                <label htmlFor="login-otp" className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">OTP Code</label>
                 <Input
+                  id="login-otp"
                   type="text"
                   placeholder="Enter 6-digit OTP"
                   value={otp}

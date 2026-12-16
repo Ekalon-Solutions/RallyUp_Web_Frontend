@@ -276,6 +276,7 @@ export default function SuperAdminAuditLogReportPage() {
   ]
 
   const riskLevelOptions = [
+    { value: "critical", label: "Critical" },
     { value: "high", label: "High" },
     { value: "medium", label: "Medium" },
     { value: "low", label: "Low" },

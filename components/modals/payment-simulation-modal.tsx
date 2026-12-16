@@ -24,18 +24,17 @@ import {
   presentmentFailureMessage,
   razorpayCheckoutMethods,
 } from "@/lib/razorpay-presentment"
+import type { RazorpayFailureResponse, RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
-  interface Window {
-    Razorpay: any
-  }
+  interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
 }
 
 interface PaymentSimulationModalProps {
   isOpen: boolean
   onClose: () => void
   onPaymentSuccess: (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, couponCode?: string) => void
-  onPaymentFailure: (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, error: any) => void
+  onPaymentFailure: (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, error: unknown) => void
   orderId: string
   orderNumber: string
   total: number
@@ -153,8 +152,8 @@ export function PaymentSimulationModal({
       } else {
         toast.error(res.error || res.message || "Invalid coupon code")
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to validate coupon")
+    } catch (err: unknown) {
+      toast.error((err as { message?: string })?.message || "Failed to validate coupon")
     } finally {
       setValidatingCoupon(false)
     }
@@ -203,8 +202,11 @@ export function PaymentSimulationModal({
     }).format(amount)
   }
 
+  // `total` already includes the parent's coupon; adjust by any in-modal change.
+  const chargeTotal = Math.max(total - (activeCouponDiscount - (couponDiscount ?? 0)), 0)
+
   const initiatePayment = async () => {
-    if (total <= 0) {
+    if (chargeTotal <= 0) {
       toast.success(`Order ${orderNumber} placed successfully!`)
       onPaymentSuccess(orderId, 'free_order', 'free_order', 'free_order', activeCouponCode)
       onClose()
@@ -224,26 +226,26 @@ export function PaymentSimulationModal({
       if (token) authHeaders['Authorization'] = `Bearer ${token}`
 
       const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
-        amount: total,
+        amount: chargeTotal,
         currency: currency,
         orderId: orderId,
         orderNumber: orderNumber,
+        // Gallery storage orders are priced and authorised per club on the server.
+        ...(clubId ? { clubId } : {}),
       }, authHeaders)
 
       if (onRazorpayOrderCreated) {
-        const saved = await onRazorpayOrderCreated(razorpayOrderId)
+        const saved = await onRazorpayOrderCreated(razorpayOrderId, activeCouponCode)
         if (!saved) throw new Error('Failed to save pending purchase')
       }
 
       // Persist Razorpay order id on the merchandise order before checkout (Mongo ObjectId orders only).
-      const persist = await apiClient.patch(`/orders/admin/${orderId}/razorpay-order-id`, {
-        razorpayOrderId,
-      })
-      if (!persist.success) {
-        console.warn(
-          "[Razorpay] Could not save razorpayOrderId on order (non-merchandise or wrong id is ok):",
-          persist.error || persist.message
-        )
+      // Customer-scoped endpoint: the server checks the order belongs to the caller.
+      if (/^[a-f0-9]{24}$/i.test(orderId)) {
+        const persist = await apiClient.patch(`/orders/${orderId}/razorpay-order-id`, { razorpayOrderId })
+        if (!persist.success) {
+          throw new Error(persist.error || persist.message || 'Could not link this payment to your order')
+        }
       }
 
       let checkoutSettled = false
@@ -255,7 +257,7 @@ export function PaymentSimulationModal({
         description: `Payment for Order ${orderNumber}`,
         order_id: razorpayOrderId,
         method: razorpayCheckoutMethods(orderCurrency),
-        handler: async function (response: any) {
+        handler: async function (response: RazorpayPaymentResponse) {
           if (checkoutSettled) return
           checkoutSettled = true
           try {
@@ -333,7 +335,7 @@ export function PaymentSimulationModal({
 
       const razorpay = new window.Razorpay(options)
 
-      razorpay.on('payment.failed', function (response: any) {
+      razorpay.on('payment.failed', function (response: RazorpayPaymentResponse & RazorpayFailureResponse) {
         toast.error(response?.error?.description || "Payment processing failed. Please try again.")
         setRazorpayOpen(false)
         onPaymentFailure(
@@ -428,7 +430,7 @@ export function PaymentSimulationModal({
               <Separator />
               {/* Price Breakdown */}
               {(() => {
-                const currentDiscount = activeCouponDiscount > 0 ? activeCouponDiscount : (couponDiscount ?? 0)
+                const currentDiscount = activeCouponDiscount
                 const currentCoupon = activeCouponCode || couponCode
                 // Show a clear breakdown: items subtotal, shipping, tax
                 if (subtotal !== undefined) {
@@ -581,7 +583,7 @@ export function PaymentSimulationModal({
               <div className="flex justify-between items-center text-lg font-semibold">
                 <span>Total Amount:</span>
                 <span className="flex items-center gap-1">
-                  {formatCurrency(total, currency)}
+                  {formatCurrency(chargeTotal, currency)}
                 </span>
               </div>
             </CardContent>
@@ -606,7 +608,7 @@ export function PaymentSimulationModal({
             ) : (
               <div className="flex items-center gap-2">
                 <CreditCard className="w-4 h-4" />
-                {payButtonLabel ?? `Pay ${formatCurrency(total, currency)}`}
+                {payButtonLabel ?? `Pay ${formatCurrency(chargeTotal, currency)}`}
               </div>
             )}
           </Button>

@@ -241,7 +241,13 @@ export function VenueTierMatrixBuilder({
       // Distribute current allocation evenly across clubs as starting point
       const perClub = perClubAllocation(tier.allocation, clubNames.length)
       const clubAllocations: ClubAllocationDraft[] = clubNames.map((name) => ({ clubName: name, allocation: perClub }))
-      updateTier(venueId, tierId, "clubAllocations", clubAllocations)
+      onChange(
+        venues.map((v) =>
+          v.id === venueId
+            ? { ...v, tiers: v.tiers.map((t) => (t.id === tierId ? { ...t, clubAllocations, allocation: perClub * clubNames.length } : t)) }
+            : v
+        )
+      )
     } else {
       updateTier(venueId, tierId, "clubAllocations", undefined)
     }
@@ -385,6 +391,7 @@ export function VenueTierMatrixBuilder({
                 variant="ghost"
                 size="sm"
                 onClick={() => requestRemoveVenue(venue.id)}
+                aria-label="Remove venue"
                 disabled={venues.length <= 1}
                 className={cn(
                   "flex-shrink-0",
@@ -414,6 +421,7 @@ export function VenueTierMatrixBuilder({
                     variant="ghost"
                     size="sm"
                     onClick={() => requestRemoveVenue(venue.id)}
+                    aria-label="Remove venue"
                     disabled={venues.length <= 1}
                     className={cn(
                       "flex-shrink-0",
@@ -500,6 +508,7 @@ export function VenueTierMatrixBuilder({
                       variant="ghost"
                       size="sm"
                       onClick={() => requestRemoveTier(venue.id, tier.id)}
+                      aria-label="Remove tier"
                       className="p-0 w-9 h-9 text-destructive hover:text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

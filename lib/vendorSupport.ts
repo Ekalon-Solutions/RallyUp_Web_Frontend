@@ -1,12 +1,10 @@
-const DEFAULT_SUPPORT_NUMBER = '919999999999';
-
 function normalizeWhatsAppNumber(raw: string): string {
   return raw.replace(/\D/g, '');
 }
 
 export function getVendorSupportWhatsAppNumber(): string {
   const fromEnv = process.env.NEXT_PUBLIC_VENDOR_SUPPORT_WHATSAPP;
-  return normalizeWhatsAppNumber(fromEnv || DEFAULT_SUPPORT_NUMBER);
+  return normalizeWhatsAppNumber(fromEnv || '');
 }
 
 export function buildVendorSupportWhatsAppUrl(options?: {
@@ -33,6 +31,6 @@ export function openVendorSupportWhatsApp(options?: {
   phoneNumber?: string;
   issue?: string;
 }): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !getVendorSupportWhatsAppNumber()) return;
   window.open(buildVendorSupportWhatsAppUrl(options), '_blank', 'noopener,noreferrer');
 }

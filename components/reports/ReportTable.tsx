@@ -208,6 +208,20 @@ export function ReportTable<T extends Record<string, unknown>>({
                     )}
                     style={overrideWidth ? { width: overrideWidth, minWidth: overrideWidth, maxWidth: overrideWidth } : undefined}
                     onClick={() => handleSortClick(col)}
+                    tabIndex={col.sortable && onSortChange ? 0 : undefined}
+                    aria-sort={
+                      col.sortable && onSortChange
+                        ? sort?.field === col.key
+                          ? sort.direction === "asc" ? "ascending" : "descending"
+                          : "none"
+                        : undefined
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        handleSortClick(col)
+                      }
+                    }}
                   >
                     <span className="inline-flex items-center">
                       {col.header}
@@ -217,6 +231,7 @@ export function ReportTable<T extends Record<string, unknown>>({
                     </span>
                     <div
                       className="absolute right-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-border active:bg-foreground/20 select-none"
+                      onClick={(e) => e.stopPropagation()}
                       onMouseDown={(e) => {
                         e.preventDefault()
                         e.stopPropagation()
@@ -257,6 +272,17 @@ export function ReportTable<T extends Record<string, unknown>>({
                       : "hover:bg-muted/20",
                   )}
                   onClick={() => onRowClick?.(row)}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault()
+                            onRowClick(row)
+                          }
+                        }
+                      : undefined
+                  }
                 >
                   {visibleColumns.map((col) => {
                     const overrideWidth = columnWidths[col.key]

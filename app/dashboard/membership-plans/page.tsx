@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +25,8 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage } from "@/components/feature-gate"
 
+import { idOf } from '@/lib/caught-error'
+import type { CaughtError, ErrorBody, LooseUser, LooseMembership, LooseResponse } from '@/lib/caught-error'
 interface MembershipPlan {
   _id: string
   name: string
@@ -70,7 +72,9 @@ export default function MembershipPlansPage() {
     return loadPlansForClub(activeClubId)
   }
 
+  const loadReqId = useRef(0)
   const loadPlansForClub = async (clubId?: string | null) => {
+    const reqId = ++loadReqId.current
     try {
       setIsLoading(true)
 
@@ -82,10 +86,10 @@ export default function MembershipPlansPage() {
       }
 
       const response = await apiClient.getMembershipPlans(clubId || "")
+      if (reqId !== loadReqId.current) return // superseded by a newer club switch
 
       if (response.success) {
-        const respAny: any = response
-        const plansData = Array.isArray(respAny.data) ? respAny.data : (respAny.data?.data || [])
+        const plansData = Array.isArray(response.data) ? response.data : (((response.data as unknown) as { data?: MembershipPlan[] } | undefined)?.data || [])
         setPlans(plansData)
 
         if (plansData.length === 0) {
@@ -99,17 +103,18 @@ export default function MembershipPlansPage() {
           }).catch(() => {})
         }
       } else {
-        const errorDetails = (response as any).errorDetails || {}
+        const errorDetails = (response as LooseResponse).errorDetails || {}
         const errorMessage = response.error || 'Unknown error occurred'
-        const statusCode = errorDetails.statusCode || (response as any).statusCode || 'Unknown'
+        const statusCode = errorDetails.statusCode || (response as LooseResponse).statusCode || 'Unknown'
         toast.error(`Failed to load membership plans: ${errorMessage}. Status: ${statusCode}. Please check your authentication and try again.`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const errorMessage = error?.message || 'Network error or server unavailable'
-      const errorDetails = error?.response?.data || error?.response || {}
+      const errorDetails: ErrorBody = error?.response?.data || (error?.response as ErrorBody | undefined) || {}
       toast.error(`Failed to load membership plans due to: ${errorMessage}. ${errorDetails.message ? `Details: ${errorDetails.message}` : ''} Please check your internet connection and try again.`)
     } finally {
-      setIsLoading(false)
+      if (reqId === loadReqId.current) setIsLoading(false)
     }
   }
 
@@ -123,7 +128,7 @@ export default function MembershipPlansPage() {
           : (cardsResponse.data?.data || [])
 
         const planIdsWithCards = new Set<string>()
-        cards.forEach((card: any) => {
+        cards.forEach((card) => {
           if (card.membershipPlan && card.membershipPlan._id) {
             planIdsWithCards.add(card.membershipPlan._id)
           }
@@ -147,20 +152,20 @@ export default function MembershipPlansPage() {
       let clubsList: Array<{ _id: string; name: string }> = []
 
       const userRole = user?.role
-      const userAny = user as any
+      const userAny = user as LooseUser
 
       if (userRole === 'system_owner') {
         const clubsResp = await apiClient.getPublicClubs()
         clubsList = clubsResp.success ? (clubsResp.data?.clubs || []) : []
       } else if (userRole === 'admin' || userRole === 'super_admin') {
         if (userAny?.club?._id) {
-          clubsList = [{ _id: userAny.club._id, name: userAny.club.name }]
+          clubsList = [{ _id: userAny.club._id, name: userAny.club.name ?? '' }]
         } else if (userAny?.memberships && Array.isArray(userAny.memberships)) {
           clubsList = userAny.memberships
-            .filter((m: any) => m.club_id && m.status === 'active')
-            .map((m: any) => ({
-              _id: m.club_id._id || m.club_id,
-              name: m.club_id.name || 'Unknown Club'
+            .filter((m: LooseMembership) => m.club_id && m.status === 'active')
+            .map((m: LooseMembership) => ({
+              _id: idOf(m.club_id) ?? '',
+              name: m.club_id?.name || 'Unknown Club'
             }))
         }
 
@@ -170,15 +175,17 @@ export default function MembershipPlansPage() {
             if (adminClubResp.success && adminClubResp.data?.club) {
               clubsList = [{ _id: adminClubResp.data.club._id, name: adminClubResp.data.club.name }]
             }
-          } catch (err) {}
+          } catch (err) {
+            console.error('Error loading admin club:', err)
+          }
         }
       } else {
         if (userAny?.memberships && Array.isArray(userAny.memberships)) {
           clubsList = userAny.memberships
-            .filter((m: any) => m.club_id && m.status === 'active')
-            .map((m: any) => ({
-              _id: m.club_id._id || m.club_id,
-              name: m.club_id.name || 'Unknown Club'
+            .filter((m: LooseMembership) => m.club_id && m.status === 'active')
+            .map((m: LooseMembership) => ({
+              _id: idOf(m.club_id) ?? '',
+              name: m.club_id?.name || 'Unknown Club'
             }))
         }
       }
@@ -192,16 +199,17 @@ export default function MembershipPlansPage() {
   }
 
   const formatPrice = (price: number, currency: string) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency
-    }).format(price)
+    try {
+      return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(price)
+    } catch {
+      return `${currency || ''} ${price}`.trim() // missing/invalid currency code
+    }
   }
 
   const formatPlanPeriod = (plan: MembershipPlan) => {
     if (plan.planStartDate && plan.planEndDate) {
-      const start = new Date(plan.planStartDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-      const end = new Date(plan.planEndDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+      const start = new Date(plan.planStartDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+      const end = new Date(plan.planEndDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
       return `${start} – ${end}`
     }
     if (plan.duration != null && plan.duration > 0) {
@@ -230,7 +238,8 @@ export default function MembershipPlansPage() {
       } else {
         toast.error(response.error || "Failed to deactivate plan")
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const msg = error?.response?.data?.error || error?.message || "Failed to deactivate plan"
       toast.error(msg)
     } finally {
@@ -256,7 +265,8 @@ export default function MembershipPlansPage() {
       } else {
         toast.error(response.error || "Failed to remove plan")
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const msg = error?.response?.data?.error || error?.message || "Failed to remove plan"
       toast.error(msg)
     } finally {
@@ -278,20 +288,21 @@ export default function MembershipPlansPage() {
         toast.success(`Membership plan "${planName}" has been ${newStatus} successfully. ${newStatus === 'activated' ? 'The plan is now available for members to purchase.' : 'The plan is now hidden and cannot be purchased.'}`)
         await loadPlans()
       } else {
-        const errorDetails = (response as any).errorDetails || {}
+        const errorDetails = (response as LooseResponse).errorDetails || {}
         const errorMessage = response.error || 'Unknown error occurred'
-        const statusCode = (errorDetails as any).statusCode || (response as any).statusCode || 'Unknown'
-        const detailsMsg = (errorDetails as any).message || (errorDetails as any).details || ''
+        const statusCode = (errorDetails as LooseResponse).statusCode || (response as LooseResponse).statusCode || 'Unknown'
+        const detailsMsg = (errorDetails as Record<string, unknown>).message || (errorDetails as Record<string, unknown>).details || ''
         toast.error(`Failed to ${!currentStatus ? 'activate' : 'deactivate'} membership plan "${planName}" (ID: ${planId}): ${errorMessage}. Status: ${statusCode}. ${detailsMsg ? `Details: ${detailsMsg}.` : ''} Please try again.`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const plan = plans.find(p => p._id === planId)
       const planName = plan?.name || 'Unknown Plan'
       const newStatus = !currentStatus ? 'activate' : 'deactivate'
       const errorMessage = error?.message || 'Network error or server unavailable'
       const errorDetails = error?.response?.data || {}
       const statusCode = error?.response?.status || 'Unknown'
-      const detailsMsg = (errorDetails as any)?.message || (errorDetails as any)?.details || ''
+      const detailsMsg = (errorDetails as Record<string, unknown>)?.message || (errorDetails as Record<string, unknown>)?.details || ''
       toast.error(`Failed to ${newStatus} membership plan "${planName}" (ID: ${planId}) due to: ${errorMessage}. Status: ${statusCode}. ${detailsMsg ? `Details: ${detailsMsg}.` : ''} Please check your connection and try again.`)
     }
   }
@@ -450,7 +461,7 @@ export default function MembershipPlansPage() {
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <span className="cursor-help text-amber-500 underline decoration-dotted text-xs">(?)</span>
+                                <button type="button" aria-label="What is points liability?" className="cursor-help text-amber-500 underline decoration-dotted text-xs">(?)</button>
                               </TooltipTrigger>
                               <TooltipContent className="max-w-xs">
                                 Active members × referral points = maximum points that could be owed if every member refers someone.
@@ -468,7 +479,7 @@ export default function MembershipPlansPage() {
                   {(plan.bookingStartDate || plan.bookingEndDate) && (() => {
                     const now = Date.now()
                     const startMs = plan.bookingStartDate ? new Date(plan.bookingStartDate).getTime() : null
-                    const endMs = plan.bookingEndDate ? new Date(plan.bookingEndDate).getTime() : null
+                    const endMs = plan.bookingEndDate ? new Date(plan.bookingEndDate).getTime() + 86399999 : null // date-only value = UTC midnight; stay open through that day
                     const notStarted = Boolean(startMs && now < startMs)
                     const closed = Boolean(endMs && now > endMs)
                     const isOpen = !notStarted && !closed
@@ -483,13 +494,13 @@ export default function MembershipPlansPage() {
                         {plan.bookingStartDate && (
                           <div className="flex justify-between">
                             <span>Opens</span>
-                            <span>{new Date(plan.bookingStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                            <span>{new Date(plan.bookingStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span>
                           </div>
                         )}
                         {plan.bookingEndDate && (
                           <div className="flex justify-between">
                             <span>Closes</span>
-                            <span className={closed ? "text-destructive font-medium" : ""}>{new Date(plan.bookingEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                            <span className={closed ? "text-destructive font-medium" : ""}>{new Date(plan.bookingEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span>
                           </div>
                         )}
                       </div>

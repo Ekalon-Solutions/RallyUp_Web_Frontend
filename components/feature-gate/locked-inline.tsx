@@ -17,6 +17,8 @@ export function LockedInline({ label, reason, className }: LockedInlineProps) {
       <TooltipTrigger asChild>
         <span
           aria-disabled="true"
+          tabIndex={0}
+          title={reason ?? undefined}
           className={cn(
             "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold",
             "bg-muted/60 text-muted-foreground/60 border border-dashed border-muted-foreground/20",

@@ -9,13 +9,21 @@ import { useRequiredClubId } from '@/hooks/useRequiredClubId'
 import { apiClient } from '@/lib/api'
 import { toast } from 'sonner'
 
+interface SportsTeam {
+  idTeam: string
+  name?: string
+  badge?: string
+  logo?: string
+  country?: string
+}
+
 export default function SportsSettingsTab() {
   const clubId = useRequiredClubId()
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<any[]>([])
-  const [selected, setSelected] = useState<any>(null)
-  const [currentTeam, setCurrentTeam] = useState<any>(null)
+  const [results, setResults] = useState<SportsTeam[]>([])
+  const [selected, setSelected] = useState<SportsTeam | null>(null)
+  const [currentTeam, setCurrentTeam] = useState<{ teamName?: string; teamId?: string; teamBadge?: string; teamLogo?: string } | null>(null)
   const [fetchingEvents, setFetchingEvents] = useState(false)
   const [refreshingTable, setRefreshingTable] = useState(false)
 
@@ -41,17 +49,12 @@ export default function SportsSettingsTab() {
     if (!query || query.trim().length === 0) return toast.error('Enter a team name to search')
     try {
       setLoading(true)
-      const response = await fetch(`https://www.thesportsdb.com/api/v1/json/104775/searchteams.php?t=${encodeURIComponent(query.trim())}`)
-      const data = await response.json()
-      if (data.teams) {
-        setResults(data.teams.map((team: any) => ({
-          idTeam: team.idTeam,
-          name: team.strTeam,
-          badge: team.strBadge,
-          logo: team.strLogo,
-          league: team.strLeague,
-          country: team.strCountry
-        })))
+      // Proxied through the backend so the TheSportsDB API key stays server-side.
+      const resp = await apiClient.searchSportsTeams(String(clubId), query.trim())
+      const body = resp.data as unknown as SportsTeam[] | { data?: SportsTeam[] } | undefined
+      const teams: SportsTeam[] = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
+      if (resp.success && teams.length > 0) {
+        setResults(teams)
       } else {
         toast.error('No results')
         setResults([])
@@ -72,11 +75,11 @@ export default function SportsSettingsTab() {
         teamName: selected.name,
         teamId: String(selected.idTeam),
         teamBadge: selected.badge || '',
-        teamLogo: selected.badge || '',
+        teamLogo: selected.logo || selected.badge || '',
       })
       if (resp.success) {
         toast.success('Team saved')
-        setCurrentTeam({ teamName: selected.name, teamId: selected.idTeam, teamBadge: selected.badge })
+        setCurrentTeam({ teamName: selected.name, teamId: selected.idTeam, teamBadge: selected.badge, teamLogo: selected.logo || selected.badge })
         setResults([])
         setQuery('')
         setSelected(null)
@@ -166,15 +169,15 @@ export default function SportsSettingsTab() {
           <div className="space-y-2">
             <Label>Results</Label>
             <div className="grid gap-2">
-              {results.map((r: any) => (
-                <div key={r.idTeam} className={`p-2 border rounded flex items-center gap-3 ${selected?.idTeam === r.idTeam ? 'border-primary bg-primary/5' : ''}`} onClick={() => setSelected(r)}>
-                  {r.badge ? <img src={r.badge} alt="badge" className="w-10 h-10 object-contain" /> : <div className="w-10 h-10 bg-gray-100" />}
+              {results.map((r) => (
+                <button type="button" key={r.idTeam} aria-pressed={selected?.idTeam === r.idTeam} className={`w-full text-left p-2 border rounded flex items-center gap-3 ${selected?.idTeam === r.idTeam ? 'border-primary bg-primary/5' : ''}`} onClick={() => setSelected(r)}>
+                  {r.badge ? <img src={r.badge} alt={`${r.name} badge`} className="w-10 h-10 object-contain" /> : <div className="w-10 h-10 bg-gray-100" />}
                   <div className="flex-1">
                     <div className="font-medium">{r.name}</div>
                     <div className="text-sm text-muted-foreground">{r.country}</div>
                   </div>
                   {/* team id intentionally hidden from UI */}
-                </div>
+                </button>
               ))}
             </div>
             <div className="flex justify-end">

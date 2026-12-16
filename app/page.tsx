@@ -296,7 +296,7 @@ function FeaturesShowcase() {
     const delay = 1500 // Reduced from 3000ms to 1500ms for faster animation
     const id = setInterval(() => {
       setActiveIdx((i) => {
-        if (i < 2) return i + 1;
+        if (i < tabConfig.length - 1) return i + 1;
         return 0;
       })
     }, delay)
@@ -787,6 +787,7 @@ export default function LandingPage() {
     <div className="min-h-screen bg-white text-slate-900 relative overflow-x-clip public-theme">
       {/* <JellyCursor /> */}
       <SiteNavbar brandName="Wingman Pro" />
+      <main>
       <FadeIn>
         <Hero />
       </FadeIn>
@@ -800,6 +801,7 @@ export default function LandingPage() {
       <FadeIn>
         <FAQ />
       </FadeIn>
+      </main>
       <SiteFooter brandName="Wingman Pro" />
       <ScrollToTop />
       <AisensyChatWidget />

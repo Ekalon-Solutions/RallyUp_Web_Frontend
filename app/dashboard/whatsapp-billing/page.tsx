@@ -65,37 +65,42 @@ export default function WhatsAppBillingPage() {
   const [savingNote, setSavingNote] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  const periodRef = useRef(period)
+  periodRef.current = period
+  const validPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(period)
+
   const loadRun = useCallback(async () => {
-    const res = await apiClient.getWhatsAppBillingRunStatus(period)
-    if (res.success && res.data) setRun(res.data.status)
+    try {
+      const res = await apiClient.getWhatsAppBillingRunStatus(period)
+      // Ignore replies for a period the user has since changed.
+      if (periodRef.current === period && res.success && res.data) setRun(res.data.status)
+    } catch (err) {
+      console.error("Failed to load billing run", err)
+    }
   }, [period])
 
   const loadInvoices = useCallback(async () => {
-    const res = await apiClient.listWhatsAppBillingInvoices({ period })
-    if (res.success && res.data) setInvoices(res.data.invoices)
-    setLoading(false)
+    try {
+      const res = await apiClient.listWhatsAppBillingInvoices({ period })
+      if (periodRef.current === period && res.success && res.data) setInvoices(res.data.invoices)
+    } catch (err) {
+      console.error("Failed to load billing invoices", err)
+    } finally {
+      setLoading(false)
+    }
   }, [period])
 
   useEffect(() => {
-    if (user?.role !== "system_owner") return
+    if (user?.role !== "system_owner" || !validPeriod) return
     loadRun()
     loadInvoices()
-  }, [user?.role, loadRun, loadInvoices])
+  }, [user?.role, validPeriod, loadRun, loadInvoices])
 
   // Poll while a run is in progress (drives the live progress bar).
+  const prevStatusRef = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (run?.status === "running") {
-      if (!pollRef.current) {
-        pollRef.current = setInterval(async () => {
-          await loadRun()
-        }, 2000)
-      }
-    } else {
-      if (pollRef.current) {
-        clearInterval(pollRef.current)
-        pollRef.current = null
-        loadInvoices()
-      }
+      pollRef.current = setInterval(loadRun, 2000)
     }
     return () => {
       if (pollRef.current) {
@@ -103,18 +108,30 @@ export default function WhatsAppBillingPage() {
         pollRef.current = null
       }
     }
-  }, [run?.status, loadRun, loadInvoices])
+  }, [run?.status, loadRun])
+
+  // Refresh invoices when a run finishes (the cleanup above runs first, so detect via previous status).
+  useEffect(() => {
+    if (prevStatusRef.current === "running" && run?.status !== "running") loadInvoices()
+    prevStatusRef.current = run?.status
+  }, [run?.status, loadInvoices])
 
   const handleRun = async () => {
     setTriggering(true)
-    const res = await apiClient.runWhatsAppBilling(period)
-    if (res.success) {
-      toast.success("Billing aggregation started")
-      setTimeout(loadRun, 800)
-    } else {
-      toast.error(res.error || "Failed to start aggregation")
+    try {
+      const res = await apiClient.runWhatsAppBilling(period)
+      if (res.success) {
+        toast.success("Billing aggregation started")
+        setTimeout(loadRun, 800)
+      } else {
+        toast.error(res.error || "Failed to start aggregation")
+      }
+    } catch (err) {
+      console.error("Failed to start billing run", err)
+      toast.error("Failed to start aggregation")
+    } finally {
+      setTriggering(false)
     }
-    setTriggering(false)
   }
 
   const handleSaveNote = async () => {
@@ -124,21 +141,32 @@ export default function WhatsAppBillingPage() {
       toast.error("Enter a valid amount and reason")
       return
     }
-    setSavingNote(true)
-    const res = await apiClient.createWhatsAppInvoiceNote(noteFor._id, {
-      type: noteType,
-      amount,
-      reason: noteReason.trim(),
-    })
-    if (res.success) {
-      toast.success(`${noteType === "credit" ? "Credit" : "Debit"} note issued`)
-      setNoteFor(null)
-      setNoteAmount("")
-      setNoteReason("")
-    } else {
-      toast.error(res.error || "Failed to issue note")
+    if (noteType === "credit" && amount > noteFor.totalAmount) {
+      toast.error("Credit note cannot exceed the invoice total")
+      return
     }
-    setSavingNote(false)
+    setSavingNote(true)
+    try {
+      const res = await apiClient.createWhatsAppInvoiceNote(noteFor._id, {
+        type: noteType,
+        amount,
+        reason: noteReason.trim(),
+      })
+      if (res.success) {
+        toast.success(`${noteType === "credit" ? "Credit" : "Debit"} note issued`)
+        setNoteFor(null)
+        setNoteAmount("")
+        setNoteReason("")
+        loadInvoices()
+      } else {
+        toast.error(res.error || "Failed to issue note")
+      }
+    } catch (err) {
+      console.error("Failed to issue note", err)
+      toast.error("Failed to issue note")
+    } finally {
+      setSavingNote(false)
+    }
   }
 
   if (user?.role !== "system_owner") {
@@ -174,9 +202,9 @@ export default function WhatsAppBillingPage() {
             <div className="flex items-end gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">Period (YYYY-MM)</Label>
-                <Input value={period} onChange={(e) => setPeriod(e.target.value)} className="w-32" />
+                <Input value={period} onChange={(e) => setPeriod(e.target.value)} className="w-32" placeholder="YYYY-MM" aria-invalid={!validPeriod} />
               </div>
-              <Button onClick={handleRun} disabled={triggering || running}>
+              <Button onClick={handleRun} disabled={triggering || running || !validPeriod}>
                 <Play className="w-4 h-4 mr-1" /> Run Aggregator
               </Button>
               <Button variant="outline" onClick={() => { loadRun(); loadInvoices() }}>

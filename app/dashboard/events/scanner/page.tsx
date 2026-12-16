@@ -18,7 +18,8 @@ function parseQrUrl(raw: string): { registrationId: string; attendeeId: string }
     const registrationId = url.searchParams.get('registrationId')
     const attendeeId = url.searchParams.get('attendeeId')
     if (registrationId && attendeeId) return { registrationId, attendeeId }
-  } catch {
+  } catch (err) {
+    console.warn("Unparseable QR payload", err)
   }
   return null
 }
@@ -40,6 +41,7 @@ function ScannerPageInner() {
   const readerRef = useRef<BrowserQRCodeReader | null>(null)
   const controlsRef = useRef<IScannerControls | null>(null)
   const lastScanRef = useRef<string>('')
+  const unmountedRef = useRef(false)
 
   const [scannerState, setScannerState] = useState<ScannerState>('idle')
   const [cameraError, setCameraError] = useState<string>('')
@@ -107,6 +109,10 @@ function ScannerPageInner() {
       )
 
       controlsRef.current = controls
+      if (unmountedRef.current) {
+        stopScanner()
+        return
+      }
       setScannerState('scanning')
     } catch (err: unknown) {
       stopScanner()
@@ -127,7 +133,11 @@ function ScannerPageInner() {
   }, [handleScanResult, stopScanner])
 
   useEffect(() => {
-    return () => stopScanner()
+    unmountedRef.current = false
+    return () => {
+      unmountedRef.current = true
+      stopScanner()
+    }
   }, [stopScanner])
 
   const handleManualSubmit = (e: React.FormEvent) => {

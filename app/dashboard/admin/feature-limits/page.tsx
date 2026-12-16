@@ -58,7 +58,7 @@ export default function FeatureLimitsAdminPage() {
       const response = await apiClient.getAllLimitRequests()
       if (response.success && Array.isArray(response.data)) {
         setRequests(response.data)
-        setPendingCount(response.data.filter((r: any) => r.status === 'pending').length)
+        setPendingCount(response.data.filter((r: LimitRequest) => r.status === 'pending').length)
       } else {
         toast.error('Failed to load requests')
       }
@@ -71,11 +71,16 @@ export default function FeatureLimitsAdminPage() {
 
   const handleApprove = async () => {
     if (!selectedRequest) return
+    const approved = newLimit ?? selectedRequest.requestedLimit
+    if (!Number.isInteger(approved) || approved <= selectedRequest.currentLimit) {
+      toast.error(`Approved limit must be a whole number above ${selectedRequest.currentLimit}`)
+      return
+    }
     try {
       setActionLoading(true)
       const response = await apiClient.approveLimitRequest(selectedRequest._id, {
         reviewNotes: reviewNotes.trim() || undefined,
-        newLimit: newLimit || undefined,
+        newLimit: approved,
       })
       if (response.success) {
         toast.success('Request approved and limit updated')
@@ -266,7 +271,15 @@ export default function FeatureLimitsAdminPage() {
                               </TableCell>
                               <TableCell>
                                 {request.status === 'pending' || request.status === 'in_review' ? (
-                                  <Dialog open={selectedRequest?._id === request._id}>
+                                  <Dialog
+                                    open={selectedRequest?._id === request._id}
+                                    onOpenChange={(open) => {
+                                      if (!open && !actionLoading) {
+                                        setSelectedRequest(null)
+                                        setActiveAction(null)
+                                      }
+                                    }}
+                                  >
                                     <DialogTrigger asChild>
                                       <Button
                                         size="sm"
@@ -323,7 +336,7 @@ export default function FeatureLimitsAdminPage() {
                                               type="number"
                                               min={request.currentLimit + 1}
                                               value={newLimit || request.requestedLimit}
-                                              onChange={(e) => setNewLimit(parseInt(e.target.value) || null)}
+                                              onChange={(e) => setNewLimit(parseInt(e.target.value, 10) || null)}
                                             />
                                           </div>
 

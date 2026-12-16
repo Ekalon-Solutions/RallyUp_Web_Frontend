@@ -37,6 +37,8 @@ export default function WhatsAppSafetyPage() {
   const [clubId, setClubId] = useState("")
   const [trusted, setTrusted] = useState<boolean | null>(null)
   const [savingTrust, setSavingTrust] = useState(false)
+  // Club the displayed switch state belongs to; toggles always target this, never the raw input.
+  const [trustedClubId, setTrustedClubId] = useState("")
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -46,12 +48,14 @@ export default function WhatsAppSafetyPage() {
   }, [clubId])
 
   const loadTrusted = useCallback(async () => {
-    if (!clubId.trim()) {
-      setTrusted(null)
-      return
+    setTrusted(null)
+    if (!clubId.trim()) return
+    const target = clubId.trim()
+    const res = await apiClient.getWhatsAppTrustedStatus(target)
+    if (res.success && res.data) {
+      setTrusted(res.data.trustedStatus)
+      setTrustedClubId(target)
     }
-    const res = await apiClient.getWhatsAppTrustedStatus(clubId.trim())
-    if (res.success && res.data) setTrusted(res.data.trustedStatus)
   }, [clubId])
 
   useEffect(() => {
@@ -61,9 +65,9 @@ export default function WhatsAppSafetyPage() {
   }, [user?.role, load, loadTrusted])
 
   const handleTrustToggle = async (value: boolean) => {
-    if (!clubId.trim()) return
+    if (!trustedClubId) return
     setSavingTrust(true)
-    const res = await apiClient.setWhatsAppTrustedStatus(clubId.trim(), value)
+    const res = await apiClient.setWhatsAppTrustedStatus(trustedClubId, value)
     if (res.success && res.data) {
       setTrusted(res.data.trustedStatus)
       toast.success(`Trusted Status ${value ? "granted" : "revoked"} — 5,000/day cap ${value ? "lifted" : "enforced"}`)
@@ -105,8 +109,9 @@ export default function WhatsAppSafetyPage() {
           <Card>
             <CardContent className="flex flex-wrap items-end gap-4 pt-6">
               <div className="space-y-1">
-                <Label className="text-xs">Club ID</Label>
+                <Label htmlFor="safety-club-id" className="text-xs">Club ID</Label>
                 <Input
+                  id="safety-club-id"
                   placeholder="Filter by Club_ID"
                   value={clubId}
                   onChange={(e) => setClubId(e.target.value)}
@@ -119,12 +124,12 @@ export default function WhatsAppSafetyPage() {
               {trusted !== null && (
                 <div className="flex items-center gap-2 ml-auto">
                   <div className="text-right">
-                    <Label className="text-xs">Trusted Status (lifts 5,000/day cap)</Label>
+                    <Label htmlFor="trusted-status" className="text-xs">Trusted Status for club {trustedClubId} (lifts 5,000/day cap)</Label>
                     <p className="text-[11px] text-muted-foreground">
                       {trusted ? "Verified — cap lifted" : "Not verified — cap enforced"}
                     </p>
                   </div>
-                  <Switch checked={trusted} disabled={savingTrust} onCheckedChange={handleTrustToggle} />
+                  <Switch id="trusted-status" checked={trusted} disabled={savingTrust} onCheckedChange={handleTrustToggle} />
                 </div>
               )}
             </CardContent>
@@ -137,7 +142,7 @@ export default function WhatsAppSafetyPage() {
                 <CardTitle>Activity</CardTitle>
                 <CardDescription>{logs.length} record(s)</CardDescription>
               </div>
-              <Button variant="ghost" size="sm" onClick={load}>
+              <Button variant="ghost" size="sm" onClick={load} aria-label="Refresh safety log">
                 <RefreshCw className="w-4 h-4" />
               </Button>
             </CardHeader>

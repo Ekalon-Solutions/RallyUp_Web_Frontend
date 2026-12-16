@@ -78,6 +78,8 @@ export function GuestPhoneVerification({ heading, subheading, notice, checkTicke
         return;
       }
       toast.error(res.error || res.message || 'Could not send verification code');
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Could not send verification code. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -105,6 +107,8 @@ export function GuestPhoneVerification({ heading, subheading, notice, checkTicke
         return;
       }
       toast.error(res.error || res.message || 'Invalid or expired code');
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Verification failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -125,6 +129,8 @@ export function GuestPhoneVerification({ heading, subheading, notice, checkTicke
       } else {
         toast.error(res.error || res.message || 'Could not resend code');
       }
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Could not resend code. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -151,6 +157,7 @@ export function GuestPhoneVerification({ heading, subheading, notice, checkTicke
           <Input
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value.replace(/[^\d\s-]/g, ''))}
+            aria-label="Mobile number"
             placeholder="Mobile number"
             inputMode="tel"
             autoComplete="tel"
@@ -180,6 +187,7 @@ export function GuestPhoneVerification({ heading, subheading, notice, checkTicke
       <Input
         value={otp}
         onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        aria-label="6-digit verification code"
         placeholder="000000"
         inputMode="numeric"
         autoComplete="one-time-code"

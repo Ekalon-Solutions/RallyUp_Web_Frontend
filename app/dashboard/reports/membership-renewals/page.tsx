@@ -133,7 +133,7 @@ export default function MembershipRenewalReportPage() {
             try {
               const parsed = typeof res.data.summary.plans === "string" ? JSON.parse(res.data.summary.plans) : res.data.summary.plans
               if (Array.isArray(parsed)) setPlans(parsed)
-            } catch {}
+            } catch (err) { console.error("Report: failed to parse plans", err) }
           }
         }
       } else {

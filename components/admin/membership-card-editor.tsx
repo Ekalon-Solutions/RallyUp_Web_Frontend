@@ -101,8 +101,8 @@ export function MembershipCardEditor({ card, onCancel, onSave }: MembershipCardE
       } else {
         setBackgroundInfo(null)
       }
-    } catch (err: any) {
-      setBackgroundError(err?.message || "Failed to process image.")
+    } catch (err: unknown) {
+      setBackgroundError((err instanceof Error && err.message) || "Failed to process image.")
       setBackgroundFile(null)
       setBackgroundPreview(null)
     } finally {
@@ -140,8 +140,8 @@ export function MembershipCardEditor({ card, onCancel, onSave }: MembershipCardE
       }
 
       await onSave({ cardStyle, customization: { ...custom, backgroundImage, customLogo } })
-    } catch (error: any) {
-      toast.error("Failed to save card", { description: error?.message || "Please try again." })
+    } catch (error: unknown) {
+      toast.error("Failed to save card", { description: (error instanceof Error && error.message) || "Please try again." })
     } finally {
       setSaving(false)
     }

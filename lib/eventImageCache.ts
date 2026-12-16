@@ -74,7 +74,12 @@ export async function getEventImageUrl(
   let pending = inflight.get(key);
   if (!pending) {
     pending = (async (): Promise<CacheEntry | null> => {
-      const res = await apiClient.getEventImageUrls(eventId);
+      let res;
+      try {
+        res = await apiClient.getEventImageUrls(eventId);
+      } catch {
+        return null;
+      }
       if (!res.success || !res.data?.urls) return null;
       const entry: CacheEntry = {
         urls: res.data.urls,

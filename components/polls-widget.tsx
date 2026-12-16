@@ -57,6 +57,7 @@ export function PollsWidget({ limit = 3, showCreateButton = true }: PollsWidgetP
         setPolls(response.data.polls.slice(0, limit))
       }
     } catch (error) {
+      console.error("Failed to load polls", error)
     } finally {
       setLoading(false)
     }

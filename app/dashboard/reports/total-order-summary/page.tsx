@@ -1,6 +1,6 @@
 ﻿"use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useSystemOwnerReportScope } from "@/hooks/useSystemOwnerReportScope"
@@ -35,9 +35,9 @@ function renderPaymentStatusBadge(status: string) {
       return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">Pending</Badge>
     case "failed":
     case "refunded":
-      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     default:
-      return <Badge variant="outline">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge variant="outline">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
   }
 }
 
@@ -47,23 +47,23 @@ function renderOrderStatusBadge(status: string) {
     case "completed":
     case "shipped":
     case "delivered":
-      return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     case "ready_to_ship":
     case "fulfillment_in_progress":
     case "pending":
-      return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-0 font-medium">{(status.charAt(0).toUpperCase() + status.slice(1)).replace(/_/g, ' ')}</Badge>
+      return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-0 font-medium">{(s.charAt(0).toUpperCase() + s.slice(1)).replace(/_/g, ' ')}</Badge>
     case "cancelled":
     case "refunded":
-      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     default:
-      return <Badge variant="outline">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge variant="outline">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
   }
 }
 
 function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }
@@ -126,8 +126,11 @@ export default function TotalOrderSummaryPage() {
 
   const [page, setPage] = useState(1)
 
+  const reqIdRef = useRef(0)
+
   const fetchReport = useCallback(async () => {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
+    const reqId = ++reqIdRef.current
     setLoading(true)
     try {
       const queryParams = buildReportQueryParams({
@@ -144,6 +147,7 @@ export default function TotalOrderSummaryPage() {
       }
 
       const res = await apiClient.getTotalOrderSummaryReport(queryParams)
+      if (reqId !== reqIdRef.current) return // stale response
       if (res.success && res.data) {
         // Mandatory Pattern v1.2 data extraction
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
@@ -165,10 +169,11 @@ export default function TotalOrderSummaryPage() {
         setData([])
       }
     } catch {
+      if (reqId !== reqIdRef.current) return
       toast.error("Error loading total order summary report")
       setData([])
     } finally {
-      setLoading(false)
+      if (reqId === reqIdRef.current) setLoading(false)
     }
   }, [clubId, selectedClubId, isSystemOwner, page, sort, filters, auth.authorized])
 
@@ -442,7 +447,10 @@ export default function TotalOrderSummaryPage() {
               <Label className="text-xs text-muted-foreground">Payment Status</Label>
               <Select
                 value={filters.extras?.paymentStatus || "all"}
-                onValueChange={(val) => setFilters((prev) => ({ ...prev, extras: { ...prev.extras, paymentStatus: val } }))}
+                onValueChange={(val) => {
+                  setFilters((prev) => ({ ...prev, extras: { ...prev.extras, paymentStatus: val } }))
+                  setPage(1)
+                }}
               >
                 <SelectTrigger className="w-38">
                   <SelectValue placeholder="All Payments" />

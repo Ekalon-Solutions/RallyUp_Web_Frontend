@@ -63,6 +63,7 @@ export function ClubGallerySection({ albums, loading, primaryColor }: ClubGaller
   const downloadMedia = async (item: AlbumMediaItem) => {
     try {
       const response = await fetch(item.url)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const blob = await response.blob()
       const blobUrl = URL.createObjectURL(blob)
       const link = document.createElement("a")
@@ -159,6 +160,7 @@ export function ClubGallerySection({ albums, loading, primaryColor }: ClubGaller
                         variant="secondary"
                         className="absolute left-2 top-1/2 -translate-y-1/2"
                         onClick={prevMedia}
+                        aria-label="Previous"
                       >
                         <ChevronLeft className="h-5 w-5" />
                       </Button>
@@ -168,6 +170,7 @@ export function ClubGallerySection({ albums, loading, primaryColor }: ClubGaller
                         variant="secondary"
                         className="absolute right-2 top-1/2 -translate-y-1/2"
                         onClick={nextMedia}
+                        aria-label="Next"
                       >
                         <ChevronRight className="h-5 w-5" />
                       </Button>

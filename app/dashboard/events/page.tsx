@@ -19,7 +19,7 @@ import { eventVariantUrl } from "@/lib/eventImageCache"
 import { formatDisplayDate } from "@/lib/utils"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/auth-context"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useAdminModulePermission } from "@/hooks/useAdminModulePermission"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -35,6 +35,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay } from "@/components/feature-gate"
 
+import type { LooseResponse } from '@/lib/caught-error'
 function EventsPageContent() {
   const router = useRouter()
   const { isAdmin, user } = useAuth()
@@ -63,11 +64,17 @@ function EventsPageContent() {
   const [cancelTarget, setCancelTarget] = useState<{ event: Event; intent: EventCancelIntent } | null>(null)
   const [cancelLoading, setCancelLoading] = useState(false)
 
+  const fetchSeqRef = useRef(0)
+
+  // ponytail: debounce keystrokes; seq guard drops out-of-order responses
   useEffect(() => {
-    fetchEvents()
-    if (user && !isAdmin) {
-      fetchUserRegistrations()
-    }
+    const t = setTimeout(() => {
+      fetchEvents()
+      if (user && !isAdmin) {
+        fetchUserRegistrations()
+      }
+    }, searchTerm ? 300 : 0)
+    return () => clearTimeout(t)
   }, [searchTerm, categoryFilter, statusFilter, timeFilter, user, isAdmin, clubId, tab])
 
   useEffect(() => {
@@ -77,6 +84,7 @@ function EventsPageContent() {
   }, [clubId])
 
   const fetchEvents = async () => {
+    const seq = ++fetchSeqRef.current
     try {
       setLoading(true)
       if (!clubId) {
@@ -87,6 +95,7 @@ function EventsPageContent() {
       // Time tab is filtered and sorted by the backend, same rules as the app.
       const status = timeFilter === "live" ? "active" : timeFilter === "all" ? undefined : (timeFilter as "upcoming" | "past" | "cancelled")
       const response = await apiClient.getEventsByClub(clubId, status)
+      if (seq !== fetchSeqRef.current) return
 
       if (response.success && response.data) {
         // All listing types (events, contests, donation drives, drafts) share this table.
@@ -116,9 +125,9 @@ function EventsPageContent() {
         toast.error("Failed to fetch events")
       }
     } catch {
-      toast.error("Error fetching events")
+      if (seq === fetchSeqRef.current) toast.error("Error fetching events")
     } finally {
-      setLoading(false)
+      if (seq === fetchSeqRef.current) setLoading(false)
     }
   }
 
@@ -127,7 +136,7 @@ function EventsPageContent() {
       const response = await apiClient.getUserEventRegistrations()
       if (response.success && response.data) {
         const registrationsMap = new Map()
-        response.data.forEach((reg: any) => {
+        response.data.forEach((reg) => {
           registrationsMap.set(reg.eventId, reg.registration)
         })
         setUserRegistrations(registrationsMap)
@@ -143,7 +152,7 @@ function EventsPageContent() {
       if (response.success) {
         toast.success("Event deleted successfully")
         fetchEvents()
-      } else if ((response as any).status === 409 || (response as any).data?.error === 'EVENT_HAS_TICKETS') {
+      } else if ((response as LooseResponse).status === 409 || (response as LooseResponse).data?.error === 'EVENT_HAS_TICKETS') {
         toast.error("This event cannot be deleted — tickets have already been purchased for it.")
       } else {
         toast.error(response.error || "Failed to delete event")
@@ -214,7 +223,7 @@ function EventsPageContent() {
       if (response.success) {
         toast.success(`Event ${!currentStatus ? "activated" : "deactivated"} successfully`)
         fetchEvents()
-      } else if (currentStatus && ((response as any).status === 409 || (response as any).data?.error === 'EVENT_HAS_TICKETS')) {
+      } else if (currentStatus && ((response as LooseResponse).status === 409 || (response as LooseResponse).data?.error === 'EVENT_HAS_TICKETS')) {
         // currentStatus=true means we tried to deactivate
         toast.error("This event cannot be deactivated — tickets have already been purchased for it.")
       } else {
@@ -360,13 +369,13 @@ function EventsPageContent() {
                   setShowPolicyImpactDialog(false)
                   setPendingPolicyChange(null)
                 } else {
-                  const code = (res as any).data?.code
+                  const code = (res as LooseResponse).data?.code
                   if (code === "CANNOT_MODIFY_HISTORICAL_POLICIES_CODE") {
                     toast.error("Cannot Modify Historical Policies", {
                       description: "This event has already completed. Refund policy cannot be changed.",
                     })
                   } else {
-                    toast.error((res as any).error || "Failed to update refund policy")
+                    toast.error((res as LooseResponse).error || "Failed to update refund policy")
                   }
                 }
               } catch {
@@ -707,14 +716,14 @@ function EventsPageContent() {
                                     {!isDraft && (
                                     <>
                                     <DropdownMenuItem
-                                      disabled={Boolean(event.cancellation)}
+                                      disabled={!canEditEvents || Boolean(event.cancellation)}
                                       onClick={() => setCancelTarget({ event, intent: { kind: 'cancel', mode: 'cancel' } })}
                                     >
                                       <XOctagon className="w-4 h-4 mr-2" />
                                       Cancel Venue/Event
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                      disabled={event.cancellation?.status === 'refunded'}
+                                      disabled={!canEditEvents || event.cancellation?.status === 'refunded'}
                                       onClick={() => setCancelTarget({ event, intent: event.cancellation ? { kind: 'refund_all' } : { kind: 'cancel', mode: 'cancel_refund' } })}
                                     >
                                       <RotateCcw className="w-4 h-4 mr-2" />
@@ -724,7 +733,7 @@ function EventsPageContent() {
                                     )}
                                     </>
                                     )}
-                                    {!event.cancellation && !isDraft && !isClosed && (
+                                    {canEditEvents && !event.cancellation && !isDraft && !isClosed && (
                                     <DropdownMenuItem onClick={() => handleToggleStatus(event._id, event.isActive)}>
                                       {event.isActive ? (
                                         <>
@@ -741,6 +750,7 @@ function EventsPageContent() {
                                     )}
                                     {!isDonation && (
                                     <>
+                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => { setRefundPolicyEvent(event); setRefundPolicyModalOpen(true) }}>
                                       {event.isRefundAllowed !== false && event.is_refund_allowed !== false ? (
                                         <>
@@ -754,6 +764,7 @@ function EventsPageContent() {
                                         </>
                                       )}
                                     </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem
                                       onClick={() =>
                                         router.push(
@@ -766,10 +777,12 @@ function EventsPageContent() {
                                     </DropdownMenuItem>
                                     </>
                                     )}
+                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => setCancelTarget({ event, intent: { kind: 'delete' } })}>
                                       <Trash2 className="w-4 h-4 mr-2" />
                                       Delete
                                     </DropdownMenuItem>
+                                    )}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               )}

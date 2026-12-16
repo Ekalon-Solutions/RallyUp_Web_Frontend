@@ -43,6 +43,7 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
   const [selectingTier, setSelectingTier] = useState(false);
   const [enabledAddOns, setEnabledAddOns] = useState<Set<string>>(new Set());
   const [trialAddOns, setTrialAddOns] = useState<Set<string>>(new Set());
+  const [busyAddOn, setBusyAddOn] = useState<string | null>(null);
   const [activeAddOnDetails, setActiveAddOnDetails] = useState<AddOn | null>(null);
 
   // Load tier and add-on configurations
@@ -125,6 +126,8 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
   };
 
   const handleEnableAddOn = async (addon: AddOn, startTrial: boolean) => {
+    if (busyAddOn) return;
+    setBusyAddOn(addon.feature_key);
     try {
       const res = await apiClient.enableFeatureAddOn(clubId, addon.feature_key, startTrial);
 
@@ -140,10 +143,14 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
     } catch (err) {
       console.error('Error enabling add-on:', err);
       toast.error(`Failed to enable ${addon.name}`);
+    } finally {
+      setBusyAddOn(null);
     }
   };
 
   const handleDisableAddOn = async (addon: AddOn) => {
+    if (busyAddOn) return;
+    setBusyAddOn(addon.feature_key);
     try {
       const res = await apiClient.disableFeatureAddOn(clubId, addon.feature_key);
 
@@ -165,6 +172,8 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
     } catch (err) {
       console.error('Error disabling add-on:', err);
       toast.error(`Failed to disable ${addon.name}`);
+    } finally {
+      setBusyAddOn(null);
     }
   };
 
@@ -295,6 +304,7 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
                       <>
                         <Button
                           onClick={() => handleEnableAddOn(addon, false)}
+                          disabled={busyAddOn !== null}
                           variant="default"
                           size="sm"
                           className="flex-1"
@@ -304,6 +314,7 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
                         {addon.is_trial_eligible && (
                           <Button
                             onClick={() => handleEnableAddOn(addon, true)}
+                            disabled={busyAddOn !== null}
                             variant="outline"
                             size="sm"
                             className="flex-1"
@@ -315,6 +326,7 @@ export function FeatureSelector({ clubId, currentTier = 'free', onTierChange }: 
                     ) : (
                       <Button
                         onClick={() => handleDisableAddOn(addon)}
+                        disabled={busyAddOn !== null}
                         variant="destructive"
                         size="sm"
                         className="w-full"

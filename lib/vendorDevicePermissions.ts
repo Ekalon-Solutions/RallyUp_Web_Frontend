@@ -14,7 +14,8 @@ async function queryPermission(name: PermissionName): Promise<DevicePermissionSt
     if (result.state === 'granted') return 'granted';
     if (result.state === 'denied') return 'denied';
     return 'prompt';
-  } catch {
+  } catch (e) {
+    console.warn('Permission query failed:', e);
     return 'unsupported';
   }
 }
@@ -35,8 +36,8 @@ export async function requestCameraPermission(): Promise<DevicePermissionState> 
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     stream.getTracks().forEach((track) => track.stop());
     return 'granted';
-  } catch (error: any) {
-    const name = error?.name || '';
+  } catch (error: unknown) {
+    const name = (error as { name?: string } | null)?.name || '';
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') return 'denied';
     return 'prompt';
   }

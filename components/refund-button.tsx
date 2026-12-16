@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { AlertCircle } from 'lucide-react'
 import { RefundConfirmationModal } from './modals/refund-confirmation-modal'
@@ -42,11 +42,15 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
   const [loading, setLoading] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [requested, setRequested] = useState(false)
+  const latestRequestId = useRef(0)
 
   const fetchEstimate = async (attendeeId?: string) => {
+    const requestId = ++latestRequestId.current
     try {
       setLoading(true)
       const response = await apiClient.getRefundEstimate({ sourceType, eventId, orderId, attendeeId })
+      if (requestId !== latestRequestId.current) return // superseded by a newer request
       const payload = response.data as any
       const data = payload?.data ?? payload
 
@@ -71,11 +75,12 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
         setError(msg)
         setEstimate(null)
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (requestId !== latestRequestId.current) return
       console.error('Failed to fetch refund estimate:', err)
       setError('Failed to load refund information')
     } finally {
-      setLoading(false)
+      if (requestId === latestRequestId.current) setLoading(false)
     }
   }
 
@@ -96,6 +101,7 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
 
       if (response.success) {
         setShowModal(false)
+        setRequested(true)
         onRefundRequested?.()
         const msg = sourceType === 'event_ticket'
           ? 'Ticket cancelled : Refund will be processed in 5-7 working days excluding the platform fees, payment gateway fees and taxes. Please refer to the refund policy for more details.'
@@ -110,7 +116,7 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
         setError(msg)
         toast.error('Refund not available', { description: msg })
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError('Failed to request refund')
     } finally {
       setLoading(false)
@@ -132,6 +138,11 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
   if (!estimate) {
     return (
       <>
+        {!attendeeSelectOpen && attendeeSelectList.length > 0 && (
+          <Button onClick={() => setAttendeeSelectOpen(true)} variant="destructive" size="sm" className="w-full sm:w-auto">
+            Request Refund
+          </Button>
+        )}
         <AttendeeTicketSelectModal
           open={attendeeSelectOpen}
           attendees={attendeeSelectList}
@@ -163,12 +174,12 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
       )}
       <Button
         onClick={() => setShowModal(true)}
-        disabled={isPastCutoff || loading}
+        disabled={isPastCutoff || loading || requested}
         variant={isPastCutoff ? 'outline' : 'destructive'}
         size="sm"
         className="w-full sm:w-auto"
       >
-        {isPastCutoff ? 'Refund Unavailable' : 'Request Refund'}
+        {requested ? 'Refund Requested' : isPastCutoff ? 'Refund Unavailable' : 'Request Refund'}
       </Button>
 
       {isPastCutoff && cutoffDate && (

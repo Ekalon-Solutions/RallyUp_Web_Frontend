@@ -173,7 +173,7 @@ export const isDevelopment = () => ENV.CURRENT === 'development';
 export const isProduction = () => ENV.CURRENT === 'production';
 export const isStaging = () => ENV.CURRENT === 'staging';
 
-export const debugLog = (message: string, data?: any) => {
+export const debugLog = (message: string, data?: unknown) => {
   if (currentConfig.debug) {
   }
 };

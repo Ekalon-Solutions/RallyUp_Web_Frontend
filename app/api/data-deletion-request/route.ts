@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { strictRateLimiter } from "@/lib/rate-limiter"
 import { dataDeletionRequestSchema } from "@/lib/data-deletion-request-schema"
 
 const SUPPORT_EMAIL = "support@wingman-pro.com"
@@ -55,8 +56,13 @@ async function sendSendGrid(params: {
   return { ok: true }
 }
 
+// Public by design (guests); middleware rate-limits all /api per IP, plus a stricter cap here since it sends email.
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip")
+    if (ip && !(await strictRateLimiter.check(`data-deletion:${ip}`)).allowed) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 })
+    }
     const json = await request.json()
     const parsed = dataDeletionRequestSchema.safeParse(json)
     if (!parsed.success) {

@@ -123,7 +123,7 @@ export default function ClubMembershipPlansPage() {
     try {
       const raw = sessionStorage.getItem("clubs_pending_join")
       if (raw) pending = JSON.parse(raw)
-    } catch (_) {}
+    } catch (e) { console.warn("Failed to read pending club join", e) }
     if (!pending || (pending.clubId !== club._id && pending.clubId !== (club as any).slug && pending.clubId !== slug)) return
     sessionStorage.removeItem("clubs_pending_join")
     router.push(`/clubs/${slug}/membership/checkout?planId=${pending.membershipPlanId}`)
@@ -144,7 +144,7 @@ export default function ClubMembershipPlansPage() {
       : activeMembership.membership_level_id?._id
     : null
   const currentPlanPrice =
-    (typeof activeMembership?.membership_level_id === "object" && activeMembership.membership_level_id?.price) ??
+    (typeof activeMembership?.membership_level_id === "object" ? activeMembership.membership_level_id?.price : undefined) ??
     plans.find((p) => p._id === currentPlanId)?.price ??
     0
 

@@ -24,6 +24,7 @@ import { EventSettingsSection, PosterSection, SectionCard } from "@/components/l
 import { ListingPreview, PreviewRow, formatPreviewDate, money } from "@/components/listings/listing-preview"
 import { ItemsDetails, ItemsState, MonetaryDetails, MonetaryState, defaultSlots } from "@/components/listings/donation-details-step"
 
+import type { LooseResponse } from '@/lib/caught-error'
 const STEPS = ["Basic Details", "Donation Details"] as const
 const RETURN_TO = "/dashboard/events?tab=listings"
 const toDateInput = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-CA") : "")
@@ -57,7 +58,7 @@ function DonationForm() {
   useEffect(() => {
     if (!clubId) return
     apiClient.getMyClubFeatures(clubId).then((res) => {
-      const fee = ((res.data as any)?.data ?? res.data)?.platformFeePercent
+      const fee = ((res.data as LooseResponse)?.data ?? res.data)?.platformFeePercent
       if (typeof fee === "number") setPlatformFeePercent(fee)
     })
     apiClient.getClubPickupAddresses(clubId).then((res) => setPickupAddresses(res.data?.pickupAddresses ?? []))

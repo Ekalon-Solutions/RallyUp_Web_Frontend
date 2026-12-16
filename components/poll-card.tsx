@@ -148,26 +148,28 @@ export function PollCard({ poll, onVote, showResults = false }: PollCardProps) {
         // Trigger results modal refresh
         setResultsRefreshTrigger(prev => prev + 1)
       }
-    } catch (error: any) {
-      // console.error("Error voting:", error)
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : ""
+      // A multi-request vote change may have partly applied; resync with the server
+      onVote?.()
       
       // Provide specific error messages based on the error
-      if (error.message?.includes("already voted for this option")) {
+      if (message.includes("already voted for this option")) {
         toast.error("You have already voted for this option")
-      } else if (error.message?.includes("already voted in this poll")) {
+      } else if (message.includes("already voted in this poll")) {
         toast.error("You have already voted in this poll. Please change your selection.")
-      } else if (error.message?.includes("Poll is not active")) {
+      } else if (message.includes("Poll is not active")) {
         toast.error("This poll is no longer active")
-      } else if (error.message?.includes("Poll has ended")) {
+      } else if (message.includes("Poll has ended")) {
         toast.error("This poll has ended")
-      } else if (error.message?.includes("Poll has not started yet")) {
+      } else if (message.includes("Poll has not started yet")) {
         toast.error("This poll has not started yet")
-      } else if (error.message?.includes("Access denied")) {
+      } else if (message.includes("Access denied")) {
         toast.error("You don't have permission to vote in this poll")
-      } else if (error.message?.includes("Option not found")) {
+      } else if (message.includes("Option not found")) {
         toast.error("The selected option is no longer available")
       } else {
-        toast.error(error.message || "Failed to cast vote. Please try again.")
+        toast.error(message || "Failed to cast vote. Please try again.")
       }
     } finally {
       setIsVoting(false)

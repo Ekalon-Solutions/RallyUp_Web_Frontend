@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       paymentId: razorpay_payment_id,
       subscriptionId: razorpay_subscription_id,
     })
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Verification failed' }, { status: 500 })
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : '') || 'Verification failed' }, { status: 500 })
   }
 }

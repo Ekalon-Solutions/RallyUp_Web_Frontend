@@ -48,7 +48,7 @@ export function ContactForm() {
     <form onSubmit={handleSubmit} className="space-y-5 bg-[#D9D9D9] p-6 lg:p-8 rounded-2xl shadow-[0px_4px_24px_#00000040]">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <label className="text-[#0D0D0D] text-xs font-semibold">Full Name</label>
+          <label htmlFor="cf-name" className="text-[#0D0D0D] text-xs font-semibold">Full Name</label>
           <div className="relative">
             <Image 
               src="/profileicon.svg" 
@@ -58,6 +58,7 @@ export function ContactForm() {
               className="absolute left-3 top-1/2 -translate-y-1/2 opacity-60" 
             />
             <input
+              id="cf-name"
               type="text"
               placeholder="Enter your full name"
               value={form.name}
@@ -68,7 +69,7 @@ export function ContactForm() {
           </div>
         </div>
         <div className="space-y-1.5">
-          <label className="text-[#0D0D0D] text-xs font-semibold">Email</label>
+          <label htmlFor="cf-email" className="text-[#0D0D0D] text-xs font-semibold">Email</label>
           <div className="relative">
             <Image 
               src="/emailIcon.svg" 
@@ -78,6 +79,7 @@ export function ContactForm() {
               className="absolute left-3 top-1/2 -translate-y-1/2 opacity-60" 
             />
             <input
+              id="cf-email"
               type="email"
               placeholder="Enter your email"
               value={form.email}
@@ -90,8 +92,9 @@ export function ContactForm() {
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-[#0D0D0D] text-xs font-semibold">Topic</label>
+        <label htmlFor="cf-topic" className="text-[#0D0D0D] text-xs font-semibold">Topic</label>
         <select
+          id="cf-topic"
           value={form.topic}
           onChange={(e) => setForm((f) => ({ ...f, topic: e.target.value }))}
           className="w-full h-12 px-4 border border-[#888888] rounded-[8px] text-xs text-[#888] focus:outline-none focus:border-[#A5A2B5] appearance-none bg-white shadow-sm"
@@ -104,8 +107,9 @@ export function ContactForm() {
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-[#0D0D0D] text-xs font-semibold">Message</label>
+        <label htmlFor="cf-message" className="text-[#0D0D0D] text-xs font-semibold">Message</label>
         <textarea
+          id="cf-message"
           placeholder="Tell us what you need..."
           value={form.message}
           onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}

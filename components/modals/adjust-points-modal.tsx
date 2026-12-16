@@ -128,7 +128,7 @@ export default function AdjustPointsModal({ isOpen, onClose, memberId, clubId, o
             <Label>Points</Label>
             <Input
               type="number"
-              value={points as any}
+              value={points}
               onChange={(e) => setPoints(e.target.value === '' ? '' : Number(e.target.value))}
               placeholder="10"
             />

@@ -35,16 +35,26 @@ export function AdminPermissionPreviewDialog({
 
   useEffect(() => {
     if (!open || !clubId || !adminId) return
+    let cancelled = false
     setLoading(true)
+    setVisible([])
+    setHiddenCount(0)
     apiClient
       .getPermissionMatrixPreview(clubId, adminId)
       .then((res) => {
+        if (cancelled) return
         if (res.success && res.data) {
           setVisible(res.data.visibleModules || [])
           setHiddenCount(res.data.hiddenCount ?? 0)
         }
       })
-      .finally(() => setLoading(false))
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [open, clubId, adminId])
 
   const byCategory = visible.reduce(

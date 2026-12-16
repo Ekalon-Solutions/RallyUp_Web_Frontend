@@ -1,5 +1,6 @@
 "use client"
 
+import { toast } from 'sonner'
 import type React from "react"
 
 import { useState, useMemo, useEffect, createContext, useContext, Fragment } from "react"
@@ -403,7 +404,7 @@ function DashboardSidebar({
               : null
             const staleSelection = Boolean(activeClubId && !matchedClub && sidebarClubs.length > 0)
             const currentClub = matchedClub ?? null
-            const settingsLogo = settings ? ((settings as any).designSettings?.logo) : undefined
+            const settingsLogo = settings ? ((settings as { designSettings?: { logo?: string } }).designSettings?.logo) : undefined
             const displayLogo = settingsLogo || currentClub?.logo
             const hasMultipleClubs = sidebarClubs.length > 1
 
@@ -445,6 +446,9 @@ function DashboardSidebar({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Switch club"
                       className="px-3 py-2 rounded-xl bg-primary/5 border border-primary/10 cursor-pointer hover:bg-primary/10 transition-colors"
                       title="Switch club"
                     >
@@ -488,6 +492,9 @@ function DashboardSidebar({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Switch role"
                   className="px-3 py-2 rounded-xl bg-primary/5 border border-primary/10 cursor-pointer hover:bg-primary/10 transition-colors flex items-center justify-between gap-2"
                   title="Switch role"
                 >
@@ -648,6 +655,8 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
       } else {
         window.location.href = '/dashboard'
       }
+    } else {
+      toast.error(result.error || 'Could not switch role. Please try again.')
     }
   }
 
@@ -681,6 +690,8 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
         } else {
           window.location.href = '/dashboard'
         }
+      } else {
+        toast.error(result.error || 'Could not switch club. Please try again.')
       }
     } else {
       setActiveClubId(clubId);
@@ -716,7 +727,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
   }, [user, sidebarClubs, activeClubId, setActiveClubId])
 
   const clubId = useMemo(() => {
-    if (!user || user.role === "system_owner" || user.role === "vendor" || (user as any)?.isVendor) return undefined
+    if (!user || user.role === "system_owner" || user.role === "vendor" || (user as { isVendor?: boolean } | null)?.isVendor) return undefined
     const reconciled = reconcileActiveClubId(activeClubId, sidebarClubs)
     return reconciled ?? undefined
   }, [user, activeClubId, sidebarClubs])
@@ -1011,6 +1022,8 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
   const currentPageFeatureKey = isAdminRole && !clubFeaturesLoading
     ? featureKeyForPath(pathname)
     : null
+  // Hold gated admin pages back until the first feature config arrives.
+  const adminFeaturePending = isAdminRole && clubFeaturesLoading && !clubFeatures && Boolean(featureKeyForPath(pathname))
   const currentPageFeatureBlocked = Boolean(
     currentPageFeatureKey && clubFeatures && !isFeatureEnabled(clubFeatures, currentPageFeatureKey)
   )
@@ -1124,7 +1137,9 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
               otherwise the persistent dashboard layout keeps the previous
               club's lists, locks, and in-memory caches. */}
           <ClubFeaturesProvider key={clubId ?? "no-club"} clubId={isAdminRole ? clubId : undefined}>
-            <div className={cn(
+            <div
+              inert={isExpiredMemberForActiveClub && !isExemptFromExpiredOverlay(pathname) ? true : undefined}
+              className={cn(
               "mx-auto px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 lg:px-10 lg:py-10 max-w-[1600px] relative min-h-full transition-all duration-300 w-full min-w-0 box-border",
               isExpiredMemberForActiveClub && !isExemptFromExpiredOverlay(pathname) && "pointer-events-none select-none filter blur-md opacity-35"
             )}>
@@ -1137,7 +1152,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
                   onDismiss={storageAlertStatus.alertLevel !== 'exceeded' ? () => setStorageBannerDismissed(true) : undefined}
                 />
               )}
-              {memberPageUnavailable || memberPagePending ? null : adminPageUnavailable ? (
+              {memberPageUnavailable || memberPagePending || adminFeaturePending ? null : adminPageUnavailable ? (
                 <LockedFeaturePage
                   featureKey={currentPageFeatureKey ?? undefined}
                   featureLabel={

@@ -37,16 +37,16 @@ function renderPaymentStatusBadge(status: string) {
       return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">Pending</Badge>
     case "cancelled":
     case "refunded":
-      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     default:
-      return <Badge variant="outline">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge variant="outline">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
   }
 }
 
 function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }
@@ -148,7 +148,7 @@ export default function EventTicketSalesReportPage() {
                 ? JSON.parse(res.data.summary.eventOptions)
                 : res.data.summary.eventOptions
               if (Array.isArray(parsed)) setEventOptions(parsed)
-            } catch {}
+            } catch (err) { console.error("Report: failed to parse response field", err) }
           }
         }
       } else {
@@ -344,7 +344,7 @@ export default function EventTicketSalesReportPage() {
       key: "paymentStatus",
       header: "Status",
       accessor: (row) =>
-        row.amountPaid === 0
+        row.amountPaid === 0 && ["confirmed", "paid"].includes((row.paymentStatus || "").toLowerCase())
           ? <Badge className="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-300 border-0 font-medium">Free</Badge>
           : renderPaymentStatusBadge(row.paymentStatus),
       width: "w-32",

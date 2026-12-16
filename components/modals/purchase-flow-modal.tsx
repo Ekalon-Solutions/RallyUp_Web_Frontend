@@ -95,7 +95,9 @@ export function setStoredPurchaseIntent(intent: PurchaseIntent | null): void {
   try {
     if (intent) localStorage.setItem(PURCHASE_INTENT_KEY, JSON.stringify(intent))
     else localStorage.removeItem(PURCHASE_INTENT_KEY)
-  } catch {
+  } catch (err) {
+    // Best-effort: storage can be blocked (private mode / quota); the flow continues without it.
+    console.warn('Could not persist purchase intent:', err)
   }
 }
 

@@ -24,31 +24,31 @@ export interface ClubSettings {
     motto: string
   }
   appSettings: {
-    notifications: any
+    notifications: unknown
     maintenanceMode: boolean
     openRegistration: boolean
     publicEvents: boolean
   }
 }
 
-let cachedSettings: ClubSettings | null = null
-let cacheTime: number = 0
+const settingsCache = new Map<string, { settings: ClubSettings; time: number }>()
 const CACHE_DURATION = 5 * 60 * 1000
 
 export async function getClubSettings(clubId: string, forceRefresh = false): Promise<ClubSettings | null> {
   try {
-    if (!forceRefresh && cachedSettings && (Date.now() - cacheTime < CACHE_DURATION)) {
-      return cachedSettings
+    const hit = settingsCache.get(clubId)
+    if (!forceRefresh && hit && (Date.now() - hit.time < CACHE_DURATION)) {
+      return hit.settings
     }
 
     const response = await apiClient.getClubSettings(clubId)
     if (response.success && response.data) {
-      cachedSettings = response.data
-      cacheTime = Date.now()
+      settingsCache.set(clubId, { settings: response.data, time: Date.now() })
       return response.data
     }
     return null
   } catch (error) {
+    console.error('Failed to load club settings:', error)
     return null
   }
 }
@@ -59,6 +59,5 @@ export function isSectionVisible(settings: ClubSettings | null, section: string)
 }
 
 export function clearSettingsCache() {
-  cachedSettings = null
-  cacheTime = 0
+  settingsCache.clear()
 }

@@ -28,9 +28,16 @@ import {
 import { ProtectedRoute } from '@/components/protected-route'
 import { Label } from '@/components/ui/label'
 import { useRequiredClubId } from '@/hooks/useRequiredClubId'
+import { useClubFeatures } from '@/hooks/useClubFeatures'
+import { isFeatureEnabled } from '@/lib/clubFeatures'
+import { LockedFeaturePage } from '@/components/feature-gate'
+
+// Radix Select rejects value=""; use a sentinel for the "all" option.
+const ALL = '__all__'
+const fromSelect = (v: string) => (v === ALL ? '' : v)
 
 const STATUS_OPTIONS = [
-  { value: '', label: 'All Statuses' },
+  { value: ALL, label: 'All Statuses' },
   { value: 'pending', label: 'Pending' },
   { value: 'fulfilled', label: 'Fulfilled' },
   { value: 'rejected', label: 'Rejected' },
@@ -75,10 +82,12 @@ const STATUS_COLORS: Record<string, { bg: string; text: string; icon: React.Reac
 export default function AdminExternalTicketsPage() {
   const { user, isAdmin } = useAuth()
   const clubId = useRequiredClubId()
+  const { config: clubFeatureConfig } = useClubFeatures(clubId ?? null)
   const [requests, setRequests] = useState<ExternalTicketRequest[]>([])
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const canExport = isFeatureEnabled(clubFeatureConfig, 'reporting')
   const [bulkUpdating, setBulkUpdating] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   
@@ -113,10 +122,10 @@ export default function AdminExternalTicketsPage() {
       })
       
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
-          setRequests(arr as any)
+          setRequests(arr)
           // Clear selections when data changes
           setSelectedIds(new Set())
         } else {
@@ -125,7 +134,7 @@ export default function AdminExternalTicketsPage() {
       } else {
         toast.error('Failed to load requests')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error('Failed to load requests')
     } finally {
       setLoading(false)
@@ -172,7 +181,7 @@ export default function AdminExternalTicketsPage() {
       setBulkUpdating(true)
       const resp = await apiClient.bulkUpdateExternalTicketRequestStatus(
         Array.from(selectedIds),
-        status as any
+        status as ExternalTicketRequest['status']
       )
       
       if (resp.success) {
@@ -182,7 +191,7 @@ export default function AdminExternalTicketsPage() {
       } else {
         toast.error('Failed to update requests')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error('Failed to update requests')
     } finally {
       setBulkUpdating(false)
@@ -192,6 +201,10 @@ export default function AdminExternalTicketsPage() {
   const handleExport = async (format: 'csv' | 'xlsx' = 'xlsx') => {
     if (!clubId) {
       toast.error('Missing club id')
+      return
+    }
+    if (!canExport) {
+      toast.error('Export requires the Reporting add-on')
       return
     }
     
@@ -211,7 +224,7 @@ export default function AdminExternalTicketsPage() {
       const filename = result.filename || `external_ticket_requests_${clubId}_${Date.now()}.${format}`
       triggerBlobDownload(blob, filename)
       toast.success('Download started')
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('Failed to export requests')
     } finally {
       setExporting(false)
@@ -249,6 +262,21 @@ export default function AdminExternalTicketsPage() {
     )
   }
 
+  if (!isFeatureEnabled(clubFeatureConfig, 'external_ticketing')) {
+    return (
+      <ProtectedRoute requireAdmin={true}>
+        <DashboardLayout>
+          <LockedFeaturePage
+            featureKey="external_ticketing"
+            featureLabel="External Ticketing"
+            clubId={clubId ?? ""}
+            currentTier={clubFeatureConfig?.billing_tier}
+          />
+        </DashboardLayout>
+      </ProtectedRoute>
+    )
+  }
+
   return (
     <ProtectedRoute requireAdmin={true}>
       <DashboardLayout>
@@ -264,7 +292,7 @@ export default function AdminExternalTicketsPage() {
               <Button 
                 variant="outline" 
                 onClick={() => handleExport('csv')} 
-                disabled={exporting}
+                disabled={exporting || !canExport}
               >
                 <Download className="w-4 h-4 mr-2" />
                 {exporting ? 'Exporting…' : 'Export CSV'}
@@ -272,7 +300,7 @@ export default function AdminExternalTicketsPage() {
               <Button 
                 variant="default" 
                 onClick={() => handleExport('xlsx')} 
-                disabled={exporting}
+                disabled={exporting || !canExport}
               >
                 <Download className="w-4 h-4 mr-2" />
                 {exporting ? 'Exporting…' : 'Export XLSX'}
@@ -295,7 +323,7 @@ export default function AdminExternalTicketsPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="status-filter">Approval Status</Label>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <Select value={statusFilter || ALL} onValueChange={(v) => setStatusFilter(fromSelect(v))}>
                     <SelectTrigger id="status-filter">
                       <SelectValue placeholder="All Statuses" />
                     </SelectTrigger>
@@ -311,12 +339,12 @@ export default function AdminExternalTicketsPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="fixture-filter">Fixture</Label>
-                  <Select value={fixtureFilter} onValueChange={setFixtureFilter}>
+                  <Select value={fixtureFilter || ALL} onValueChange={(v) => setFixtureFilter(fromSelect(v))}>
                     <SelectTrigger id="fixture-filter">
                       <SelectValue placeholder="All Fixtures" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Fixtures</SelectItem>
+                      <SelectItem value={ALL}>All Fixtures</SelectItem>
                       {events.map(event => (
                         <SelectItem key={event._id} value={event._id}>
                           {event.title} - {formatDate(event.startTime)}
@@ -328,12 +356,12 @@ export default function AdminExternalTicketsPage() {
 
                 <div className="space-y-2">
                   <Label htmlFor="competition-filter">Competition</Label>
-                  <Select value={competitionFilter} onValueChange={setCompetitionFilter}>
+                  <Select value={competitionFilter || ALL} onValueChange={(v) => setCompetitionFilter(fromSelect(v))}>
                     <SelectTrigger id="competition-filter">
                       <SelectValue placeholder="All Competitions" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Competitions</SelectItem>
+                      <SelectItem value={ALL}>All Competitions</SelectItem>
                       {uniqueCompetitions.map(comp => (
                         <SelectItem key={comp} value={comp}>
                           {comp}
@@ -386,7 +414,7 @@ export default function AdminExternalTicketsPage() {
                         <SelectValue placeholder="Select status" />
                       </SelectTrigger>
                       <SelectContent>
-                        {STATUS_OPTIONS.filter(opt => opt.value !== '').map(opt => (
+                        {STATUS_OPTIONS.filter(opt => opt.value !== ALL).map(opt => (
                           <SelectItem key={opt.value} value={opt.value}>
                             {opt.label}
                           </SelectItem>
@@ -496,7 +524,7 @@ export default function AdminExternalTicketsPage() {
                               </TableCell>
                               <TableCell>
                                 <div className="text-sm">
-                                  {fixture ? (fixture as any).title : '—'}
+                                  {fixture ? fixture.title : '—'}
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -509,7 +537,7 @@ export default function AdminExternalTicketsPage() {
                                   value={r.status}
                                   onValueChange={async (newStatus) => {
                                     try {
-                                      const resp = await apiClient.updateExternalTicketRequestStatus(r._id, newStatus as any)
+                                      const resp = await apiClient.updateExternalTicketRequestStatus(r._id, newStatus as ExternalTicketRequest['status'])
                                       if (resp.success) {
                                         toast.success('Status updated')
                                         fetchRequests()
@@ -525,7 +553,7 @@ export default function AdminExternalTicketsPage() {
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {STATUS_OPTIONS.filter(opt => opt.value !== '').map(opt => (
+                                    {STATUS_OPTIONS.filter(opt => opt.value !== ALL).map(opt => (
                                       <SelectItem key={opt.value} value={opt.value}>
                                         {opt.label}
                                       </SelectItem>

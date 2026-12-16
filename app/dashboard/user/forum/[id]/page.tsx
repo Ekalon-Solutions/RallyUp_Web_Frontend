@@ -22,6 +22,7 @@ import { apiClient } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { ForumComment, MemberOverview, Thread } from "@/types/forum"
 
+import type { LooseUser } from '@/lib/caught-error'
 const initials = (n: string) => n.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()
 
 type Ctx = {
@@ -88,7 +89,7 @@ export default function MemberThreadPage() {
   const { id } = useParams<{ id: string }>()
   const clubId = useSelectedClubId()
   const { user } = useAuth()
-  const me = String((user as any)?._id ?? (user as any)?.id ?? "")
+  const me = String((user as LooseUser)?._id ?? (user as LooseUser)?.id ?? "")
   const [data, setData] = useState<{ thread: Thread; comments: ForumComment[] } | null>(null)
   const [side, setSide] = useState<MemberOverview | null>(null)
   const [error, setError] = useState<string | null>(null)

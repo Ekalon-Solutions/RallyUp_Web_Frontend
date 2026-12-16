@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,37 +74,53 @@ export default function SessionsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [activeTab, setActiveTab] = useState('overview');
 
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const reqIdRef = useRef(0);
+
+  // Debounce typing and go back to page 1 whenever the search changes.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+      setCurrentPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
   useEffect(() => {
     fetchData();
-  }, [currentPage, searchTerm, userTypeFilter, deviceTypeFilter]);
+  }, [currentPage, debouncedSearch, userTypeFilter, deviceTypeFilter]);
 
   const fetchData = async () => {
+    const reqId = ++reqIdRef.current;
     try {
       setLoading(true);
-      const [sessionsRes, statsRes, suspiciousRes] = await Promise.all([
+      const [sessionsRes, statsRes, suspiciousRes] = await Promise.allSettled([
         apiClient.getAllSessions({
           page: currentPage,
-          search: searchTerm,
+          search: debouncedSearch,
           userType: userTypeFilter,
           deviceType: deviceTypeFilter
         }),
         apiClient.getSessionStats(),
         apiClient.getSuspiciousSessions()
       ]);
+      if (reqId !== reqIdRef.current) return; // stale response
 
-      if (sessionsRes.success && statsRes.success && suspiciousRes.success) {
-        setSessions(sessionsRes.data.sessions);
-        setTotalPages(sessionsRes.data.pagination.pages);
-        setStats(statsRes.data);
-        setSuspiciousSessions(suspiciousRes.data.suspiciousSessions);
-      } else {
-        throw new Error('Failed to fetch data');
-      }
+      // Apply each endpoint independently so one failure doesn't hide the rest.
+      let failed = 0;
+      if (sessionsRes.status === 'fulfilled' && sessionsRes.value.success) {
+        setSessions(sessionsRes.value.data.sessions);
+        setTotalPages(sessionsRes.value.data.pagination.pages);
+      } else failed++;
+      if (statsRes.status === 'fulfilled' && statsRes.value.success) setStats(statsRes.value.data);
+      else failed++;
+      if (suspiciousRes.status === 'fulfilled' && suspiciousRes.value.success) setSuspiciousSessions(suspiciousRes.value.data.suspiciousSessions);
+      else failed++;
+      if (failed) toast.error('Failed to fetch some session data');
     } catch (error) {
-      // // console.error('Error fetching data:', error);
       toast.error('Failed to fetch session data');
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   };
 
@@ -194,7 +210,8 @@ export default function SessionsPage() {
     return `${Math.floor(diffInMinutes / 1440)}d ago`;
   };
 
-  if (loading) {
+  // Only replace the page with a spinner on first load; otherwise the search input would unmount.
+  if (loading && !stats && sessions.length === 0) {
     return (
       <ProtectedRoute requireSystemOwner>
         <div className="flex items-center justify-center h-64">
@@ -323,23 +340,23 @@ export default function SessionsPage() {
             className="pl-10"
           />
         </div>
-        <Select value={userTypeFilter} onValueChange={setUserTypeFilter}>
+        <Select value={userTypeFilter || 'all'} onValueChange={(v) => { setUserTypeFilter(v === 'all' ? '' : v); setCurrentPage(1); }}>
           <SelectTrigger className="w-full sm:w-40">
             <SelectValue placeholder="User Type" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Types</SelectItem>
+            <SelectItem value="all">All Types</SelectItem>
             <SelectItem value="user">User</SelectItem>
             <SelectItem value="admin">Admin</SelectItem>
             <SelectItem value="system_owner">System Owner</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={deviceTypeFilter} onValueChange={setDeviceTypeFilter}>
+        <Select value={deviceTypeFilter || 'all'} onValueChange={(v) => { setDeviceTypeFilter(v === 'all' ? '' : v); setCurrentPage(1); }}>
           <SelectTrigger className="w-full sm:w-40">
             <SelectValue placeholder="Device Type" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Devices</SelectItem>
+            <SelectItem value="all">All Devices</SelectItem>
             <SelectItem value="desktop">Desktop</SelectItem>
             <SelectItem value="mobile">Mobile</SelectItem>
             <SelectItem value="tablet">Tablet</SelectItem>
@@ -410,7 +427,7 @@ export default function SessionsPage() {
                       <div className="flex gap-2">
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button size="sm" variant="destructive">
+                            <Button size="sm" variant="destructive" aria-label="Terminate session">
                               <LogOut className="h-4 w-4" />
                             </Button>
                           </AlertDialogTrigger>
@@ -435,7 +452,7 @@ export default function SessionsPage() {
                         </AlertDialog>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
-                            <Button size="sm" variant="outline">
+                            <Button size="sm" variant="outline" aria-label="Terminate all sessions for this user">
                               <Users className="h-4 w-4" />
                             </Button>
                           </AlertDialogTrigger>
@@ -522,7 +539,7 @@ export default function SessionsPage() {
                         {suspicious.sessions.map((session) => (
                           <AlertDialog key={session._id}>
                             <AlertDialogTrigger asChild>
-                              <Button size="sm" variant="destructive">
+                              <Button size="sm" variant="destructive" aria-label="Terminate session">
                                 <LogOut className="h-4 w-4" />
                               </Button>
                             </AlertDialogTrigger>

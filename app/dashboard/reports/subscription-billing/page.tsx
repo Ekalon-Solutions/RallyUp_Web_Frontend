@@ -34,19 +34,19 @@ function renderBillingStatusBadge(status: string) {
       return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-0 font-medium">Paid</Badge>
     case "pending":
     case "draft":
-      return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     case "void":
     case "overdue":
-      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-0 font-medium">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
     default:
-      return <Badge variant="outline">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+      return <Badge variant="outline">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
   }
 }
 
-function formatCurrency(amount: number) {
+function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }
@@ -158,6 +158,10 @@ export default function SubscriptionBillingReportPage() {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
     try {
       const queryParams: Record<string, any> = { format, ...resolveExportClubId({ clubId, selectedClubId, isSystemOwner }) }
+      if (filters.startDate) queryParams.startDate = filters.startDate
+      if (filters.endDate) queryParams.endDate = filters.endDate
+      if (filters.search) queryParams.search = filters.search
+      if (filters.status && filters.status !== "all") queryParams.status = filters.status
       if (filters.extras?.invoiceType && filters.extras.invoiceType !== "all") {
         queryParams.invoiceType = filters.extras.invoiceType
       }

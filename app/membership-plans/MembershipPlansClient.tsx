@@ -43,7 +43,7 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
       setLoading(true)
       try {
         const resp = await apiClient.getPublicClubs()
-        const clubs = (resp.success ? (resp.data as any)?.clubs : []) as PublicClubWithPlans[]
+        const clubs = (resp.success ? (resp.data as { clubs?: PublicClubWithPlans[] } | undefined)?.clubs : []) as PublicClubWithPlans[]
         const found = clubs.find((c) => c?._id === clubId) || null
         setClub(found)
       } catch {
@@ -65,8 +65,8 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
 
   const formatPlanPeriod = (plan: PublicMembershipPlan) => {
     if (plan.planStartDate && plan.planEndDate) {
-      const start = new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-      const end = new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+      const start = new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+      const end = new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
       return `${start} – ${end}`
     }
     const duration = plan.duration ?? 0
@@ -92,7 +92,7 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-sky-50 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950 public-theme">
       <SiteNavbar brandName="Wingman Pro" />
 
-      <div className="max-w-6xl mx-auto px-6 py-12 space-y-8">
+      <main className="max-w-6xl mx-auto px-6 py-12 space-y-8">
         <div className="text-center space-y-3">
           <div className="flex items-center justify-center gap-3">
             <div className="rounded-2xl bg-primary/10 p-3">
@@ -197,10 +197,10 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
                         {(plan.planStartDate || plan.planEndDate) && (
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mt-2 justify-center">
                             {plan.planStartDate && (
-                              <span>Start: {new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                              <span>Start: {new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span>
                             )}
                             {plan.planEndDate && (
-                              <span>End: {new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                              <span>End: {new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span>
                             )}
                           </div>
                         )}
@@ -254,7 +254,7 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
             )}
           </>
         )}
-      </div>
+      </main>
 
       <SiteFooter brandName="Wingman Pro" />
 

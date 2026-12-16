@@ -59,6 +59,8 @@ interface Merchandise {
   updatedAt: string
 }
 
+type PickupPayload = { pickupAddresses?: ClubPickupAddress[] }
+
 interface PickupLocation {
   id: string | number
   pickup_location: string
@@ -150,7 +152,7 @@ export function CreateMerchandiseModal({
         const clubRes = await apiClient.getClubPickupAddresses(clubId)
         if (cancelled) return
         if (clubRes.success) {
-          const payload = (clubRes.data as any)?.data ?? clubRes.data
+          const payload = (clubRes.data as { data?: PickupPayload })?.data ?? (clubRes.data as PickupPayload)
           const list = Array.isArray(payload?.pickupAddresses) ? payload.pickupAddresses : []
           if (list.length > 0) {
             setPickupLocations(
@@ -183,6 +185,7 @@ export function CreateMerchandiseModal({
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
+    e.target.value = ''
     
     const validFiles = files.filter(file => {
       if (!file.type.startsWith('image/')) {
@@ -204,7 +207,7 @@ export function CreateMerchandiseModal({
     validFiles.forEach(file => {
       const reader = new FileReader()
       reader.onload = (e) => {
-        setImageItems(prev => [...prev, { file, preview: e.target?.result as string }])
+        setImageItems(prev => prev.length >= 5 ? prev : [...prev, { file, preview: e.target?.result as string }])
       }
       reader.readAsDataURL(file)
     })
@@ -261,7 +264,7 @@ export function CreateMerchandiseModal({
       return
     }
 
-    if (isNaN(Number(stockQuantity)) || Number(stockQuantity) < 0) {
+    if (isNaN(Number(stockQuantity)) || Number(stockQuantity) < 0 || !Number.isInteger(Number(stockQuantity))) {
       toast.error('Please enter a valid stock quantity')
       return
     }
@@ -327,7 +330,8 @@ export function CreateMerchandiseModal({
       }
 
       onSuccess()
-    } catch (error: any) {
+    } catch (e: unknown) {
+      const error = e as { errorDetails?: { status?: number }; data?: { message?: string }; message?: string; error?: string }
       if (error?.errorDetails?.status === 401) {
         toast.error('Admin access required. Please log in as an admin.')
         onClose()
@@ -405,7 +409,7 @@ export function CreateMerchandiseModal({
 
               <div className="space-y-2">
                 <Label htmlFor="category">Category *</Label>
-                <Select value={category} onValueChange={(value: any) => setCategory(value)}>
+                <Select value={category} onValueChange={(value) => setCategory(value as typeof category)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
@@ -497,6 +501,7 @@ export function CreateMerchandiseModal({
                   id="stockQuantity"
                   type="number"
                   min="0"
+                  step="1"
                   value={stockQuantity}
                   onChange={(e) => setStockQuantity(e.target.value)}
                   placeholder="Enter available quantity"
@@ -617,7 +622,8 @@ export function CreateMerchandiseModal({
                         type="button"
                         variant="destructive"
                         size="sm"
-                        className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                        aria-label={`Remove image ${index + 1}`}
+                        className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
                         onClick={() => removeImage(index)}
                       >
                         <X className="w-3 h-3" />
@@ -659,6 +665,7 @@ export function CreateMerchandiseModal({
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label={`Remove tag ${tag}`}
                         className="h-auto p-0 ml-1"
                         onClick={() => removeTag(tag)}
                       >

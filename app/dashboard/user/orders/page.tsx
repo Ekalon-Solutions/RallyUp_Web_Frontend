@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { useSocket } from '@/contexts/socket-context'
 import { apiClient } from '@/lib/api'
@@ -40,6 +40,7 @@ import {
   Bell
 } from 'lucide-react'
 import { useRequiredClubId } from '@/hooks/useRequiredClubId'
+import { asLooseUser } from "@/lib/loose-user"
 
 interface OrderItem {
   productId: string
@@ -164,6 +165,8 @@ export default function UserOrdersPage() {
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const ordersSeq = useRef(0)
   const [statusFilter, setStatusFilter] = useState('all')
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -226,11 +229,16 @@ export default function UserOrdersPage() {
   }
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 300)
+    return () => clearTimeout(t)
+  }, [searchTerm])
+
+  useEffect(() => {
     if (user) {
       setCurrentPage(1)
-      loadOrders()
+      loadOrders(1)
     }
-  }, [user, searchTerm, statusFilter, clubId])
+  }, [user, debouncedSearch, statusFilter, clubId])
 
   useEffect(() => {
     if (user && currentPage > 1) {
@@ -295,7 +303,8 @@ export default function UserOrdersPage() {
     )
   }
 
-  const loadOrders = async () => {
+  const loadOrders = async (page: number = currentPage) => {
+    const seq = ++ordersSeq.current
     try {
       setLoading(true)
       if (!clubId) {
@@ -305,14 +314,15 @@ export default function UserOrdersPage() {
         return
       }
       const params = new URLSearchParams({
-        page: currentPage.toString(),
+        page: page.toString(),
         limit: '10',
-        ...(searchTerm && { search: searchTerm }),
+        ...(debouncedSearch && { search: debouncedSearch }),
         ...(statusFilter && statusFilter !== 'all' && { status: statusFilter })
       })
       params.append('clubId', clubId)
 
       const response = await apiClient.get(`/orders/my-orders?${params}`)
+      if (seq !== ordersSeq.current) return // superseded by a newer request
       if (response.success && response.data) {
         setOrders(response.data.data?.orders || [])
         setTotalPages(response.data.data?.pagination?.totalPages || 1)
@@ -322,11 +332,12 @@ export default function UserOrdersPage() {
         setTotalPages(1)
       }
     } catch (error) {
+      if (seq !== ordersSeq.current) return
       toast.error("Failed to fetch orders")
       setOrders([])
       setTotalPages(1)
     } finally {
-      setLoading(false)
+      if (seq === ordersSeq.current) setLoading(false)
     }
   }
 
@@ -472,7 +483,7 @@ export default function UserOrdersPage() {
 
     // Fetch available points
     try {
-      const userAny = user as any
+      const userAny = asLooseUser(user)
       const orderClubId = order.club
       if (userAny?._id && orderClubId) {
         const resp = await apiClient.getMemberPoints(userAny._id, orderClubId)
@@ -485,9 +496,9 @@ export default function UserOrdersPage() {
     }
   }
 
-  const closeContinuePayment = () => {
-    // Cancel any pending reservation made in this flow
-    if (cpReservationToken) {
+  const closeContinuePayment = (keepReservation = false) => {
+    // Cancel any pending reservation made in this flow (unless it was just confirmed)
+    if (cpReservationToken && !keepReservation) {
       apiClient.cancelReservation(cpReservationToken).catch(() => {})
     }
     setShowContinuePayment(false)
@@ -574,8 +585,8 @@ export default function UserOrdersPage() {
       } else {
         toast.error(resp?.message || 'Failed to reserve points')
       }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to reserve points')
+    } catch (err: unknown) {
+      toast.error((err instanceof Error && err.message) || 'Failed to reserve points')
     } finally {
       setCpReserving(false)
     }
@@ -585,7 +596,9 @@ export default function UserOrdersPage() {
     if (cpReservationToken) {
       try {
         await apiClient.cancelReservation(cpReservationToken)
-      } catch { }
+      } catch (e) {
+        console.error('Failed to cancel points reservation', e)
+      }
     }
     setCpRedeemPoints(0)
     setCpReservationToken(null)
@@ -612,38 +625,11 @@ export default function UserOrdersPage() {
     if (!cpOrder) return
     setCpLoading(true)
     try {
-      const updatePayload: any = {
-        finalAmount: cpFinalAmount,
-      }
-
-      if (cpAppliedCoupon) {
-        updatePayload.couponCode = cpAppliedCoupon.code
-      } else {
-        updatePayload.clearCoupon = true
-      }
-
-      if (cpReservationToken) {
-        updatePayload.reservationToken = cpReservationToken
-        updatePayload.redeemedPoints = cpRedeemPoints
-        updatePayload.redeemedDiscount = cpReservedDiscount
-      } else {
-        // Clear any old reservation from order
-        updatePayload.reservationToken = null
-        updatePayload.redeemedPoints = 0
-        updatePayload.redeemedDiscount = 0
-      }
-
-      if (cpFeeBreakdown) {
-        updatePayload.platformFee = cpFeeBreakdown.platformFee
-        updatePayload.platformFeeGst = cpFeeBreakdown.platformFeeGst
-        updatePayload.razorpayFee = cpFeeBreakdown.razorpayFee
-        updatePayload.razorpayFeeGst = cpFeeBreakdown.razorpayFeeGst
-      } else {
-        updatePayload.platformFee = 0
-        updatePayload.platformFeeGst = 0
-        updatePayload.razorpayFee = 0
-        updatePayload.razorpayFeeGst = 0
-      }
+      // The server re-validates the coupon/reservation and recomputes totals and fees itself.
+      const updatePayload: any = cpAppliedCoupon
+        ? { couponCode: cpAppliedCoupon.code }
+        : { clearCoupon: true }
+      updatePayload.reservationToken = cpReservationToken || null
 
       const resp = await apiClient.updatePendingOrderPayment(cpOrder._id, updatePayload)
       if (!resp.success) {
@@ -664,34 +650,41 @@ export default function UserOrdersPage() {
       if (cpReservationToken) {
         try {
           await apiClient.confirmReservation(cpReservationToken, orderId)
-        } catch { }
+        } catch (e) {
+          console.error('Failed to confirm points reservation', e)
+        }
         setCpReservationToken(null)
       }
-      await apiClient.patch(`/orders/admin/${orderId}/payment-status`, {
+      const statusRes = await apiClient.patch(`/orders/admin/${orderId}/payment-status`, {
         paymentStatus: 'paid', paymentId, razorpayOrderId, razorpaySignature
       })
+      if (!statusRes.success) {
+        toast.error(statusRes.error || statusRes.message || 'Payment received but could not be confirmed yet. It will update shortly.')
+        loadOrders()
+        return
+      }
       toast.success('Payment successful! Order confirmed.')
       setShowCpPayment(false)
-      closeContinuePayment()
+      closeContinuePayment(true)
       loadOrders()
     } catch {
       toast.error('Payment successful but failed to update order status.')
     }
   }
 
-  const cpHandlePaymentFailure = async (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, _error?: any) => {
+  const cpHandlePaymentFailure = async (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, _error?: unknown) => {
     try {
       if (cpReservationToken) {
         try {
           await apiClient.cancelReservation(cpReservationToken)
-        } catch { }
+        } catch (e) {
+          console.error('Failed to cancel points reservation', e)
+        }
         setCpReservationToken(null)
         setCpReservedDiscount(0)
         setCpRedeemPoints(0)
       }
-      await apiClient.patch(`/orders/admin/${orderId}/payment-status`, {
-        paymentStatus: 'failed', paymentId, razorpayOrderId, razorpaySignature
-      })
+      // Leave the order 'pending' so Continue Payment stays available for a retry.
       toast.error('Payment failed. Please try again.')
       setShowCpPayment(false)
     } catch {
@@ -1404,7 +1397,7 @@ export default function UserOrdersPage() {
             )}
 
             <DialogFooter className="gap-2">
-              <Button variant="outline" onClick={closeContinuePayment}>
+              <Button variant="outline" onClick={() => closeContinuePayment()}>
                 Cancel
               </Button>
               <Button onClick={cpHandlePayNow} disabled={cpLoading || !cpOrder}>

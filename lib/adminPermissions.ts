@@ -24,7 +24,7 @@ export type ModuleAccess = {
 }
 
 function resolveMatrix(context: NonNullable<AdminLike['clubAdminContexts']>[number]) {
-  return context.permissionsMatrix || (context.permissions as any)?._matrix
+  return context.permissionsMatrix || (context.permissions as { _matrix?: Record<string, any> } | undefined)?._matrix
 }
 
 function findAdminContext(user: AdminLike, clubId: string | null) {

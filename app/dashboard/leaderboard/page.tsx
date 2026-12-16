@@ -105,13 +105,19 @@ export default function AdminLeaderboardPage() {
 
     try {
       setSavingId(userId)
-      const response = await apiClient.updateLeaderboardPoints(userId, numericValue, clubId ?? undefined)
+      const response = await apiClient.updateLeaderboardPoints(
+        userId,
+        numericValue,
+        clubId ?? undefined,
+        leaderboard.find((e) => e.userId === userId)?.points,
+      )
 
       if (response.success) {
         toast.success('Points updated successfully')
         await fetchLeaderboard()
       } else {
         toast.error(response.error || 'Failed to update points')
+        if (response.status === 409) await fetchLeaderboard()
       }
     } catch (error) {
       // console.error('Error updating points:', error)

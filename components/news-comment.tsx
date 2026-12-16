@@ -43,17 +43,25 @@ export function NewsComment({
   onReply,
   level = 0 
 }: CommentProps) {
-  // Safety check for comment object
-  if (!comment || !comment._id) {
-    return null;
-  }
-
   const [isEditing, setIsEditing] = useState(false)
-  const [editContent, setEditContent] = useState(comment.content || '')
-  const [isLiked, setIsLiked] = useState((comment.likes?.length || 0) > 0)
-  const [likeCount, setLikeCount] = useState(comment.likes?.length || 0)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [editContent, setEditContent] = useState(comment?.content || '')
   const { user } = useAuth()
+  const [isLiked, setIsLiked] = useState(
+    Boolean(user?._id && comment?.likes?.some((id) => String(id) === String(user._id)))
+  )
+  const [likeCount, setLikeCount] = useState(comment?.likes?.length || 0)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  React.useEffect(() => {
+    if (user?._id && comment?.likes) {
+      setIsLiked(comment.likes.some((id) => String(id) === String(user._id)))
+    }
+  }, [user?._id, comment?.likes])
+
+  // Safety check for comment object (after all hooks)
+  if (!comment || !comment._id) {
+    return null
+  }
 
   const isOwner = user?._id === (typeof comment.author === 'string' ? comment.author : comment.author?._id)
   const canEdit = isOwner && !comment.isDeleted
@@ -253,7 +261,7 @@ export function NewsComment({
         {/* Replies */}
         {comment.replies && Array.isArray(comment.replies) && comment.replies.length > 0 && (
           <div className="mt-4">
-            {comment.replies.map((reply: any) => (
+            {comment.replies.map((reply: CommentType) => (
               <NewsComment
                 key={reply._id}
                 comment={reply}

@@ -43,14 +43,13 @@ function UserNewsPageInner() {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [editingNews, setEditingNews] = useState<News | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string>("")
-  const [isAdmin, setIsAdmin] = useState(false)
+  const isAdmin = ['admin', 'super_admin'].includes(user?.role || '')
   const [showReadMoreModal, setShowReadMoreModal] = useState(false)
   const [selectedNewsForReadMore, setSelectedNewsForReadMore] = useState<News | null>(null)
   const [handledDeepLinkNewsId, setHandledDeepLinkNewsId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchNews()
-    checkUserRole()
   }, [clubId])
   
   useEffect(() => {
@@ -66,22 +65,21 @@ function UserNewsPageInner() {
     }
 
     ;(async () => {
-      const res = await apiClient.getPublicNewsById(newsId)
-      if (res.success && res.data) {
-        openWithNews(res.data as News)
-        setNews((prev) => prev.map((n) => (String(n._id) === String(newsId) ? (res.data as News) : n)))
-      } else {
-        const found = news.find((n) => String(n._id) === String(newsId))
-        if (found) openWithNews(found)
-        setHandledDeepLinkNewsId(newsId)
+      try {
+        const res = await apiClient.getPublicNewsById(newsId)
+        if (res.success && res.data) {
+          openWithNews(res.data as News)
+          setNews((prev) => prev.map((n) => (String(n._id) === String(newsId) ? (res.data as News) : n)))
+          return
+        }
+      } catch {
+        // fall through to the already-loaded list
       }
+      const found = news.find((n) => String(n._id) === String(newsId))
+      if (found) openWithNews(found)
+      setHandledDeepLinkNewsId(newsId)
     })()
   }, [handledDeepLinkNewsId, loading, news, searchParams])
-
-  const checkUserRole = () => {
-    const adminRoles = ['admin', 'super_admin']
-    setIsAdmin(adminRoles.includes(user?.role || ''))
-  }
 
   const fetchNews = async () => {
     try {
@@ -472,7 +470,7 @@ function UserNewsPageInner() {
                 </div>
                 <div>
                   <div className="text-2xl font-bold">
-                    {Math.max(...news.map(article => article.viewCount), 0)}
+                    {news.reduce((sum, a) => sum + (a.viewCount || 0), 0)}
                   </div>
                   <div className="text-sm text-muted-foreground">Total Views</div>
                 </div>

@@ -54,7 +54,7 @@ export default function LeagueTableWidget({ leagueId, highlightTeamId, highlight
       } else {
         setError('Failed to load league table');
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       setError('Error loading league table');
       console.error(e);
     } finally {

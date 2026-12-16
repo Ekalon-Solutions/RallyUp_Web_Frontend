@@ -13,6 +13,7 @@ import { getApiUrl } from '@/lib/config'
 import { apiClient } from '@/lib/api'
 import { triggerBlobDownload } from '@/lib/utils'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { asLooseUser, clubIdOf } from "@/lib/loose-types"
 
 function normalizeCsvHeader(value: string): string {
   return value.toLowerCase().replace(/^\ufeff/, '').replace(/[\s_-]+/g, '')
@@ -56,10 +57,28 @@ interface ImportMembersModalProps {
   clubName?: string | null
 }
 
+/** Membership plan fields read by the import flow. */
+interface ImportPlan {
+  _id: string
+  name: string
+  duration?: number
+  price?: number
+  currency?: string
+}
+
+interface RegErrorDetails {
+  statusCode?: number
+  errors?: string[]
+  validationErrors?: string[]
+  message?: string
+}
+
+type UserRegisterArg = Parameters<typeof apiClient.userRegister>[0]
+
 export function ImportMembersModal({ trigger, onImported, clubId: clubIdProp, clubName: clubNameProp }: ImportMembersModalProps) {
   const [open, setOpen] = useState(false)
   const { user } = useAuth()
-  const [plans, setPlans] = useState<any[]>([])
+  const [plans, setPlans] = useState<ImportPlan[]>([])
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [processing, setProcessing] = useState(false)
@@ -72,15 +91,17 @@ export function ImportMembersModal({ trigger, onImported, clubId: clubIdProp, cl
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
   const [fetchedClubName, setFetchedClubName] = useState<string>("")
-  const resolvedClubName = clubNameProp || (user as any)?.club?.name || fetchedClubName
+  const resolvedClubName = clubNameProp || asLooseUser(user)?.club?.name || fetchedClubName
 
-  const clubId = clubIdProp ?? (user as any)?.club?._id ?? (user as any)?.clubs?.[0]?._id ?? (user as any)?.clubs?.[0]
+  const clubId = clubIdProp ?? asLooseUser(user)?.club?._id ?? clubIdOf(asLooseUser(user)?.clubs?.[0])
 
   useEffect(() => {
     if (!clubId) return
     let cancelled = false
-    apiClient.getClubById(clubId).then((res: any) => {
+    apiClient.getClubById(clubId).then((resp) => {
       if (cancelled) return
+      type ClubEnvelope = { name?: string; data?: ClubEnvelope }
+      const res = resp as ClubEnvelope
       const club = res?.data?.data || res?.data || res
       const name = club?.name || res?.data?.name || res?.name
       if (name) setFetchedClubName(name)
@@ -106,8 +127,9 @@ export function ImportMembersModal({ trigger, onImported, clubId: clubIdProp, cl
       const res = await apiClient.getMembershipPlans(clubId);
       if (res.error) return
       const data = res.data
-      setPlans((data as any)?.data || (data as any) || [])
+      setPlans(((data as { data?: ImportPlan[] })?.data || data || []) as ImportPlan[])
     } catch (e) {
+      console.error('Failed to fetch membership plans:', e)
     }
   }
 
@@ -168,7 +190,7 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
     
     const rows = lines.slice(1).map(line => {
       const cols = parseCSVLine(line).map(col => col.replace(/^"|"$/g, '').trim())
-      const obj: any = {}
+      const obj: Record<string, string> = {}
       headers.forEach((h, i) => { 
         obj[h] = (cols[i] || '').trim() 
       })
@@ -199,6 +221,9 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
           if (/^[\d.]+[eE][+-]?\d+$/.test(trimmed)) {
             const num = parseFloat(trimmed)
             if (!isNaN(num)) {
+              // Excel drops digits in E+ notation (9.87654E+09); rounding would invent a wrong number, so reject it.
+              const [mantissa, exp] = trimmed.toLowerCase().split('e')
+              if (mantissa.replace(/\D/g, '').length <= Number(exp)) return ''
               return Math.round(num).toString()
             }
           }
@@ -246,23 +271,26 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
           return 'male'
         }
 
-        const normalizeIdProofType = (idProofType: string): string => {
+        // Never invent an ID type: unknown/missing stays undefined.
+        const normalizeIdProofType = (idProofType: string): string | undefined => {
           const normalized = idProofType.trim()
           if (/^aadha?r$/i.test(normalized)) return 'Aadhar'
           if (/^voter\s*(id)?$/i.test(normalized) || normalized.toLowerCase() === 'voterid') return 'Voter ID'
           if (/^passport$/i.test(normalized)) return 'Passport'
           if (/^driver['\s]?s?\s*(license|licence)$/i.test(normalized) || normalized.toLowerCase() === 'driving license' || normalized.toLowerCase() === 'drivers license') return 'Driver License'
-          return 'Aadhar'
+          return undefined
         }
 
-        const rawIdProofType = (row.id_proof_type || row['ID Proof Type'] || 'Aadhar').trim()
+        const rawIdProofType = (row.id_proof_type || row['ID Proof Type'] || '').trim()
         const rawGender = (row.gender || row.Gender || 'male').trim()
 
         // Keep the ZIP as given; the per-row validation below rejects bad ones.
         const zip_code = (row.zip_code || row.zip || row.zipCode || row['Zip Code'] || '').trim()
 
-        const rawDob = (row.date_of_birth || row.date_of_bi || row['Date of Birth'] || '1990-01-01').trim()
-        let date_of_birth = '1990-01-01'
+        const rawDob = (row.date_of_birth || row.date_of_bi || row['Date of Birth'] || '').trim()
+        // Never invent a date of birth: missing/unparseable stays undefined.
+        let date_of_birth: string | undefined
+        if (rawDob) {
         try {
           const parts = rawDob.split(/[\/\-\.]/)
           if (parts.length === 3) {
@@ -285,7 +313,7 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
           } else if (/^\d+$/.test(rawDob)) {
             const numValue = parseInt(rawDob, 10)
             if (numValue > 0 && numValue < 100000) {
-              const excelEpoch = new Date(1899, 11, 30)
+              const excelEpoch = new Date(Date.UTC(1899, 11, 30))
               const date = new Date(excelEpoch.getTime() + numValue * 86400000)
               date_of_birth = date.toISOString().split('T')[0]
             }
@@ -296,10 +324,11 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             }
           }
         } catch (e) {
-          date_of_birth = '1990-01-01'
+          date_of_birth = undefined
+        }
         }
 
-        const payload: any = {
+        const payload = {
           username,
           email,
           first_name,
@@ -350,33 +379,43 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             if (findUserResp.success && findUserResp.data?.user) {
               existingUser = findUserResp.data.user
               // If the user exists but is marked deleted, attempt to re-register (reactivate) them
-              if ((existingUser as any).is_deleted) {
+              if ((existingUser as { is_deleted?: boolean }).is_deleted) {
                 try {
-                  const reactResp = await apiClient.userRegister({ ...payload, clubId } as any)
+                  const reactResp = await apiClient.userRegister({ ...payload, clubId } as unknown as UserRegisterArg)
                   if (reactResp.success) {
                     const created = (reactResp.data && (reactResp.data.user || reactResp.data)) || null
-                    userId = (created as any)?._id || (reactResp.data as any)?._id
+                    userId = (created as { _id?: string } | null)?._id || (reactResp.data as { _id?: string })?._id
                   } else {
                     // registration failed for deleted user
                     userId = null
                   }
                 } catch (e) {
+                  console.error('Reactivating deleted user failed:', e)
                   userId = null
                 }
+              } else if (
+                existingUser.email &&
+                String(existingUser.email).toLowerCase() !== email.toLowerCase()
+              ) {
+                // Matched by phone only; don't attach the membership to a different person.
+                failCount++
+                errors.push({ row: idx + 2, error: `Phone ${phoneNumber} already belongs to an account with a different email; row skipped` })
+                continue
               } else {
                 userId = existingUser._id
               }
             }
           } catch (err) {
+            console.error('findUserByEmailOrPhone failed:', err)
           }
 
           if (!userId) {
-            const regResp = await apiClient.userRegister({ ...payload, clubId } as any)
+            const regResp = await apiClient.userRegister({ ...payload, clubId } as unknown as UserRegisterArg)
             if (!regResp.success) {
               failCount++
-              const errorDetails = (regResp as any).errorDetails || {}
+              const errorDetails = (regResp as { errorDetails?: RegErrorDetails }).errorDetails || {}
               const errorMsg = regResp.error || regResp.message || 'Unknown registration error'
-              const statusCode = errorDetails.statusCode || (regResp as any).statusCode || 'Unknown'
+              const statusCode = errorDetails.statusCode || (regResp as { statusCode?: number }).statusCode || 'Unknown'
               const validationErrors = errorDetails.errors || errorDetails.validationErrors || []
               const validationMsg = validationErrors.length > 0 ? ` Validation errors: ${validationErrors.join(', ')}.` : ''
               const cleanError = errorMsg.startsWith('registration failed - ') ? errorMsg.replace('registration failed - ', '') : errorMsg
@@ -385,7 +424,7 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             }
 
             const createdUser = (regResp.data && (regResp.data.user || regResp.data)) || null
-            userId = (createdUser as any)?._id || (regResp.data as any)?._id
+            userId = (createdUser as { _id?: string } | null)?._id || (regResp.data as { _id?: string })?._id
 
             if (!userId) {
               failCount++
@@ -408,13 +447,13 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             endDate.setMonth(endDate.getMonth() + plan.duration)
           }
 
-          const membershipData: any = {
+          const membershipData: Record<string, unknown> = {
             user_id: userId,
             membership_level_id: selectedPlanId,
             level_name: plan?.name || '',
             club_id: clubId,
             start_date: startDate,
-            duration_days: plan.duration > 0 ? plan.duration * 30 : undefined,
+            duration_days: endDate ? Math.round((endDate.getTime() - startDate.getTime()) / 86400000) : undefined,
           }
           if (user_membership_id) membershipData.club_member_id = user_membership_id
           if (endDate) membershipData.end_date = endDate
@@ -455,10 +494,11 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             name: memberName,
             status: existingUser ? 'updated' : 'added'
           })
-        } catch (err: any) {
+        } catch (e: unknown) {
           failCount++
+          const err = e as { message?: string; status?: number; response?: { data?: RegErrorDetails; status?: number }; data?: RegErrorDetails }
           const errorMessage = err?.message || 'Unknown error occurred'
-          const errorDetails = err?.response?.data || err?.data || {}
+          const errorDetails: RegErrorDetails = err?.response?.data || err?.data || {}
           const statusCode = err?.response?.status || err?.status || 'Unknown'
           const validationErrors = errorDetails.errors || []
           const validationMsg = validationErrors.length > 0 ? ` Validation errors: ${validationErrors.join(', ')}.` : ''

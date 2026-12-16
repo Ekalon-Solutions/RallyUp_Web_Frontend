@@ -16,13 +16,23 @@ interface MonthlyBillItem {
   is_trial: boolean;
 }
 
+interface MonthlyBill {
+  period_end: string;
+  days_remaining_in_month: number;
+  tier_monthly_usd: number;
+  billing_tier: string;
+  active_addons: MonthlyBillItem[];
+  total_monthly_usd: number;
+  prorated_this_month_usd: number;
+}
+
 interface MonthlyBillProps {
   clubId: string;
   refreshTrigger?: number; // Increment to trigger refresh
 }
 
 export function EstimatedMonthlyBill({ clubId, refreshTrigger = 0 }: MonthlyBillProps) {
-  const [bill, setBill] = useState<any>(null);
+  const [bill, setBill] = useState<MonthlyBill | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -68,6 +78,8 @@ export function EstimatedMonthlyBill({ clubId, refreshTrigger = 0 }: MonthlyBill
   }
 
   const periodEnd = new Date(bill.period_end);
+  // period_end is a UTC date; format in UTC so western time zones don't show the previous day
+  const periodEndLabel = periodEnd.toLocaleDateString(undefined, { timeZone: 'UTC' });
   const daysRemaining = bill.days_remaining_in_month;
 
   return (
@@ -93,7 +105,7 @@ export function EstimatedMonthlyBill({ clubId, refreshTrigger = 0 }: MonthlyBill
             <CardTitle className="text-sm font-medium text-gray-600">Active Add-ons</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${bill.active_addons.reduce((s: number, a: any) => s + a.monthly_usd, 0).toFixed(2)}</div>
+            <div className="text-2xl font-bold">${bill.active_addons.reduce((s, a) => s + a.monthly_usd, 0).toFixed(2)}</div>
             <p className="text-xs text-gray-500 mt-1">
               {bill.active_addons.length} feature{bill.active_addons.length !== 1 ? 's' : ''}
             </p>
@@ -137,7 +149,7 @@ export function EstimatedMonthlyBill({ clubId, refreshTrigger = 0 }: MonthlyBill
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {bill.active_addons.map((addon: MonthlyBillItem) => (
+                {bill.active_addons.map((addon) => (
                   <TableRow key={addon.feature_key}>
                     <TableCell className="font-medium capitalize">
                       {addon.feature_key.replace(/_/g, ' ')}
@@ -170,7 +182,7 @@ export function EstimatedMonthlyBill({ clubId, refreshTrigger = 0 }: MonthlyBill
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <div className="text-gray-600">Period End</div>
-              <div className="font-semibold">{periodEnd.toLocaleDateString()}</div>
+              <div className="font-semibold">{periodEndLabel}</div>
             </div>
             <div>
               <div className="text-gray-600">Days Remaining</div>
@@ -178,7 +190,7 @@ export function EstimatedMonthlyBill({ clubId, refreshTrigger = 0 }: MonthlyBill
             </div>
           </div>
           <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
-            Prorated charges are calculated based on remaining days in the billing month. Next full month will be charged on {periodEnd.toLocaleDateString()}.
+            Prorated charges are calculated based on remaining days in the billing month. Next full month will be charged on {periodEndLabel}.
           </div>
         </CardContent>
       </Card>

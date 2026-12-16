@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useSocket } from '@/contexts/socket-context';
@@ -13,6 +13,7 @@ import { clearVendorSession, storeVendorSession } from '@/lib/vendorSession';
 import { isVendorOnboardingComplete } from '@/lib/vendorOnboarding';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import type { CaughtError, LooseUser } from '@/lib/caught-error'
 
 export default function QuickScannerPageInner() {
   const { isAuthenticated, isLoading, isVendor, isDashboardStaff, user } = useAuth();
@@ -28,6 +29,7 @@ export default function QuickScannerPageInner() {
 
   const [activeAssignment, setActiveAssignment] = useState<VendorActiveAssignment | null>(null);
   const [revokedIds, setRevokedIds] = useState<string[]>([]);
+  const revokedRef = useRef<string[]>([]);
   const [startingSession, setStartingSession] = useState(false);
   const [geofenceWarning, setGeofenceWarning] = useState<string | null>(null);
   const [overrideActive, setOverrideActive] = useState(false);
@@ -39,7 +41,7 @@ export default function QuickScannerPageInner() {
       return;
     }
     if (isVendor || user?.role === 'vendor') {
-      const userId = String((user as any)?._id || '');
+      const userId = String((user as LooseUser)?._id || '');
       if (!isVendorOnboardingComplete(userId)) {
         router.replace('/vendor/onboarding');
       }
@@ -54,6 +56,7 @@ export default function QuickScannerPageInner() {
     if (!socket) return;
     const handleRevoke = (payload: { assignmentId?: string }) => {
       if (!payload?.assignmentId) return;
+      revokedRef.current = [...revokedRef.current, payload.assignmentId];
       setRevokedIds((prev) =>
         prev.includes(payload.assignmentId!) ? prev : [...prev, payload.assignmentId!]
       );
@@ -69,6 +72,10 @@ export default function QuickScannerPageInner() {
   }, [socket, activeAssignment?.assignmentId]);
 
   const handleSelectAssignment = useCallback(async (assignment: VendorActiveAssignment) => {
+    if (revokedIds.includes(assignment.assignmentId)) {
+      toast.error('This assignment has been revoked');
+      return;
+    }
     setStartingSession(true);
     setGeofenceWarning(null);
     try {
@@ -78,6 +85,12 @@ export default function QuickScannerPageInner() {
       );
       if (!sessionRes.success || !sessionRes.data) {
         toast.error(sessionRes.error || sessionRes.message || 'Could not start scan session');
+        return;
+      }
+
+      if (revokedRef.current.includes(assignment.assignmentId)) {
+        clearVendorSession();
+        toast.error('This assignment has been revoked');
         return;
       }
 
@@ -104,6 +117,11 @@ export default function QuickScannerPageInner() {
         );
       }
 
+      if (revokedRef.current.includes(assignment.assignmentId)) {
+        clearVendorSession();
+        toast.error('This assignment has been revoked');
+        return;
+      }
       setOverrideActive(false);
       setActiveAssignment({
         ...assignment,
@@ -115,10 +133,13 @@ export default function QuickScannerPageInner() {
         venueLatitude: lat,
         venueLongitude: lng,
       });
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
+      toast.error(e?.message || 'Could not start scan session');
     } finally {
       setStartingSession(false);
     }
-  }, []);
+  }, [revokedIds]);
 
   const handleChangeAssignment = useCallback(() => {
     clearVendorSession();
@@ -127,7 +148,7 @@ export default function QuickScannerPageInner() {
     setOverrideActive(false);
   }, []);
 
-  if (isLoading || !isAuthenticated) {
+  if (isLoading || !isAuthenticated || !(isVendor || user?.role === 'vendor' || isDashboardStaff)) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-400" />

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, Suspense } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { analytics } from "@/lib/analytics";
 
 function AnalyticsContent() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const currentPageRef = useRef<{
     path: string;
@@ -16,8 +15,8 @@ function AnalyticsContent() {
   useEffect(() => {
     if (!pathname) return;
 
-    const queryString = searchParams?.toString() ? `?${searchParams.toString()}` : "";
-    const fullPath = `${pathname}${queryString}`;
+    // Path only: query strings can carry tokens / emails / order ids.
+    const fullPath = pathname;
     const now = Date.now();
 
     // 1. If leaving a previous page, track page_close and time spent
@@ -35,7 +34,7 @@ function AnalyticsContent() {
 
     analytics.logPageView(fullPath);
     analytics.logPageEnter(fullPath);
-  }, [pathname, searchParams]);
+  }, [pathname]);
 
   // Handle tab blur / page unload
   useEffect(() => {

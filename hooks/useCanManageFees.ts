@@ -7,7 +7,7 @@ import { useAdminModulePermission } from '@/hooks/useAdminModulePermission';
  *
  * Mirrors the backend `adminHasFinancialAccess` gate: Primary Owners
  * (super_admin / system_owner) always qualify, as do Financial Admins — admins
- * with access to a Finance-category module (Refunds or Reporting). Sub-admins
+ * with edit access to a Finance-category module (Refunds or Reporting). Sub-admins
  * and vendor/venue roles without finance access do not qualify.
  *
  * `useAdminModulePermission` already grants full access to super_admin /
@@ -19,9 +19,7 @@ export function useCanManageFees(): boolean {
   const reporting = useAdminModulePermission('reporting');
 
   return (
-    refunds.canView ||
     refunds.canEdit ||
-    reporting.canView ||
     reporting.canEdit
   );
 }

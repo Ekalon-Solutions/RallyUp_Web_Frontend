@@ -25,7 +25,8 @@ import {
   SystemOwnerClubFilter,
 } from "@/components/reports"
 
-function formatRoleState(state: string): string {
+function formatRoleState(state: string | null | undefined): string {
+  if (!state) return "—"
   const rolePrefix = state.match(/^(Member|Admin|Vendor):/)
   if (rolePrefix) {
     const role = rolePrefix[1]
@@ -203,7 +204,7 @@ export default function ElevateDemoteReportPage() {
       header: "Timestamp",
       accessor: (row) => (
         <span className="font-mono text-xs">
-          {row.timestamp ? row.timestamp.replace("T", " ").slice(0, 19) : "—"}
+          {row.timestamp ? row.timestamp.replace("T", " ").slice(0, 19) + " UTC" : "—"}
         </span>
       ),
       sortable: true,

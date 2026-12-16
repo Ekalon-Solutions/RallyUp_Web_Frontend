@@ -80,6 +80,7 @@ export default function UserGalleryPage() {
   const downloadMedia = async (item: AlbumMediaItem) => {
     try {
       const response = await fetch(item.url)
+      if (!response.ok) throw new Error(`Download failed (${response.status})`)
       const blob = await response.blob()
       const blobUrl = URL.createObjectURL(blob)
       const link = document.createElement("a")

@@ -2,17 +2,22 @@ import { GOOGLE_ANALYTICS_MEASUREMENT_ID } from "./analytics-config";
 
 declare global {
   interface Window {
-    dataLayer?: any[];
-    gtag?: (...args: any[]) => void;
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
   }
+}
+
+// Same key/value written by components/analytics-consent.tsx.
+function hasAnalyticsConsent(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem("analytics-consent") === "accepted";
 }
 
 class WebAnalyticsService {
   /**
    * Log custom event
    */
-  async logEvent(eventName: string, eventParams?: Record<string, any>): Promise<void> {
-    if (typeof window === "undefined") return;
+  async logEvent(eventName: string, eventParams?: Record<string, unknown>): Promise<void> {
+    if (!hasAnalyticsConsent()) return;
 
     try {
       if (window.gtag) {
@@ -64,7 +69,7 @@ class WebAnalyticsService {
    * Set user ID
    */
   async setUserId(userId: string | null): Promise<void> {
-    if (typeof window === "undefined") return;
+    if (!hasAnalyticsConsent()) return;
 
     try {
       if (window.gtag) {
@@ -83,8 +88,8 @@ class WebAnalyticsService {
   /**
    * Set user properties
    */
-  async setUserProperties(properties: Record<string, any>): Promise<void> {
-    if (typeof window === "undefined") return;
+  async setUserProperties(properties: Record<string, unknown>): Promise<void> {
+    if (!hasAnalyticsConsent()) return;
 
     try {
       if (window.gtag) {
@@ -104,7 +109,7 @@ class WebAnalyticsService {
     if (user.id) {
       await this.setUserId(user.id);
     }
-    const props: Record<string, any> = {};
+    const props: Record<string, unknown> = {};
     if (user.role) props.user_role = user.role;
     if (user.clubId) props.active_club_id = user.clubId;
     if (Object.keys(props).length > 0) {

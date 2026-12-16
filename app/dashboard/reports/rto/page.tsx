@@ -36,13 +36,13 @@ function renderDeliveryStatusBadge(status: string) {
   if (s === "in_transit") {
     return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-0 font-medium">In Transit</Badge>
   }
-  return <Badge variant="outline">{status.charAt(0).toUpperCase() + status.slice(1)}</Badge>
+  return <Badge variant="outline">{s.charAt(0).toUpperCase() + s.slice(1)}</Badge>
 }
 
-function formatCurrency(amount: number) {
+function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }

@@ -286,7 +286,7 @@ export function AssignVolunteerModal({
           </div>
 
           {/* Volunteers List */}
-          <div className="space-y-3">
+          <div className="space-y-3" role="radiogroup" aria-label="Available volunteers">
             {loading ? (
               <div className="text-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
@@ -306,7 +306,16 @@ export function AssignVolunteerModal({
                       ? 'border-primary bg-primary/5'
                       : 'hover:border-primary/50'
                   }`}
+                  role="radio"
+                  aria-checked={selectedVolunteer === volunteer._id}
+                  tabIndex={0}
                   onClick={() => setSelectedVolunteer(volunteer._id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setSelectedVolunteer(volunteer._id)
+                    }
+                  }}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">

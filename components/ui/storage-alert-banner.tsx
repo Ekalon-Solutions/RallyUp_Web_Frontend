@@ -96,15 +96,14 @@ export function StorageAlertBanner({
               <span>{usedGb.toFixed(2)} GB / {totalGb.toFixed(2)} GB used</span>
             </div>
             <div className="flex items-center gap-2">
-              <Link href="/dashboard/gallery">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs font-semibold border-current/30 hover:bg-current/10"
-                >
-                  Manage Storage
-                </Button>
-              </Link>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs font-semibold border-current/30 hover:bg-current/10"
+              >
+                <Link href="/dashboard/gallery">Manage Storage</Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -114,6 +113,7 @@ export function StorageAlertBanner({
             size="sm"
             className="h-6 w-6 p-0 flex-shrink-0 opacity-60 hover:opacity-100"
             onClick={onDismiss}
+            aria-label="Dismiss"
           >
             <X className="h-4 w-4" />
           </Button>

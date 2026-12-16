@@ -71,7 +71,11 @@ export function ClubAdminRoster() {
       if (res.success && res.data?.admins) {
         setAdmins(res.data.admins)
         setBouncedAlerts(res.data.bouncedInvitations || [])
+      } else {
+        toast.error(res.error || "Failed to load team members")
       }
+    } catch {
+      toast.error("Failed to load team members")
     } finally {
       setLoading(false)
     }
@@ -92,12 +96,14 @@ export function ClubAdminRoster() {
       } else {
         toast.error(res.error || "Failed to resend invitation")
       }
+    } catch {
+      toast.error("Failed to resend invitation")
     } finally {
       setResendingId(null)
     }
   }
 
-  if (ownerLoading || loading) {
+  if (ownerLoading || (loading && isPrimaryOwner)) {
     return (
       <div className="flex justify-center py-16">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

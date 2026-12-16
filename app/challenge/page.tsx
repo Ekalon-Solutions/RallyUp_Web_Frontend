@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Shield, Loader2 } from 'lucide-react'
 
 export default function ChallengePage() {
@@ -46,13 +46,13 @@ export default function ChallengePage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4 public-theme">
+    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4 public-theme">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
             <Shield className="w-8 h-8 text-blue-600" />
           </div>
-          <CardTitle className="text-2xl">Security Verification</CardTitle>
+          <h1 className="text-2xl font-semibold leading-none tracking-tight">Security Verification</h1>
           <CardDescription>
             We need to verify you're a human to protect our platform
           </CardDescription>
@@ -99,6 +99,6 @@ export default function ChallengePage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   )
 }

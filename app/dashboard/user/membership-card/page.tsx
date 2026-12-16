@@ -17,6 +17,7 @@ import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { useAuth } from "@/contexts/auth-context"
 import { useSelectedClubId } from "@/hooks/useSelectedClubId"
+import { asLooseUser } from "@/lib/loose-user"
 
 const ACTIVE_BADGE = 'bg-green-500 text-white hover:bg-green-600 border-transparent'
 
@@ -45,7 +46,7 @@ export default function UserMembershipCardPage() {
     }
     
     if (user && typeof user === 'object') {
-      const userAny = user as any
+      const userAny = asLooseUser(user)
       if (userAny.first_name && userAny.last_name) {
         return `${userAny.first_name} ${userAny.last_name}`
       }
@@ -68,6 +69,7 @@ export default function UserMembershipCardPage() {
     const fetchCards = async () => {
       try {
         setLoading(true)
+        setError(null)
 
         if (!clubId) {
           setCards([])
@@ -340,8 +342,8 @@ export default function UserMembershipCardPage() {
                   <CardContent>
                     <div className="space-y-3">
                       <div>
-                        <p className="font-medium">{displaySelectedCard.membershipPlan.name}</p>
-                        <p className="text-sm text-muted-foreground">{displaySelectedCard.membershipPlan.description}</p>
+                        <p className="font-medium">{displaySelectedCard.membershipPlan?.name ?? 'Membership'}</p>
+                        <p className="text-sm text-muted-foreground">{displaySelectedCard.membershipPlan?.description}</p>
                       </div>
                       
                       <div className="pt-3 border-t">
@@ -394,7 +396,7 @@ export default function UserMembershipCardPage() {
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Plan:</span>
-                          <span className="font-medium">{card.membershipPlan.name}</span>
+                          <span className="font-medium">{card.membershipPlan?.name ?? 'Membership'}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">Status:</span>
@@ -445,7 +447,7 @@ export default function UserMembershipCardPage() {
                       <h4 className="font-medium mb-2">Your Current Status:</h4>
                       <div className="space-y-2 text-sm">
                         <p><span className="font-medium">Club:</span> {responseInfo.userInfo.club}</p>
-                        <p><span className="font-medium">Plan:</span> {responseInfo.userInfo.membershipPlan.name || responseInfo.userInfo.membershipPlan}</p>
+                        <p><span className="font-medium">Plan:</span> {responseInfo.userInfo.membershipPlan?.name || responseInfo.userInfo.membershipPlan}</p>
                       </div>
                     </div>
                   )}

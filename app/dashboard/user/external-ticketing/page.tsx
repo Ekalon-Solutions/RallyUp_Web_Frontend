@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { useAuth } from "@/contexts/auth-context"
-import { apiClient, ExternalTicketFixture } from "@/lib/api"
+import { apiClient, ExternalTicketFixture, ExternalTicketRequest } from "@/lib/api"
 import { toast } from "sonner"
 import {
   Ticket,
@@ -23,6 +23,7 @@ import {
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useClubFeatures } from "@/hooks/useClubFeatures"
 
+import type { LooseUser } from '@/lib/caught-error'
 export default function ExternalTicketingPage() {
   const { user } = useAuth()
   const clubId = useRequiredClubId()
@@ -39,7 +40,7 @@ export default function ExternalTicketingPage() {
   const [requestForm, setRequestForm] = useState({ name: '', phone: '', countryCode: '', tickets: 1, preferredDate: '', comments: '', memberId: '' })
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false)
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
-  const [myRequests, setMyRequests] = useState<any[]>([])
+  const [myRequests, setMyRequests] = useState<ExternalTicketRequest[]>([])
   const [loadingMyRequests, setLoadingMyRequests] = useState(false)
   const [respondingRequestId, setRespondingRequestId] = useState<string | null>(null)
   const [responseCommentById, setResponseCommentById] = useState<Record<string, string>>({})
@@ -67,7 +68,7 @@ export default function ExternalTicketingPage() {
     try {
       const resp = await apiClient.listAvailableExternalTicketFixtures(clubIdToLoad)
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketFixture[] | { data?: ExternalTicketFixture[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
           const now = new Date()
@@ -93,7 +94,10 @@ export default function ExternalTicketingPage() {
   }
 
   const formatDate = (dateString: string) => {
+    // date-only strings are calendar dates, not instants: format in UTC so they don't shift a day
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateString)
     return new Date(dateString).toLocaleDateString('en-US', {
+      ...(dateOnly ? { timeZone: 'UTC' } : {}),
       year: 'numeric',
       month: 'long',
       day: 'numeric'
@@ -121,11 +125,11 @@ export default function ExternalTicketingPage() {
       setLoadingMyRequests(true)
       const resp = await apiClient.listMyExternalTicketRequests()
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
           const filtered = clubId
-            ? arr.filter((r: any) => String(r?.club_id?._id || r?.club_id) === String(clubId))
+            ? arr.filter((r) => String(r?.club_id?._id || r?.club_id) === String(clubId))
             : arr
           setMyRequests(filtered)
         } else {
@@ -164,26 +168,25 @@ export default function ExternalTicketingPage() {
 
   const openRequestDialog = (fixture: ExternalTicketFixture) => {
     if (!canSubmitNewRequest) return
-    const profilePhone = (user as any)?.phoneNumber || ''
-    const profileCountryCode = (user as any)?.countryCode || ''
+    const profilePhone = (user as LooseUser)?.phoneNumber || ''
+    const profileCountryCode = (user as LooseUser)?.countryCode || ''
     const profileName = user?.name || ''
     if (!profileName || !profilePhone || !profileCountryCode) {
       toast.error('Your profile details are incomplete. Please update name and contact details first.')
       return
     }
     const startDate = new Date(fixture.startTime)
-    const yyyy = startDate.getFullYear()
-    const mm = String(startDate.getMonth() + 1).padStart(2, '0')
-    const dd = String(startDate.getDate()).padStart(2, '0')
+    // fixture times are shown in IST, so derive the calendar date in IST too (en-CA => YYYY-MM-DD)
+    const preferredDate = startDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
     setRequestingFixture(fixture)
     setRequestForm({
       name: profileName,
       phone: profilePhone,
       countryCode: profileCountryCode,
       tickets: 1,
-      preferredDate: `${yyyy}-${mm}-${dd}`,
+      preferredDate,
       comments: '',
-      memberId: (user as any)?._id || '',
+      memberId: (user as LooseUser)?._id || '',
     })
     setFormErrors({})
     setShowRequestDialog(true)
@@ -441,7 +444,7 @@ export default function ExternalTicketingPage() {
                       setShowRequestDialog(false)
                       loadMyRequests()
                     } else {
-                      const message = resp.error || (resp.data as any)?.message || 'Failed to submit request'
+                      const message = resp.error || (resp.data as { message?: string } | undefined)?.message || 'Failed to submit request'
                       toast.error(message)
                     }
                   } catch (err) {
@@ -451,30 +454,30 @@ export default function ExternalTicketingPage() {
                   }
                 }}>
                   <div>
-                    <Label>Member ID</Label>
-                    <Input name="memberId" value={requestForm.memberId} readOnly disabled />
+                    <Label htmlFor="req-memberId">Member ID</Label>
+                    <Input id="req-memberId" name="memberId" value={requestForm.memberId} readOnly disabled />
                   </div>
                   <div>
-                    <Label>Name</Label>
-                    <Input name="name" value={requestForm.name} readOnly disabled />
+                    <Label htmlFor="req-name">Name</Label>
+                    <Input id="req-name" name="name" value={requestForm.name} readOnly disabled />
                     {formErrors.name && <div className="text-destructive text-sm mt-1">{formErrors.name}</div>}
                   </div>
                   <div>
-                    <Label>Phone</Label>
+                    <Label htmlFor="req-phone">Phone</Label>
                     <div className="flex gap-2">
-                      <Input name="countryCode" placeholder="+91" style={{width: '100px'}} value={requestForm.countryCode} readOnly disabled />
-                      <Input name="phone" value={requestForm.phone} readOnly disabled />
+                      <Input id="req-countryCode" aria-label="Country code" name="countryCode" placeholder="+91" style={{width: '100px'}} value={requestForm.countryCode} readOnly disabled />
+                      <Input id="req-phone" name="phone" value={requestForm.phone} readOnly disabled />
                     </div>
                     {formErrors.phone && <div className="text-destructive text-sm mt-1">{formErrors.phone}</div>}
                     {formErrors.countryCode && <div className="text-destructive text-sm mt-1">{formErrors.countryCode}</div>}
                   </div>
                   <div>
-                    <Label>Number of Tickets</Label>
+                    <Label htmlFor="req-tickets">Number of Tickets</Label>
                     <Select
                       value={String(requestForm.tickets)}
                       onValueChange={(value) => setRequestForm({ ...requestForm, tickets: Number(value) || 1 })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="req-tickets">
                         <SelectValue placeholder="Select ticket count" />
                       </SelectTrigger>
                       <SelectContent>
@@ -489,13 +492,13 @@ export default function ExternalTicketingPage() {
                   </div>
 
                   <div>
-                    <Label>Competition</Label>
-                    <Input value={requestingFixture?.competition || ''} readOnly disabled />
+                    <Label htmlFor="req-competition">Competition</Label>
+                    <Input id="req-competition" value={requestingFixture?.competition || ''} readOnly disabled />
                   </div>
 
                   <div>
-                    <Label>Preferred Date</Label>
-                    <Input
+                    <Label htmlFor="req-preferredDate">Preferred Date</Label>
+                    <Input id="req-preferredDate"
                       name="preferredDate"
                       type="date"
                       value={requestForm.preferredDate}
@@ -505,8 +508,9 @@ export default function ExternalTicketingPage() {
                   </div>
 
                   <div>
-                    <Label>Comments</Label>
+                    <Label htmlFor="req-comments">Comments</Label>
                     <textarea
+                      id="req-comments"
                       value={requestForm.comments}
                       onChange={(e) => setRequestForm({...requestForm, comments: e.target.value})}
                       className="w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground"

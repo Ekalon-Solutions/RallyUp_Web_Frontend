@@ -41,10 +41,17 @@ import {
   razorpayCheckoutMethods,
   razorpayPrefill,
 } from "@/lib/razorpay-presentment"
+import { asLooseUser, type RazorpayFailureResponse, type RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
-  interface Window { Razorpay: any }
+  interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
 }
+
+type CheckPayload = { alreadyBooked?: boolean; registrationStatus?: string; status?: string; registration?: { status?: string }; first_name?: string; last_name?: string; name?: string; isMember?: boolean; role?: string }
+
+/** Event discount configs present on the document but not declared on `Event`. */
+type DiscountCfg = { enabled?: boolean; type?: string; value?: number; minQuantity?: number }
+type EventWithDiscounts = Event & { memberDiscount?: DiscountCfg; groupDiscount?: DiscountCfg }
 
 interface GuestIdentity {
   name: string
@@ -225,15 +232,15 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
   const isJointEvent = Boolean(jointScreening?.enabled && (jointScreening?.partnerClubNames?.length ?? 0) > 0)
   const affiliationClubOptions = getJointScreeningClubNames(jointScreening ?? undefined)
 
-  const userDefaultName: string = (user as any)?.name
-    ?? `${(user as any)?.first_name ?? ""} ${(user as any)?.last_name ?? ""}`.trim()
+  const userDefaultName: string = asLooseUser(user)?.name
+    ?? `${asLooseUser(user)?.first_name ?? ""} ${asLooseUser(user)?.last_name ?? ""}`.trim()
     ?? ""
-  const userDefaultPhone: string = (user as any)?.phoneNumber ?? (user as any)?.phone ?? ""
+  const userDefaultPhone: string = asLooseUser(user)?.phoneNumber ?? asLooseUser(user)?.phone ?? ""
 
   const isMember = Boolean(
     user && (
-      (user as any).membershipStatus === 'active' ||
-      (user as any).memberships?.some((m: any) => m?.status === 'active')
+      asLooseUser(user).membershipStatus === 'active' ||
+      asLooseUser(user).memberships?.some((m) => m?.status === 'active')
     )
   )
 
@@ -289,7 +296,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
   useEffect(() => {
     if (!isOpen || !isAuthenticated || !user) return
     setStep('attendees')
-    const userAny = user as any
+    const userAny = asLooseUser(user)
     const name = [userAny.first_name, userAny.last_name].filter(Boolean).join(" ").trim() || userAny.name || userAny.username || ""
     const phone = String(userAny.phoneNumber || "").replace(/\D/g, "")
     const phoneCode = userAny.countryCode || "+91"
@@ -302,8 +309,8 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
   }, [isOpen, isAuthenticated, user])
 
   const logTicketAnalytics = (paymentId: string | undefined, orderId: string | undefined, amount: number, count: number) => {
-    const eventName = event?.title || (event as any)?.name || 'Event Ticket'
-    const clubId = (event as any)?.clubId || (event as any)?.club?._id
+    const eventName = event?.title || (event as { name?: string } | null)?.name || 'Event Ticket'
+    const clubId = event?.clubId || (event as { club?: { _id?: string } } | null)?.club?._id
     analytics.logEvent('ticket_purchased', {
       event_id: event?._id,
       event_name: eventName,
@@ -382,9 +389,9 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       if (copy[0]) copy[0].open = true
 
       if (isOpen && user && copy[0]) {
-        const userName = (user as any).name || `${(user as any).first_name || ''} ${(user as any).last_name || ''}`.trim()
-        const userPhone = (user as any).phoneNumber || (user as any).phone || ''
-        const userCode = (user as any).countryCode || ''
+        const userName = asLooseUser(user).name || `${asLooseUser(user).first_name || ''} ${asLooseUser(user).last_name || ''}`.trim()
+        const userPhone = asLooseUser(user).phoneNumber || asLooseUser(user).phone || ''
+        const userCode = asLooseUser(user).countryCode || ''
         if (!copy[0].name && userName) copy[0].name = userName
         if (!copy[0].phone && userPhone) copy[0].phone = userPhone
         if (!copy[0].phoneCode && userCode) copy[0].phoneCode = userCode
@@ -413,7 +420,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
 
   useEffect(() => {
     if (isOpen && user && event?.clubId) {
-      apiClient.getMemberPoints((user as any)._id, event.clubId)
+      apiClient.getMemberPoints(asLooseUser(user)._id, event.clubId)
         .then((res) => { if (res.success && res.data) setAvailablePoints(res.data.points ?? 0) })
         .catch(() => {})
     }
@@ -445,7 +452,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
   let simpleMemberDiscountTotal = 0
   let simpleGroupDiscountTotal = 0
   if (isSimpleEvent && event) {
-    const eb = (event as any).earlyBirdDiscount
+    const eb = event.earlyBirdDiscount
     if (eb?.enabled && (!eb.membersOnly || isMember)) {
       const now = new Date()
       const startTime = new Date(eb.startTime ?? 0)
@@ -456,7 +463,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
           : (eb.value ?? 0) * ticketCount
       }
     }
-    const md = (event as any).memberDiscount
+    const md = (event as EventWithDiscounts).memberDiscount
     const skipEventMemberDiscount = isAutoApplied && autoDiscountSource === 'plan'
     if (!skipEventMemberDiscount && md?.enabled && isMember) {
       const memberDiscountPerTicket = md.type === 'percentage'
@@ -464,7 +471,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         : (md.value ?? 0)
       simpleMemberDiscountTotal = memberDiscountPerTicket * ticketCount
     }
-    const gd = (event as any).groupDiscount
+    const gd = (event as EventWithDiscounts).groupDiscount
     if (gd?.enabled && ticketCount >= (gd.minQuantity ?? 2)) {
       const groupDiscountPerTicket = gd.type === 'percentage'
         ? (simpleTicketPrice * (gd.value ?? 0)) / 100
@@ -482,7 +489,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
 
   let earlyBirdDiscountTotal = 0
   if (!isSimpleEvent && event) {
-    const eb = (event as any).earlyBirdDiscount
+    const eb = event.earlyBirdDiscount
     if (eb?.enabled && (!eb.membersOnly || isMember)) {
       const now = new Date()
       const startTime = new Date(eb.startTime ?? 0)
@@ -512,7 +519,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
   const addOnsTotal = eventAddOns.reduce((sum, a) => sum + a.price * (addOnQty[a.name] ?? 0), 0)
   const netAmount = Math.max(afterCoupon - (reservedDiscount || 0), 0) + addOnsTotal
   // When the club absorbs fees, the buyer pays the base net and fees are not appended.
-  const clubFeePercent = (event as any)?.platformFeePercent ?? 5
+  const clubFeePercent = event?.platformFeePercent ?? 5
   const { feeBreakdown, amountToCharge, feesAbsorbed } = resolveCheckoutCharge(netAmount, event?.feeHandlingType, clubFeePercent)
   const checkoutEventId = event?._id ? String(event._id) : undefined
   const isPaidCheckout = event ? isEventPaid(event) : false
@@ -523,7 +530,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
 
     const searchPhone = phoneNumber || primaryPhone || user?.phoneNumber || ""
     const searchEmail = emailAddress || guestEmail || user?.email || ""
-    const clubId = event?.clubId || (event as any)?.club?._id
+    const clubId = event?.clubId || (event as { club?: { _id?: string } } | null)?.club?._id
 
     if (!clubId || (!searchPhone && !searchEmail)) return
     if (currentSubtotal <= 0) return
@@ -814,7 +821,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         toast.error(res.message || 'Failed to check registration status')
         return
       }
-      const payload = (res.data as any)?.data ?? res.data
+      const payload = (res.data as { data?: CheckPayload })?.data ?? (res.data as CheckPayload)
       if (payload?.alreadyBooked) {
         const regStatus = (payload?.registrationStatus || payload?.status || payload?.registration?.status || '').toLowerCase()
         const isCancelled = ['cancelled', 'canceled', 'refunded'].includes(regStatus)
@@ -1082,7 +1089,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         name: "RallyUp",
         description: `${ticketCount} ticket(s) for ${event.title}`,
         order_id: razorpayOrderId,
-        handler: async (response: any) => {
+        handler: async (response: RazorpayPaymentResponse) => {
           if (checkoutSettled || razorpaySettledRef.current) return
           checkoutSettled = true
           razorpaySettledRef.current = true
@@ -1147,7 +1154,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         },
         prefill: {
           name: bookingAttendees[0]?.name ?? userDefaultName,
-          email: (user as any)?.email ?? "",
+          email: asLooseUser(user)?.email ?? "",
           contact: bookingAttendees[0]?.phone ?? userDefaultPhone,
         },
         theme: { color: "#3b82f6" },
@@ -1159,7 +1166,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       }
 
       const rzp = new window.Razorpay(options)
-      rzp.on("payment.failed", (r: any) => {
+      rzp.on("payment.failed", (r: RazorpayFailureResponse) => {
         toast.error(r.error?.description ?? "Payment failed")
         setRazorpayOpen(false)
         setLoading(false)
@@ -1168,7 +1175,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -1309,7 +1316,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         name: "RallyUp",
         description: `Payment for ${event.title} - ${ticketCount} ticket(s)`,
         order_id: razorpayOrderId,
-        handler: async (response: any) => {
+        handler: async (response: RazorpayPaymentResponse) => {
           if (checkoutSettled || razorpaySettledRef.current) return
           checkoutSettled = true
           razorpaySettledRef.current = true
@@ -1391,7 +1398,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       }
 
       const rzp = new window.Razorpay(options)
-      rzp.on("payment.failed", (r: any) => {
+      rzp.on("payment.failed", (r: RazorpayFailureResponse) => {
         toast.error(r.error?.description ?? "Payment processing failed. Please try again.")
         setRazorpayOpen(false)
         setLoading(false)
@@ -1401,8 +1408,8 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed to initiate payment. Please try again.")
+    } catch (err: unknown) {
+      toast.error((err as { message?: string })?.message ?? "Failed to initiate payment. Please try again.")
       setLoading(false)
     }
   }
@@ -1549,7 +1556,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         name: "RallyUp",
         description: `${cartItems.length} ticket type(s) for ${event.title}`,
         order_id: razorpayOrderId,
-        handler: async (response: any) => {
+        handler: async (response: RazorpayPaymentResponse) => {
           if (checkoutSettled || razorpaySettledRef.current) return
           checkoutSettled = true
           razorpaySettledRef.current = true
@@ -1628,7 +1635,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       }
 
       const rzp = new window.Razorpay(options)
-      rzp.on("payment.failed", (r: any) => {
+      rzp.on("payment.failed", (r: RazorpayFailureResponse) => {
         toast.error(r.error?.description ?? "Payment failed")
         setRazorpayOpen(false)
         setLoading(false)
@@ -1637,7 +1644,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -1780,7 +1787,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         name: "RallyUp",
         description: `${cartItems.length} ticket type(s) for ${event.title}`,
         order_id: razorpayOrderId,
-        handler: async (response: any) => {
+        handler: async (response: RazorpayPaymentResponse) => {
           if (checkoutSettled || razorpaySettledRef.current) return
           checkoutSettled = true
           razorpaySettledRef.current = true
@@ -1842,7 +1849,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         },
         prefill: {
           name: bookingAttendees[0]?.name ?? userDefaultName,
-          email: (user as any)?.email ?? "",
+          email: asLooseUser(user)?.email ?? "",
           contact: bookingAttendees[0]?.phone ?? userDefaultPhone,
         },
         theme: { color: "#3b82f6" },
@@ -1854,7 +1861,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       }
 
       const rzp = new window.Razorpay(options)
-      rzp.on("payment.failed", (r: any) => {
+      rzp.on("payment.failed", (r: RazorpayFailureResponse) => {
         toast.error(r.error?.description ?? "Payment failed")
         setRazorpayOpen(false)
         setLoading(false)
@@ -1863,7 +1870,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -2221,7 +2228,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
                         <div>
                           <div className="font-medium text-green-900 text-sm">
                             Early Bird Discount Applied!
-                            {(event as any)?.earlyBirdDiscount?.membersOnly && " (Members Only)"}
+                            {event?.earlyBirdDiscount?.membersOnly && " (Members Only)"}
                           </div>
                           <div className="text-xs text-green-700">
                             You're saving {fmt(simpleEarlyBirdDiscountTotal, currency)} on your order

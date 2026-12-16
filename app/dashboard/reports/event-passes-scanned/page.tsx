@@ -117,7 +117,9 @@ export default function EventPassesScannedReportPage() {
                 ? JSON.parse(res.data.summary.eventOptions)
                 : res.data.summary.eventOptions
               if (Array.isArray(parsed)) setEventOptions(parsed)
-            } catch {}
+            } catch (err) {
+              console.warn('Invalid eventOptions in report summary', err)
+            }
           }
         }
       } else {
@@ -324,7 +326,7 @@ export default function EventPassesScannedReportPage() {
                 <Label className="text-xs text-muted-foreground">Event</Label>
                 <Select
                   value={filters.extras?.eventId || "all"}
-                  onValueChange={(val) => setFilters((prev) => ({ ...prev, extras: { ...prev.extras, eventId: val } }))}
+                  onValueChange={(val) => { setPage(1); setFilters((prev) => ({ ...prev, extras: { ...prev.extras, eventId: val } })) }}
                 >
                   <SelectTrigger className="w-full sm:w-44">
                     <SelectValue placeholder="All Events" />

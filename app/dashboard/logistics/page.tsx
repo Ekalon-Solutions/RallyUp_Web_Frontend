@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { apiClient } from '@/lib/api';
+import type { CaughtError, LooseUser } from '@/lib/caught-error'
 
 type HealthStatus = 'connected' | 'degraded' | 'disconnected' | null;
 
@@ -97,7 +98,7 @@ export default function LogisticsPage() {
   const [tracesTotal, setTracesTotal] = useState(0);
   const [tracesPages, setTracesPages] = useState(1);
 
-  const isSystemOwner = (user as any)?.role === 'system_owner';
+  const isSystemOwner = (user as LooseUser)?.role === 'system_owner';
 
   const fetchHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -121,6 +122,9 @@ export default function LogisticsPage() {
       try {
         const res = await apiClient.getShiprocketCouriers(refresh);
         if (res.success && res.data) setCouriers(res.data.couriers ?? []);
+        else toast.error(res.error || 'Failed to load couriers');
+      } catch {
+        toast.error('Failed to load couriers');
       } finally {
         setCouriersLoading(false);
       }
@@ -139,7 +143,9 @@ export default function LogisticsPage() {
           setTracesTotal(res.data.total ?? 0);
           setTracesPages(res.data.pages ?? 1);
           setTracesPage(page);
-        }
+        } else toast.error(res.error || 'Failed to load traces');
+      } catch {
+        toast.error('Failed to load traces');
       } finally {
         setTracesLoading(false);
       }
@@ -174,7 +180,8 @@ export default function LogisticsPage() {
           setHealthReason(res.data.message);
         }
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       toast.error(err?.message && !err.message.includes('TypeError') && !err.message.includes('NetworkError')
         ? err.message
         : 'Connectivity test failed. Please check your network connection.');

@@ -1,6 +1,8 @@
 import type { Event } from '@/lib/api';
 import { normalizeEventVenues } from '@/lib/event-display-price';
 
+// Product decision: SMAAASH events intentionally display 60 fewer attendees (seats held back from public count).
+// Display-only; the backend value is unchanged. Remove here if reserved seats get modelled in the backend.
 export const SMAAASH_DISPLAY_ATTENDEE_OFFSET = 60;
 
 export function isSmaaashEvent(event: { title?: string } | null | undefined): boolean {

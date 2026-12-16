@@ -67,6 +67,9 @@ export function VendorRoster({ onChanged }: VendorRosterProps) {
     try {
       const res = await apiClient.listClubVendors(activeClubId)
       if (res.success && Array.isArray(res.data)) setVendors(res.data as Vendor[])
+      else toast.error(res.error || "Failed to load vendors")
+    } catch {
+      toast.error("Failed to load vendors")
     } finally {
       setLoading(false)
     }

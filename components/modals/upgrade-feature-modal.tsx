@@ -52,16 +52,16 @@ export function UpgradeFeatureModal({
   featureLabel,
 }: Props) {
   const { user } = useAuth()
-  const [message, setMessage] = useState("")
+  const [message, setMessage] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const description = FEATURE_DESCRIPTIONS[featureKey]
   const unlockTier = FEATURE_UNLOCK_TIER[featureKey]
 
-  const displayMessage = message || buildPrefilledMessage(featureLabel, user?.name)
+  const displayMessage = message ?? buildPrefilledMessage(featureLabel, user?.name)
 
   const handleOpenChange = (v: boolean) => {
-    if (!v) setMessage("")
+    if (!v) setMessage(null)
     onOpenChange(v)
   }
 
@@ -133,12 +133,13 @@ export function UpgradeFeatureModal({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-foreground">
+            <label htmlFor="upgrade-message" className="text-sm font-semibold text-foreground">
               Message to Wingman support
             </label>
             <Textarea
               rows={5}
-              value={message || displayMessage}
+              id="upgrade-message"
+              value={displayMessage}
               onChange={(e) => setMessage(e.target.value)}
               className="resize-none text-sm font-medium bg-muted/30 border-muted-foreground/20 focus-visible:ring-amber-500"
               placeholder={displayMessage}

@@ -97,9 +97,9 @@ export function EventFeeManagementSection({
     apiClient.getMyClubFeatures(clubId)
       .then((res) => {
         if (res.success && res.data) {
-          const actualData = (res.data as any).data || res.data
-          const fee = actualData.platformFeePercent
-          setFetchedFee(fee !== undefined ? fee : PLATFORM_FEE_PERCENT)
+          const raw = res.data as { data?: { platformFeePercent?: unknown }; platformFeePercent?: unknown }
+          const fee = (raw.data || raw).platformFeePercent
+          setFetchedFee(typeof fee === "number" && Number.isFinite(fee) ? fee : PLATFORM_FEE_PERCENT)
         } else {
           setFetchedFee(PLATFORM_FEE_PERCENT)
         }

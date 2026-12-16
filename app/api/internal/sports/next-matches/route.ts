@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const text = await resp.text()
     // Proxy status and body
     return new NextResponse(text, { status: resp.status, headers: { 'content-type': resp.headers.get('content-type') || 'application/json' } })
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json({ message: 'Proxy error', error: String(e) }, { status: 500 })
   }
 }

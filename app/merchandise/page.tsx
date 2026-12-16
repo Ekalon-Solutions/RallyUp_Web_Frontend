@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -60,6 +60,8 @@ export default function MerchandisePage() {
   const [merchandise, setMerchandise] = useState<Merchandise[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const requestIdRef = useRef(0)
      const [categoryFilter, setCategoryFilter] = useState("all")
   const [sortBy, setSortBy] = useState("newest")
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
@@ -76,14 +78,24 @@ export default function MerchandisePage() {
     if (typeof window === "undefined") return
     const fromQuery = new URLSearchParams(window.location.search).get("clubId") || ""
     setClubId(selectedClubId || (fromQuery ? fromQuery : null))
+    setPage(1)
   }, [selectedClubId])
+
+  // Debounce typing and go back to page 1 in the same update so there's one request, not one per key.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchTerm)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [searchTerm])
 
   const formatCurrency = (amount: number, currencyCode: string = 'INR') => formatMoney(amount, currencyCode)
 
   useEffect(() => {
     if (clubId === null) return
     fetchMerchandise()
-  }, [page, searchTerm, categoryFilter, sortBy, showFeaturedOnly, clubId])
+  }, [page, debouncedSearch, categoryFilter, sortBy, showFeaturedOnly, clubId])
 
   useEffect(() => {
     if (clubId !== null) return
@@ -92,6 +104,7 @@ export default function MerchandisePage() {
   }, [clubId])
 
   const fetchMerchandise = async () => {
+    const requestId = ++requestIdRef.current
     try {
       setLoading(true)
       const params = new URLSearchParams({
@@ -99,42 +112,29 @@ export default function MerchandisePage() {
         limit: '12'
       })
 
-             if (searchTerm) params.append('search', searchTerm)
+             if (debouncedSearch) params.append('search', debouncedSearch)
        if (categoryFilter && categoryFilter !== 'all') params.append('category', categoryFilter)
        if (showFeaturedOnly) params.append('featured', 'true')
        if (clubId) params.append('clubId', clubId)
+       params.append('sort', sortBy)
 
       const response = await apiClient.get(`/merchandise/public?${params}`)
+      // A newer request has started; drop this (older) response.
+      if (requestId !== requestIdRef.current) return
       
       if (response.data) {
-        let items = response.data.merchandise || []
+        const items = response.data.merchandise || []
         
         if (items.length > 0) {
-        }
-        
-        switch (sortBy) {
-          case 'price-low':
-            items.sort((a: Merchandise, b: Merchandise) => a.price - b.price)
-            break
-          case 'price-high':
-            items.sort((a: Merchandise, b: Merchandise) => b.price - a.price)
-            break
-          case 'name':
-            items.sort((a: Merchandise, b: Merchandise) => a.name.localeCompare(b.name))
-            break
-          case 'newest':
-          default:
-            items.sort((a: Merchandise, b: Merchandise) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-            break
         }
         
         setMerchandise(items)
         setTotalPages(response.data.pagination?.pages || 1)
       }
     } catch (error) {
-      toast.error('Failed to load merchandise')
+      if (requestId === requestIdRef.current) toast.error('Failed to load merchandise')
     } finally {
-      setLoading(false)
+      if (requestId === requestIdRef.current) setLoading(false)
     }
   }
 
@@ -163,6 +163,8 @@ export default function MerchandisePage() {
     if (stockQuantity <= 5) return { label: 'Low Stock', color: 'text-yellow-600' }
     return { label: 'In Stock', color: 'text-green-600' }
   }
+
+  const isPurchasable = (item: Merchandise) => item.isAvailable !== false && item.stockQuantity > 0
 
   const handleAddToCart = (item: Merchandise) => {
     addToCart({
@@ -218,7 +220,7 @@ export default function MerchandisePage() {
         <div className="space-y-6">
           <Card>
             <CardContent className="py-10 text-center space-y-3">
-              <h2 className="text-xl font-semibold">No club selected</h2>
+              <h1 className="text-xl font-semibold">No club selected</h1>
               <p className="text-muted-foreground">
                 Please select a club to browse merchandise.
               </p>
@@ -267,8 +269,8 @@ export default function MerchandisePage() {
               </div>
 
               {/* Category Filter */}
-              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-full lg:w-[180px]">
+              <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1) }}>
+                <SelectTrigger aria-label="Filter by category" className="w-full lg:w-[180px]">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                                  <SelectContent>
@@ -282,8 +284,8 @@ export default function MerchandisePage() {
               </Select>
 
               {/* Sort */}
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="w-full lg:w-[180px]">
+              <Select value={sortBy} onValueChange={(v) => { setSortBy(v); setPage(1) }}>
+                <SelectTrigger aria-label="Sort by" className="w-full lg:w-[180px]">
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
@@ -297,7 +299,7 @@ export default function MerchandisePage() {
               {/* Featured Toggle */}
               <Button
                 variant={showFeaturedOnly ? "default" : "outline"}
-                onClick={() => setShowFeaturedOnly(!showFeaturedOnly)}
+                onClick={() => { setShowFeaturedOnly(!showFeaturedOnly); setPage(1) }}
                 className="w-full lg:w-auto"
               >
                 <Star className="w-4 h-4 mr-2" />
@@ -387,26 +389,29 @@ export default function MerchandisePage() {
                           </Badge>
 
                           {/* Quick Actions */}
-                          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 rounded-t-lg flex items-center justify-center opacity-0 group-hover:opacity-100">
+                          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-200 rounded-t-lg flex items-center justify-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus-within:bg-opacity-20">
                             <div className="flex space-x-2">
                               <Button
                                 size="sm"
                                 variant="secondary"
                                 onClick={() => handleViewProduct(item)}
+                                aria-label={`View ${item.name}`}
                               >
                                 <Eye className="w-4 h-4" />
                               </Button>
                              <Button
                                 size="sm"
                                 onClick={() => handleAddToCart(item)}
-                                disabled={item.stockQuantity === 0}
+                                disabled={!isPurchasable(item)}
+                                aria-label={`Add ${item.name} to cart`}
                               >
                                 <ShoppingCart className="w-4 h-4" />
                               </Button>
                               <Button
                                 size="sm"
                                 onClick={() => handleBuyNow(item)}
-                                disabled={item.stockQuantity === 0}
+                                disabled={!isPurchasable(item)}
+                                aria-label={`Buy ${item.name} now`}
                               >
                                 <CreditCard className="w-4 h-4" />
                               </Button>
@@ -592,7 +597,7 @@ export default function MerchandisePage() {
                                  <Button
                                     size="sm"
                                     onClick={() => handleAddToCart(item)}
-                                    disabled={item.stockQuantity === 0}
+                                    disabled={!isPurchasable(item)}
                                   >
                                     <ShoppingCart className="w-4 h-4 mr-1" />
                                     Add to Cart
@@ -600,7 +605,7 @@ export default function MerchandisePage() {
                                   <Button
                                     size="sm"
                                     onClick={() => handleBuyNow(item)}
-                                    disabled={item.stockQuantity === 0}
+                                    disabled={!isPurchasable(item)}
                                   >
                                     <CreditCard className="w-4 h-4 mr-1" />
                                     Buy Now

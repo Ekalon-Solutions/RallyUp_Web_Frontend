@@ -100,7 +100,7 @@ export default function MatchCenterPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold">Match Center</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">Match Center <Badge variant="secondary">Demo data</Badge></h1>
             <p className="text-muted-foreground">Manage fixtures, away days, and match-related activities</p>
           </div>
           <Button>

@@ -126,10 +126,14 @@ export default function MyClubsPage() {
   }
 
   const formatPrice = (price: number, currency: string = 'INR') => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(price)
+    try {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: currency,
+      }).format(price)
+    } catch {
+      return `${price} ${currency}`
+    }
   }
 
   const formatDate = (dateString: string) => formatDisplayDate(dateString)
@@ -162,8 +166,14 @@ export default function MyClubsPage() {
 
   const navigateToClub = (clubName?: string, clubWebsite?: string, clubSlug?: string) => {
     if (clubWebsite) {
-      window.open(clubWebsite, '_blank', 'noopener,noreferrer')
-      return
+      try {
+        if (/^https?:$/.test(new URL(clubWebsite).protocol)) {
+          window.open(clubWebsite, '_blank', 'noopener,noreferrer')
+          return
+        }
+      } catch {
+        // invalid URL: fall back to the club site below
+      }
     }
     const slug =
       clubSlug ||
