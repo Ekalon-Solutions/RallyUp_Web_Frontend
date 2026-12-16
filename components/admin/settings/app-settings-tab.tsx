@@ -72,10 +72,10 @@ export function AppSettingsTab() {
   }, [clubId])
 
   useEffect(() => {
-    if (clubId && (user as any)?.role === 'super_admin') {
+    if (clubId && (user as { role?: string } | null)?.role === 'super_admin') {
       loadClubDetails()
     }
-  }, [clubId, (user as any)?.role])
+  }, [clubId, (user as { role?: string } | null)?.role])
 
   const loadSettings = async () => {
     if (!clubId) return
@@ -237,7 +237,7 @@ export function AppSettingsTab() {
     )
   }
 
-  const canUseDangerZone = (user as any)?.role === 'super_admin' && !!clubId
+  const canUseDangerZone = (user as { role?: string } | null)?.role === 'super_admin' && !!clubId
   const isClubDeleted = !!clubDetails?.is_deleted
 
   return (

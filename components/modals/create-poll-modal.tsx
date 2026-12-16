@@ -42,8 +42,8 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
   const [isPublic, setIsPublic] = useState(editPoll?.isPublic !== undefined ? editPoll.isPublic : true)
   const [tags, setTags] = useState<string[]>(editPoll?.tags || [])
   const [tagInput, setTagInput] = useState("")
-  const [category, setCategory] = useState(editPoll?.category || "general")
-  const [priority, setPriority] = useState(editPoll?.priority || "medium")
+  const [category, setCategory] = useState<Poll["category"]>(editPoll?.category || "general")
+  const [priority, setPriority] = useState<Poll["priority"]>(editPoll?.priority || "medium")
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -78,7 +78,7 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
     setLoading(true)
 
     try {
-      const data: any = {
+      const data: Parameters<typeof apiClient.createPoll>[0] = {
         question: question.trim(),
         description: description.trim() || undefined,
         options: validOptions,
@@ -96,7 +96,7 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
       if (editPoll) {
         response = await apiClient.updatePoll(editPoll._id, data)
       } else {
-        data.clubId = clubId
+        data.clubId = clubId ?? undefined
         response = await apiClient.createPoll(data)
       }
 
@@ -108,7 +108,8 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
       } else {
         throw new Error(response.error || "Failed to save poll")
       }
-    } catch (error: any) {
+    } catch (e: unknown) {
+      const error = e as { message?: string }
       if (error.message?.includes("Access denied") || error.message?.includes("Unauthorized")) {
         toast.error("You don't have permission to create or edit polls")
       } else if (error.message?.includes("Club")) {
@@ -329,7 +330,7 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>
-                <Select value={category} onValueChange={(value) => setCategory(value as any)}>
+                <Select value={category} onValueChange={(value) => setCategory(value as Poll["category"])}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -345,7 +346,7 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
 
               <div className="space-y-2">
                 <Label htmlFor="priority">Priority</Label>
-                <Select value={priority} onValueChange={(value) => setPriority(value as any)}>
+                <Select value={priority} onValueChange={(value) => setPriority(value as Poll["priority"])}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

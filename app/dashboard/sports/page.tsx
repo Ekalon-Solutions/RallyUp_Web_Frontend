@@ -14,16 +14,19 @@ import { toast } from "sonner"
 import { useAuth } from "@/contexts/auth-context"
 import { buildAccessibleClubs } from "@/lib/clubContext"
 
+import type { LooseClub, LooseResponse } from '@/lib/caught-error'
+type SportsTeam = { idTeam?: string; name?: string; badge?: string; logo?: string; league?: string; country?: string; teamId?: string; teamName?: string; teamBadge?: string; teamLogo?: string }
+
 export default function SportsPage() {
   const { user } = useAuth()
   const isSystemOwner = user?.role === "system_owner"
-  const [clubs, setClubs] = useState<any[]>([])
+  const [clubs, setClubs] = useState<LooseClub[]>([])
   const [selectedClubId, setSelectedClubId] = useState<string>("")
   const [loadingClubs, setLoadingClubs] = useState(true)
   const [query, setQuery] = useState("")
-  const [results, setResults] = useState<any[]>([])
-  const [selected, setSelected] = useState<any>(null)
-  const [currentTeam, setCurrentTeam] = useState<any>(null)
+  const [results, setResults] = useState<SportsTeam[]>([])
+  const [selected, setSelected] = useState<SportsTeam | null>(null)
+  const [currentTeam, setCurrentTeam] = useState<SportsTeam | null>(null)
   const [loading, setLoading] = useState(false)
   const [fetchingEvents, setFetchingEvents] = useState(false)
   const [refreshingTable, setRefreshingTable] = useState(false)
@@ -42,7 +45,7 @@ export default function SportsPage() {
       try {
         const resp = await apiClient.getClubs({ page: 1, limit: 200 })
         if (resp.success && resp.data) {
-          const list = (resp.data as any).clubs ?? (Array.isArray(resp.data) ? resp.data : [])
+          const list = (resp.data as { clubs?: LooseClub[] }).clubs ?? (Array.isArray(resp.data) ? resp.data : [])
           setClubs(list)
         }
       } catch {
@@ -63,7 +66,7 @@ export default function SportsPage() {
     try {
       const resp = await apiClient.getClubSettings(clubId)
       if (resp.success && resp.data) {
-        const data = (resp.data as any).data || resp.data
+        const data = (resp.data as LooseResponse).data || resp.data
         const s = data.sports || {}
         if (s?.teamId || s?.teamName) {
           setCurrentTeam({ teamId: s.teamId, teamName: s.teamName, teamBadge: s.teamBadge, teamLogo: s.teamLogo })
@@ -80,10 +83,10 @@ export default function SportsPage() {
     if (!query || query.trim().length === 0) return toast.error("Enter a team name to search")
     try {
       setLoading(true)
-      const response = await apiClient.get<{ data: any[] }>('/sports/search-teams', { params: { q: query.trim() } })
+      const response = await apiClient.get<{ data: Array<SportsTeam & { leagueName?: string }> }>('/sports/search-teams', { params: { q: query.trim() } })
       const teams = response.success && Array.isArray(response.data?.data) ? response.data.data : []
       if (teams.length) {
-        setResults(teams.map((team: any) => ({
+        setResults(teams.map((team) => ({
           idTeam: team.idTeam,
           name: team.name,
           badge: team.badge,
@@ -193,8 +196,8 @@ export default function SportsPage() {
                     <SelectValue placeholder={loadingClubs ? "Loading clubs…" : "Select a club"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {clubs.map((club: any) => (
-                      <SelectItem key={club._id} value={club._id}>
+                    {clubs.map((club) => (
+                      <SelectItem key={club._id} value={club._id ?? ""}>
                         {club.name}
                       </SelectItem>
                     ))}
@@ -240,7 +243,7 @@ export default function SportsPage() {
                     <div className="space-y-2">
                       <Label>Results</Label>
                       <div className="grid gap-2">
-                        {results.map((r: any) => (
+                        {results.map((r) => (
                           <div
                             key={r.idTeam}
                             className={`p-2 border rounded flex items-center gap-3 cursor-pointer ${selected?.idTeam === r.idTeam ? "border-primary bg-primary/5" : ""}`}

@@ -82,7 +82,7 @@ export function ClubStatsModal({ club, trigger }: ClubStatsModalProps) {
     }
   }
 
-  const formatAddress = (address: any) => {
+  const formatAddress = (address?: { street?: string; city?: string; state?: string; zipCode?: string; country?: string } | null) => {
     if (!address) return 'Address not available'
     return `${address.street}, ${address.city}, ${address.state} ${address.zipCode}, ${address.country}`
   }

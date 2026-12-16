@@ -50,7 +50,7 @@ export default function ContentManagementPage() {
   const [priorityFilter, setPriorityFilter] = useState<string>("")
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [stats, setStats] = useState<any>(null)
+  const [stats, setStats] = useState<NonNullable<Awaited<ReturnType<typeof apiClient.getNewsStats>>['data']> | null>(null)
   const [showStats, setShowStats] = useState(false)
   const [showReadMoreModal, setShowReadMoreModal] = useState(false)
   const [selectedNewsForReadMore, setSelectedNewsForReadMore] = useState<News | null>(null)
@@ -95,7 +95,7 @@ export default function ContentManagementPage() {
       
       if (seq !== newsSeq.current) return // superseded by a newer request
       if (response.success && response.data) {
-        const data: any = response.data
+        const data = response.data
         const items = Array.isArray(data) ? data : (data?.news || [])
         setNews(items)
         if (data?.pagination) {
@@ -119,7 +119,7 @@ export default function ContentManagementPage() {
       }
       const response = await apiClient.getNewsStats(clubId)
       if (response.success) {
-        setStats(response.data)
+        setStats(response.data ?? null)
       }
     } catch (error) {
       console.error("Failed to load news stats", error)
@@ -308,7 +308,7 @@ export default function ContentManagementPage() {
                   <div>
                     <h4 className="font-semibold mb-3">Articles by Category</h4>
                     <div className="space-y-2">
-                      {stats.categoryStats?.map((cat: any) => (
+                      {stats.categoryStats?.map((cat) => (
                         <div key={cat._id} className="flex justify-between items-center">
                           <span className="capitalize">{cat._id}</span>
                           <Badge variant="secondary">{cat.count}</Badge>
@@ -319,7 +319,7 @@ export default function ContentManagementPage() {
                   <div>
                     <h4 className="font-semibold mb-3">Articles by Priority</h4>
                     <div className="space-y-2">
-                      {stats.priorityStats?.map((pri: any) => (
+                      {stats.priorityStats?.map((pri) => (
                         <div key={pri._id} className="flex justify-between items-center">
                           <span className="capitalize">{pri._id}</span>
                           <Badge variant="secondary">{pri.count}</Badge>

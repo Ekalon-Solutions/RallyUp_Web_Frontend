@@ -13,6 +13,7 @@ import { clearVendorSession, storeVendorSession } from '@/lib/vendorSession';
 import { isVendorOnboardingComplete } from '@/lib/vendorOnboarding';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import type { CaughtError, LooseUser } from '@/lib/caught-error'
 
 export default function QuickScannerPageInner() {
   const { isAuthenticated, isLoading, isVendor, isDashboardStaff, user } = useAuth();
@@ -40,7 +41,7 @@ export default function QuickScannerPageInner() {
       return;
     }
     if (isVendor || user?.role === 'vendor') {
-      const userId = String((user as any)?._id || '');
+      const userId = String((user as LooseUser)?._id || '');
       if (!isVendorOnboardingComplete(userId)) {
         router.replace('/vendor/onboarding');
       }
@@ -132,7 +133,8 @@ export default function QuickScannerPageInner() {
         venueLatitude: lat,
         venueLongitude: lng,
       });
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
       toast.error(e?.message || 'Could not start scan session');
     } finally {
       setStartingSession(false);

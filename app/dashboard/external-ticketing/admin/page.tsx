@@ -121,10 +121,10 @@ export default function AdminExternalTicketsPage() {
       })
       
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
-          setRequests(arr as any)
+          setRequests(arr)
           // Clear selections when data changes
           setSelectedIds(new Set())
         } else {
@@ -133,7 +133,7 @@ export default function AdminExternalTicketsPage() {
       } else {
         toast.error('Failed to load requests')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error('Failed to load requests')
     } finally {
       setLoading(false)
@@ -180,7 +180,7 @@ export default function AdminExternalTicketsPage() {
       setBulkUpdating(true)
       const resp = await apiClient.bulkUpdateExternalTicketRequestStatus(
         Array.from(selectedIds),
-        status as any
+        status as ExternalTicketRequest['status']
       )
       
       if (resp.success) {
@@ -190,7 +190,7 @@ export default function AdminExternalTicketsPage() {
       } else {
         toast.error('Failed to update requests')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error('Failed to update requests')
     } finally {
       setBulkUpdating(false)
@@ -219,7 +219,7 @@ export default function AdminExternalTicketsPage() {
       const filename = result.filename || `external_ticket_requests_${clubId}_${Date.now()}.${format}`
       triggerBlobDownload(blob, filename)
       toast.success('Download started')
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('Failed to export requests')
     } finally {
       setExporting(false)
@@ -519,7 +519,7 @@ export default function AdminExternalTicketsPage() {
                               </TableCell>
                               <TableCell>
                                 <div className="text-sm">
-                                  {fixture ? (fixture as any).title : '—'}
+                                  {fixture ? fixture.title : '—'}
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -532,7 +532,7 @@ export default function AdminExternalTicketsPage() {
                                   value={r.status}
                                   onValueChange={async (newStatus) => {
                                     try {
-                                      const resp = await apiClient.updateExternalTicketRequestStatus(r._id, newStatus as any)
+                                      const resp = await apiClient.updateExternalTicketRequestStatus(r._id, newStatus as ExternalTicketRequest['status'])
                                       if (resp.success) {
                                         toast.success('Status updated')
                                         fetchRequests()

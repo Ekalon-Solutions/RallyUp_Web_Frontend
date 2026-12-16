@@ -2,8 +2,8 @@ import { GOOGLE_ANALYTICS_MEASUREMENT_ID } from "./analytics-config";
 
 declare global {
   interface Window {
-    dataLayer?: any[];
-    gtag?: (...args: any[]) => void;
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
   }
 }
 
@@ -11,7 +11,7 @@ class WebAnalyticsService {
   /**
    * Log custom event
    */
-  async logEvent(eventName: string, eventParams?: Record<string, any>): Promise<void> {
+  async logEvent(eventName: string, eventParams?: Record<string, unknown>): Promise<void> {
     if (typeof window === "undefined") return;
 
     try {
@@ -83,7 +83,7 @@ class WebAnalyticsService {
   /**
    * Set user properties
    */
-  async setUserProperties(properties: Record<string, any>): Promise<void> {
+  async setUserProperties(properties: Record<string, unknown>): Promise<void> {
     if (typeof window === "undefined") return;
 
     try {
@@ -104,7 +104,7 @@ class WebAnalyticsService {
     if (user.id) {
       await this.setUserId(user.id);
     }
-    const props: Record<string, any> = {};
+    const props: Record<string, unknown> = {};
     if (user.role) props.user_role = user.role;
     if (user.clubId) props.active_club_id = user.clubId;
     if (Object.keys(props).length > 0) {

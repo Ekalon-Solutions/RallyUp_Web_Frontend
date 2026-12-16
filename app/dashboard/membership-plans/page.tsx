@@ -25,6 +25,8 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage } from "@/components/feature-gate"
 
+import { idOf } from '@/lib/caught-error'
+import type { CaughtError, ErrorBody, LooseUser, LooseMembership, LooseResponse } from '@/lib/caught-error'
 interface MembershipPlan {
   _id: string
   name: string
@@ -87,8 +89,7 @@ export default function MembershipPlansPage() {
       if (reqId !== loadReqId.current) return // superseded by a newer club switch
 
       if (response.success) {
-        const respAny: any = response
-        const plansData = Array.isArray(respAny.data) ? respAny.data : (respAny.data?.data || [])
+        const plansData = Array.isArray(response.data) ? response.data : (((response.data as unknown) as { data?: MembershipPlan[] } | undefined)?.data || [])
         setPlans(plansData)
 
         if (plansData.length === 0) {
@@ -102,14 +103,15 @@ export default function MembershipPlansPage() {
           }).catch(() => {})
         }
       } else {
-        const errorDetails = (response as any).errorDetails || {}
+        const errorDetails = (response as LooseResponse).errorDetails || {}
         const errorMessage = response.error || 'Unknown error occurred'
-        const statusCode = errorDetails.statusCode || (response as any).statusCode || 'Unknown'
+        const statusCode = errorDetails.statusCode || (response as LooseResponse).statusCode || 'Unknown'
         toast.error(`Failed to load membership plans: ${errorMessage}. Status: ${statusCode}. Please check your authentication and try again.`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const errorMessage = error?.message || 'Network error or server unavailable'
-      const errorDetails = error?.response?.data || error?.response || {}
+      const errorDetails: ErrorBody = error?.response?.data || (error?.response as ErrorBody | undefined) || {}
       toast.error(`Failed to load membership plans due to: ${errorMessage}. ${errorDetails.message ? `Details: ${errorDetails.message}` : ''} Please check your internet connection and try again.`)
     } finally {
       if (reqId === loadReqId.current) setIsLoading(false)
@@ -126,7 +128,7 @@ export default function MembershipPlansPage() {
           : (cardsResponse.data?.data || [])
 
         const planIdsWithCards = new Set<string>()
-        cards.forEach((card: any) => {
+        cards.forEach((card) => {
           if (card.membershipPlan && card.membershipPlan._id) {
             planIdsWithCards.add(card.membershipPlan._id)
           }
@@ -150,20 +152,20 @@ export default function MembershipPlansPage() {
       let clubsList: Array<{ _id: string; name: string }> = []
 
       const userRole = user?.role
-      const userAny = user as any
+      const userAny = user as LooseUser
 
       if (userRole === 'system_owner') {
         const clubsResp = await apiClient.getPublicClubs()
         clubsList = clubsResp.success ? (clubsResp.data?.clubs || []) : []
       } else if (userRole === 'admin' || userRole === 'super_admin') {
         if (userAny?.club?._id) {
-          clubsList = [{ _id: userAny.club._id, name: userAny.club.name }]
+          clubsList = [{ _id: userAny.club._id, name: userAny.club.name ?? '' }]
         } else if (userAny?.memberships && Array.isArray(userAny.memberships)) {
           clubsList = userAny.memberships
-            .filter((m: any) => m.club_id && m.status === 'active')
-            .map((m: any) => ({
-              _id: m.club_id._id || m.club_id,
-              name: m.club_id.name || 'Unknown Club'
+            .filter((m: LooseMembership) => m.club_id && m.status === 'active')
+            .map((m: LooseMembership) => ({
+              _id: idOf(m.club_id) ?? '',
+              name: m.club_id?.name || 'Unknown Club'
             }))
         }
 
@@ -180,10 +182,10 @@ export default function MembershipPlansPage() {
       } else {
         if (userAny?.memberships && Array.isArray(userAny.memberships)) {
           clubsList = userAny.memberships
-            .filter((m: any) => m.club_id && m.status === 'active')
-            .map((m: any) => ({
-              _id: m.club_id._id || m.club_id,
-              name: m.club_id.name || 'Unknown Club'
+            .filter((m: LooseMembership) => m.club_id && m.status === 'active')
+            .map((m: LooseMembership) => ({
+              _id: idOf(m.club_id) ?? '',
+              name: m.club_id?.name || 'Unknown Club'
             }))
         }
       }
@@ -236,7 +238,8 @@ export default function MembershipPlansPage() {
       } else {
         toast.error(response.error || "Failed to deactivate plan")
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const msg = error?.response?.data?.error || error?.message || "Failed to deactivate plan"
       toast.error(msg)
     } finally {
@@ -262,7 +265,8 @@ export default function MembershipPlansPage() {
       } else {
         toast.error(response.error || "Failed to remove plan")
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const msg = error?.response?.data?.error || error?.message || "Failed to remove plan"
       toast.error(msg)
     } finally {
@@ -284,20 +288,21 @@ export default function MembershipPlansPage() {
         toast.success(`Membership plan "${planName}" has been ${newStatus} successfully. ${newStatus === 'activated' ? 'The plan is now available for members to purchase.' : 'The plan is now hidden and cannot be purchased.'}`)
         await loadPlans()
       } else {
-        const errorDetails = (response as any).errorDetails || {}
+        const errorDetails = (response as LooseResponse).errorDetails || {}
         const errorMessage = response.error || 'Unknown error occurred'
-        const statusCode = (errorDetails as any).statusCode || (response as any).statusCode || 'Unknown'
-        const detailsMsg = (errorDetails as any).message || (errorDetails as any).details || ''
+        const statusCode = (errorDetails as LooseResponse).statusCode || (response as LooseResponse).statusCode || 'Unknown'
+        const detailsMsg = (errorDetails as Record<string, unknown>).message || (errorDetails as Record<string, unknown>).details || ''
         toast.error(`Failed to ${!currentStatus ? 'activate' : 'deactivate'} membership plan "${planName}" (ID: ${planId}): ${errorMessage}. Status: ${statusCode}. ${detailsMsg ? `Details: ${detailsMsg}.` : ''} Please try again.`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const plan = plans.find(p => p._id === planId)
       const planName = plan?.name || 'Unknown Plan'
       const newStatus = !currentStatus ? 'activate' : 'deactivate'
       const errorMessage = error?.message || 'Network error or server unavailable'
       const errorDetails = error?.response?.data || {}
       const statusCode = error?.response?.status || 'Unknown'
-      const detailsMsg = (errorDetails as any)?.message || (errorDetails as any)?.details || ''
+      const detailsMsg = (errorDetails as Record<string, unknown>)?.message || (errorDetails as Record<string, unknown>)?.details || ''
       toast.error(`Failed to ${newStatus} membership plan "${planName}" (ID: ${planId}) due to: ${errorMessage}. Status: ${statusCode}. ${detailsMsg ? `Details: ${detailsMsg}.` : ''} Please check your connection and try again.`)
     }
   }

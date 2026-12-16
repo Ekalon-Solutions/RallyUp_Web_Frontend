@@ -404,7 +404,7 @@ function DashboardSidebar({
               : null
             const staleSelection = Boolean(activeClubId && !matchedClub && sidebarClubs.length > 0)
             const currentClub = matchedClub ?? null
-            const settingsLogo = settings ? ((settings as any).designSettings?.logo) : undefined
+            const settingsLogo = settings ? ((settings as { designSettings?: { logo?: string } }).designSettings?.logo) : undefined
             const displayLogo = settingsLogo || currentClub?.logo
             const hasMultipleClubs = sidebarClubs.length > 1
 
@@ -727,7 +727,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
   }, [user, sidebarClubs, activeClubId, setActiveClubId])
 
   const clubId = useMemo(() => {
-    if (!user || user.role === "system_owner" || user.role === "vendor" || (user as any)?.isVendor) return undefined
+    if (!user || user.role === "system_owner" || user.role === "vendor" || (user as { isVendor?: boolean } | null)?.isVendor) return undefined
     const reconciled = reconcileActiveClubId(activeClubId, sidebarClubs)
     return reconciled ?? undefined
   }, [user, activeClubId, sidebarClubs])

@@ -34,9 +34,8 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled, getFeatureConstraint } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay, UsageMeter } from "@/components/feature-gate"
 
-declare global {
-  interface Window { Razorpay: any }
-}
+import type { CaughtError } from '@/lib/caught-error'
+// window.Razorpay is declared globally by the checkout modals
 
 const bytesToReadable = (bytes: number): string => {
   if (!bytes) return "0 B"
@@ -178,7 +177,7 @@ function uploadAlbumChunk(
   files: File[],
   sessionId: string,
   onChunkProgress: (percent: number) => void
-): Promise<any> {
+): Promise<unknown> {
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
   const endpoint = getApiUrl(`/gallery/albums/${albumId}/upload`)
   const formData = new FormData()
@@ -222,7 +221,7 @@ async function uploadAlbumFiles(
   files: File[],
   onProgress: (p: number) => void,
   sessionId: string
-): Promise<any> {
+): Promise<unknown> {
   const totalBytes = files.reduce((sum, f) => sum + f.size, 0)
   const chunks: File[][] = []
   for (let i = 0; i < files.length; i += UPLOAD_CHUNK_FILES) {
@@ -236,7 +235,7 @@ async function uploadAlbumFiles(
     onProgress(totalBytes > 0 ? Math.min(100, Math.round((loaded / totalBytes) * 100)) : 0)
   }
 
-  let lastResult: any = null
+  let lastResult: unknown = null
   const uploaded: File[] = []
   for (let i = 0; i < chunks.length; i += UPLOAD_CONCURRENT_CHUNKS) {
     const wave = chunks.slice(i, i + UPLOAD_CONCURRENT_CHUNKS)
@@ -499,7 +498,8 @@ export default function GalleryManagementPage() {
       setSelectedFiles([])
       await loadData()
       setSelectedAlbumId(selectedAlbumId)
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
       const done: File[] = e?.uploaded ?? []
       if (done.length) {
         setSelectedFiles((prev) => prev.filter((f) => !done.includes(f)))
@@ -652,7 +652,7 @@ export default function GalleryManagementPage() {
         name: "RallyUp",
         description: `${storageGb} GB Gallery Storage — ${BILLING_LABELS[plan]}`,
         theme: { color: "#3b82f6" },
-        handler: async (response: any) => {
+        handler: async (response: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) => {
           if (checkoutSettled) return
           checkoutSettled = true
           try {
@@ -674,7 +674,8 @@ export default function GalleryManagementPage() {
               response.razorpay_subscription_id,
               response.razorpay_signature,
             )
-          } catch (e: any) {
+          } catch (eRaw: unknown) {
+            const e = eRaw as CaughtError
             toast.error(e?.message || "Payment verified but activation failed. Contact support.")
           } finally {
             setCheckoutBusy(false)
@@ -693,13 +694,14 @@ export default function GalleryManagementPage() {
       }
 
       const rzp = new window.Razorpay(options)
-      rzp.on("payment.failed", (r: any) => {
+      rzp.on("payment.failed", (r: { error?: { description?: string } }) => {
         toast.error(r.error?.description || "Payment failed.")
         setCheckoutBusy(false)
       })
       setUpgradeModalOpen(false)
       rzp.open()
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
       toast.error(e?.message || "Failed to initiate subscription checkout.")
       setCheckoutBusy(false)
     }
@@ -731,7 +733,8 @@ export default function GalleryManagementPage() {
     try {
       await activateStorage(storageGb, plan, paymentId, razorpayOrderId, undefined, razorpaySignature)
       setPendingUpgrade(null)
-    } catch (e: any) {
+    } catch (eRaw: unknown) {
+      const e = eRaw as CaughtError
       toast.error(e?.message || "Failed to activate storage upgrade after payment")
     }
   }

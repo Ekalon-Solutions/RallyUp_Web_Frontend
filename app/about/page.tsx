@@ -208,7 +208,7 @@ export default function AboutPage(): React.JSX.Element {
                                     </div>
                                     <div className="relative z-10 mt-auto">
                                         <h3 className="font-bold text-[#595959] group-hover:text-[#CC3B16] text-xl mb-3">Membership Management</h3>
-                                        <p className="text-[#595959] group-hover:text-[#CC3B16] text-sm leading-relaxed md:max-w-[85%]">
+                                        <p className="text-[#BFBFBF] group-hover:text-[#CC3B16] text-sm leading-relaxed md:max-w-[85%]">
                                             Handle enrollment, maintain data integrity, manage access, and track member status from a single control center.
                                         </p>
                                     </div>

@@ -17,6 +17,7 @@ import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { useAuth } from "@/contexts/auth-context"
 import { useSelectedClubId } from "@/hooks/useSelectedClubId"
+import { asLooseUser } from "@/lib/loose-user"
 
 const ACTIVE_BADGE = 'bg-green-500 text-white hover:bg-green-600 border-transparent'
 
@@ -45,7 +46,7 @@ export default function UserMembershipCardPage() {
     }
     
     if (user && typeof user === 'object') {
-      const userAny = user as any
+      const userAny = asLooseUser(user)
       if (userAny.first_name && userAny.last_name) {
         return `${userAny.first_name} ${userAny.last_name}`
       }

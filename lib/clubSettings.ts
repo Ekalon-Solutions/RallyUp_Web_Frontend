@@ -24,7 +24,7 @@ export interface ClubSettings {
     motto: string
   }
   appSettings: {
-    notifications: any
+    notifications: unknown
     maintenanceMode: boolean
     openRegistration: boolean
     publicEvents: boolean
@@ -48,6 +48,7 @@ export async function getClubSettings(clubId: string, forceRefresh = false): Pro
     }
     return null
   } catch (error) {
+    console.error('Failed to load club settings:', error)
     return null
   }
 }

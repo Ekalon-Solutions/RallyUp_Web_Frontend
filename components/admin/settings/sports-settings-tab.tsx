@@ -9,13 +9,21 @@ import { useRequiredClubId } from '@/hooks/useRequiredClubId'
 import { apiClient } from '@/lib/api'
 import { toast } from 'sonner'
 
+interface SportsTeam {
+  idTeam: string
+  name?: string
+  badge?: string
+  logo?: string
+  country?: string
+}
+
 export default function SportsSettingsTab() {
   const clubId = useRequiredClubId()
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<any[]>([])
-  const [selected, setSelected] = useState<any>(null)
-  const [currentTeam, setCurrentTeam] = useState<any>(null)
+  const [results, setResults] = useState<SportsTeam[]>([])
+  const [selected, setSelected] = useState<SportsTeam | null>(null)
+  const [currentTeam, setCurrentTeam] = useState<{ teamName?: string; teamId?: string; teamBadge?: string; teamLogo?: string } | null>(null)
   const [fetchingEvents, setFetchingEvents] = useState(false)
   const [refreshingTable, setRefreshingTable] = useState(false)
 
@@ -43,8 +51,8 @@ export default function SportsSettingsTab() {
       setLoading(true)
       // Proxied through the backend so the TheSportsDB API key stays server-side.
       const resp = await apiClient.searchSportsTeams(String(clubId), query.trim())
-      const body: any = resp.data
-      const teams: any[] = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
+      const body = resp.data as unknown as SportsTeam[] | { data?: SportsTeam[] } | undefined
+      const teams: SportsTeam[] = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
       if (resp.success && teams.length > 0) {
         setResults(teams)
       } else {
@@ -161,7 +169,7 @@ export default function SportsSettingsTab() {
           <div className="space-y-2">
             <Label>Results</Label>
             <div className="grid gap-2">
-              {results.map((r: any) => (
+              {results.map((r) => (
                 <button type="button" key={r.idTeam} aria-pressed={selected?.idTeam === r.idTeam} className={`w-full text-left p-2 border rounded flex items-center gap-3 ${selected?.idTeam === r.idTeam ? 'border-primary bg-primary/5' : ''}`} onClick={() => setSelected(r)}>
                   {r.badge ? <img src={r.badge} alt={`${r.name} badge`} className="w-10 h-10 object-contain" /> : <div className="w-10 h-10 bg-gray-100" />}
                   <div className="flex-1">

@@ -7,8 +7,8 @@ export function AntiScrapingProtection() {
     const detectHeadless = () => {
       const checks = {
         webdriver: navigator.webdriver,
-        chrome: !!(window as any).chrome,
-        permissions: !!(navigator as any).permissions,
+        chrome: !!(window as Window & { chrome?: unknown }).chrome,
+        permissions: !!(navigator as Navigator & { permissions?: unknown }).permissions,
         plugins: navigator.plugins.length === 0,
         languages: navigator.languages.length === 0,
       }

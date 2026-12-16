@@ -38,6 +38,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay } from "@/components/feature-gate"
 
+import type { CaughtError } from '@/lib/caught-error'
 export default function PollsManagementPage() {
   const { user } = useAuth()
   const clubId = useRequiredClubId()
@@ -65,22 +66,23 @@ export default function PollsManagementPage() {
       const response = await apiClient.getPolls({
         clubId,
         search: searchTerm || undefined,
-        status: statusFilter !== "all" ? statusFilter as any : undefined,
-        category: categoryFilter !== "all" ? categoryFilter as any : undefined,
+        status: statusFilter !== "all" ? statusFilter as NonNullable<Parameters<typeof apiClient.getPolls>[0]>['status'] : undefined,
+        category: categoryFilter !== "all" ? categoryFilter as NonNullable<Parameters<typeof apiClient.getPolls>[0]>['category'] : undefined,
         page: 1,
         limit: 200
       })
 
       if (reqId !== pollsReqId.current) return // stale response
       if (response.success && response.data) {
-        const data: any = response.data
+        const data = response.data
         const list = Array.isArray(data?.polls) ? data.polls : (Array.isArray(data) ? data : [])
         setPolls(list)
       } else {
         toast.error(response.error || "Failed to load polls")
         setPolls([])
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       if (error.message?.includes("Access denied") || error.message?.includes("Unauthorized")) {
         toast.error("You don't have permission to view polls")
       } else if (error.message?.includes("Network") || error.message?.includes("fetch")) {
@@ -122,7 +124,8 @@ export default function PollsManagementPage() {
       } else {
         throw new Error(response.error || "Failed to delete poll")
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       if (error.message?.includes("Poll not found")) {
         toast.error("Poll not found or has already been deleted")
       } else if (error.message?.includes("Access denied")) {
@@ -144,7 +147,8 @@ export default function PollsManagementPage() {
       } else {
         throw new Error(response.error || `Failed to ${status} poll`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       if (error.message?.includes("Poll not found")) {
         toast.error("Poll not found or has been deleted")
       } else if (error.message?.includes("Access denied")) {

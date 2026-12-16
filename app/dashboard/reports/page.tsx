@@ -62,7 +62,7 @@ export default function ReportsHubPage() {
   // Club logos live in design settings (same source as the sidebar); club.logo is usually empty.
   const accessibleClubs = useAccessibleClubs()
   const clubLogo =
-    (clubSettings as any)?.designSettings?.logo ||
+    (clubSettings as { designSettings?: { logo?: string } })?.designSettings?.logo ||
     getAccessibleClub(activeClubId ?? "", accessibleClubs)?.logo
 
   const effectiveRole = getEffectiveAdminRole(user, activeClubId)

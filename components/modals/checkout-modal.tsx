@@ -43,6 +43,25 @@ import { useCheckoutCurrencyLock } from "@/contexts/currency-context"
 import { PaymentSimulationModal } from "./payment-simulation-modal"
 import { toast } from "sonner"
 import { analytics } from "@/lib/analytics"
+import { asLooseUser } from "@/lib/loose-types"
+
+/** Order as returned by POST /orders (only the fields this modal reads). */
+interface CreatedOrder {
+  _id: string
+  orderNumber: string
+  couponCode?: string
+  couponDiscount?: number
+  currency?: string
+  finalAmount?: number
+  totalAmount?: number
+  paymentMethod?: string
+  platformFee?: number
+  platformFeeGst?: number
+  razorpayFee?: number
+  razorpayFeeGst?: number
+  shippingCost?: number
+  tax?: number
+}
 
 interface CheckoutModalProps {
   isOpen: boolean
@@ -137,7 +156,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
   // disables the button.
   const submittingRef = useRef(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
-  const [createdOrder, setCreatedOrder] = useState<any>(null)
+  const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null)
   const [orderShipping, setOrderShipping] = useState<number | null>(null)
   const [orderTax, setOrderTax] = useState<number | null>(null)
   const [estimatedShipping, setEstimatedShipping] = useState<number | null>(null)
@@ -285,7 +304,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
         if (clubId) {
           const response = await apiClient.getPublicMerchandiseSettings(clubId)
           if (response.success) {
-            const payload = (response.data as any)?.data ?? response.data
+            const payload = (response.data as { data?: { settings?: typeof merchandiseSettings } })?.data ?? (response.data as { settings?: typeof merchandiseSettings })
             const settings = payload?.settings
             if (settings && typeof settings === 'object') {
               setMerchandiseSettings(settings)
@@ -319,8 +338,8 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
         const payload = res.data
         const list = Array.isArray(payload)
           ? payload
-          : Array.isArray((payload as any)?.data)
-            ? (payload as any).data
+          : Array.isArray((payload as { data?: unknown })?.data)
+            ? (payload as { data: PickupEligibleEvent[] }).data
             : []
         setPickupEligibleEvents(list)
         setPickupEvent((current) =>
@@ -351,7 +370,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
         if (isOpen && user && items.length > 0) {
           const clubId = typeof items[0]?.club === 'string' ? items[0].club : items[0]?.club?._id
           if (clubId) {
-            const resp = await apiClient.getMemberPoints((user as any)._id, clubId)
+            const resp = await apiClient.getMemberPoints(asLooseUser(user)._id, clubId)
             if (resp && resp.success && resp.data) {
               setAvailablePoints(resp.data.points || 0)
             }
@@ -460,7 +479,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
   const netSubtotal = Math.max(subtotalAfterCoupon - (reservedDiscount || 0), 0)
   // Merchandise items carry their populated club. Use that club's configured
   // fee percentage instead of always falling back to the global default.
-  const platformFeePercent = Number((items[0]?.club as any)?.platformFeePercent)
+  const platformFeePercent = Number((items[0]?.club as { platformFeePercent?: number } | undefined)?.platformFeePercent)
   const feeBreakdown = netSubtotal > 0
     ? calculateTransactionFees(netSubtotal, Number.isFinite(platformFeePercent) ? platformFeePercent : undefined)
     : null
@@ -475,7 +494,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
       toast.error("Coupons are not applicable for this order")
       return
     }
-    const clubId = items[0] ? (typeof items[0].club === 'string' ? items[0].club : (items[0].club as any)?._id) : undefined
+    const clubId = items[0] ? (typeof items[0].club === 'string' ? items[0].club : (items[0].club as { _id?: string } | undefined)?._id) : undefined
     if (!clubId) {
       toast.error("Unable to validate coupon for this order")
       return
@@ -543,8 +562,8 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
         return
       }
 
-      setServiceability((response.data as any)?.data ?? response.data)
-      const shipData = (response.data as any)?.data ?? response.data
+      const shipData = (response.data as { data?: ServiceabilityResult })?.data ?? (response.data as ServiceabilityResult)
+      setServiceability(shipData)
       setShiprocketMessage(shipData.fallback ? shipData.message : null)
     } catch {
       setServiceability(fallbackResult)
@@ -585,7 +604,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
 
   useEffect(() => {
     if (isOpen && user) {
-      const userAny = user as any
+      const userAny = asLooseUser(user)
       setOrderForm(prev => ({
         ...prev,
         firstName: prev.firstName || user?.name?.split(' ')[0] || userAny?.first_name || '',
@@ -691,9 +710,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
       }
 
       if (reservationToken) {
-        (orderData as any).reservationToken = reservationToken
-        ;(orderData as any).redeemedPoints = redeemPoints
-        ;(orderData as any).redeemedDiscount = reservedDiscount
+        Object.assign(orderData, { reservationToken, redeemedPoints: redeemPoints, redeemedDiscount: reservedDiscount })
       }
 
       const response = await apiClient.post(user ? '/orders' : '/orders/public', orderData)
@@ -1610,7 +1627,8 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
                               } else {
                                 toast.error(resp?.message || 'Failed to reserve points')
                               }
-                            } catch (err: any) {
+                            } catch (e: unknown) {
+                              const err = e as { message?: string }
                               const msg = err?.message || 'Failed to reserve points'
                               toast.error(msg)
                             } finally {

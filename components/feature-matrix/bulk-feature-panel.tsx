@@ -50,7 +50,7 @@ export function BulkFeaturePanel({
         )
         onApplied()
       } else {
-        toast.error((res as any).message || "Bulk tier update failed")
+        toast.error((res as { message?: string }).message || "Bulk tier update failed")
       }
     } catch {
       toast.error("Bulk tier update failed")

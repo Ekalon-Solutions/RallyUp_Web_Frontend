@@ -14,6 +14,8 @@ import { apiClient } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
 import { toast } from "sonner"
 
+import { idOf } from '@/lib/caught-error'
+import type { LooseUser } from '@/lib/caught-error'
 interface ReconciliationGroup {
   _id: string | null
   totalRevenue: number
@@ -40,8 +42,8 @@ export default function RevenueReconciliationPage() {
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null)
 
   const clubId = (() => {
-    const u = user as any
-    return u?.club?._id ?? u?.club ?? ""
+    const u = user as LooseUser
+    return idOf(u?.club) ?? ""
   })()
 
   // Keep every club seen so the filter list doesn't shrink to the selected club.

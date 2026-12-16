@@ -59,6 +59,8 @@ interface Merchandise {
   updatedAt: string
 }
 
+type PickupPayload = { pickupAddresses?: ClubPickupAddress[] }
+
 interface PickupLocation {
   id: string | number
   pickup_location: string
@@ -150,7 +152,7 @@ export function CreateMerchandiseModal({
         const clubRes = await apiClient.getClubPickupAddresses(clubId)
         if (cancelled) return
         if (clubRes.success) {
-          const payload = (clubRes.data as any)?.data ?? clubRes.data
+          const payload = (clubRes.data as { data?: PickupPayload })?.data ?? (clubRes.data as PickupPayload)
           const list = Array.isArray(payload?.pickupAddresses) ? payload.pickupAddresses : []
           if (list.length > 0) {
             setPickupLocations(
@@ -328,7 +330,8 @@ export function CreateMerchandiseModal({
       }
 
       onSuccess()
-    } catch (error: any) {
+    } catch (e: unknown) {
+      const error = e as { errorDetails?: { status?: number }; data?: { message?: string }; message?: string; error?: string }
       if (error?.errorDetails?.status === 401) {
         toast.error('Admin access required. Please log in as an admin.')
         onClose()
@@ -406,7 +409,7 @@ export function CreateMerchandiseModal({
 
               <div className="space-y-2">
                 <Label htmlFor="category">Category *</Label>
-                <Select value={category} onValueChange={(value: any) => setCategory(value)}>
+                <Select value={category} onValueChange={(value) => setCategory(value as typeof category)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>

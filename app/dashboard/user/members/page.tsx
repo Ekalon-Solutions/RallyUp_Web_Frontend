@@ -82,9 +82,9 @@ export default function ClubMembersPage() {
       setPlanFilter('all')
       return
     }
-    apiClient.getMembershipPlans(clubId).then((res: any) => {
+    apiClient.getMembershipPlans(clubId).then((res: { success?: boolean; data?: unknown }) => {
       const list = (res.success && res.data)
-        ? (Array.isArray(res.data) ? res.data : res.data?.data ?? [])
+        ? (Array.isArray(res.data) ? res.data : (res.data as { data?: unknown[] }).data ?? [])
         : []
       setFilterPlans((list as Array<{ _id: string; name: string; isActive?: boolean }>).filter((p) => p?._id && p?.name))
     }).catch(() => {

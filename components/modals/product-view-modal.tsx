@@ -125,7 +125,7 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
 
   const handleAddToWishlist = () => {
     toast.success(`${product.name} added to wishlist`)
-    // TODO: Implement wishlist functionality
+    // Wishlist is not implemented yet (tracked as a product backlog item).
   }
 
   const handleShare = async () => {

@@ -34,14 +34,15 @@ export function useExistingExternalTicketAccess(
       try {
         const resp = await apiClient.listMyExternalTicketRequests()
         if (cancelled) return
-        const payload: any = resp.success ? resp.data : null
-        const arr = Array.isArray(payload) ? payload : payload?.data
+        const payload: unknown = resp.success ? resp.data : null
+        const arr = Array.isArray(payload) ? payload : (payload as { data?: unknown } | null)?.data
         const list = Array.isArray(arr) ? arr : []
         const forClub = list.some(
-          (r: any) => String(r?.club_id?._id || r?.club_id) === String(clubId)
+          (r: { club_id?: { _id?: unknown } | string } | null) => String((r?.club_id as { _id?: unknown } | undefined)?._id || r?.club_id) === String(clubId)
         )
         setHasRequests(forClub)
-      } catch {
+      } catch (e) {
+        console.error('Failed to load external ticket requests:', e)
         if (!cancelled) setHasRequests(false)
       } finally {
         if (!cancelled) setLoaded(true)

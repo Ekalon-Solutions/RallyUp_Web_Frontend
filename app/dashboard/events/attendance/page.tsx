@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import type { CaughtError } from '@/lib/caught-error'
 import {
   Loader2, CheckCircle2, XCircle, AlertCircle,
   User, Phone, MapPin, Tag, ScanLine, ArrowLeft,
@@ -79,7 +80,8 @@ function AttendanceLandingPageInner() {
         }
         setPreview(res.data!)
         setState('preview')
-      } catch (err: any) {
+      } catch (errRaw: unknown) {
+        const err = errRaw as CaughtError
         setState('error')
         setErrorMessage(err?.message || 'An unexpected error occurred')
       }
@@ -112,7 +114,8 @@ function AttendanceLandingPageInner() {
         }
         toast.error(msg)
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       const msg = err?.message || 'An unexpected error occurred'
       setErrorMessage(msg)
       setState('error')

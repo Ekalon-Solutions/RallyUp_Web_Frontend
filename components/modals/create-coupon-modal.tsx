@@ -124,10 +124,11 @@ export function CreateCouponModal({ isOpen, onClose, onSuccess, editCoupon, club
       return
     }
     let cancelled = false
-    apiClient.getMembershipPlans(clubId).then((res: any) => {
+    apiClient.getMembershipPlans(clubId).then((resp) => {
+      const res = resp as { data?: { _id: string; name: string; isActive?: boolean }[] | { data?: { _id: string; name: string; isActive?: boolean }[] } }
       if (cancelled) return
-      const list = Array.isArray(res?.data) ? res.data : (res?.data?.data || [])
-      setPlans(list.filter((plan: { isActive?: boolean }) => plan.isActive !== false))
+      const list = (Array.isArray(res?.data) ? res.data : (res?.data?.data || [])) as { _id: string; name: string; isActive?: boolean }[]
+      setPlans(list.filter((plan) => plan.isActive !== false))
     }).catch(() => {
       if (!cancelled) setPlans([])
     })

@@ -20,6 +20,10 @@ import { PlanDetailsModal } from "@/components/modals/plan-details-modal"
 import { calculateTransactionFees, computeMembershipPlanCharge } from "@/lib/transactionFees"
 import { planBenefits } from "@/lib/membershipPlanConfig"
 
+import type { CaughtError, LooseMembership } from '@/lib/caught-error'
+type PlanExtras = { club?: { platformFeePercent?: number }; bookingStartDate?: string; bookingEndDate?: string }
+type MembershipView = LooseMembership & { startDate?: string; endDate?: string }
+
 export default function BrowseMembershipPlansPage() {
   const [plans, setPlans] = useState<MembershipPlan[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -58,7 +62,8 @@ export default function BrowseMembershipPlansPage() {
         setAppliedCoupon(null)
         toast.error(res.error || res.message || "Invalid coupon code")
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       setAppliedCoupon(null)
       toast.error(err?.message || "Failed to validate coupon")
     } finally {
@@ -233,8 +238,8 @@ export default function BrowseMembershipPlansPage() {
 
   const formatDate = (dateString: string) => (dateString ? formatDisplayDate(dateString) : 'N/A')
 
-  const getMembershipStartDate = (m: any) => m?.start_date ?? m?.startDate ?? ''
-  const getMembershipEndDate = (m: any) => m?.end_date ?? m?.endDate ?? ''
+  const getMembershipStartDate = (m: MembershipView) => m?.start_date ?? m?.startDate ?? ''
+  const getMembershipEndDate = (m: MembershipView) => m?.end_date ?? m?.endDate ?? ''
 
   const formatDuration = (duration: number) => {
     if (duration === 0) return "Lifetime"
@@ -270,7 +275,7 @@ export default function BrowseMembershipPlansPage() {
   const getMostPopularPlan = () => {
     const eligible = plans.filter((plan) => !isCurrentPlan(plan) && !isPlanDisabled(plan))
     if (eligible.length === 0) return null
-    const sortedByPrice = [...eligible].sort((a, b) => a.price - b.price)
+    const sortedByPrice = [...eligible].sort((a: any, b: any) => a.price - b.price)
     return sortedByPrice[Math.floor(sortedByPrice.length / 2)]?._id
   }
 
@@ -299,7 +304,7 @@ export default function BrowseMembershipPlansPage() {
   const getPlanCharge = (plan: MembershipPlan) => {
     const currentPlanPrice = currentMembership?.membership_level_id?.price ?? 0
     const isUpgradeEligible = Boolean(currentMembership && !isMembershipExpired())
-    const platformFeePercent = Number((plan as any)?.club?.platformFeePercent)
+    const platformFeePercent = Number((plan as typeof plan & PlanExtras)?.club?.platformFeePercent)
     const feePercent = Number.isFinite(platformFeePercent) ? platformFeePercent : undefined
     const charge = computeMembershipPlanCharge({
       planPrice: plan.price,
@@ -366,8 +371,9 @@ export default function BrowseMembershipPlansPage() {
 
   const getPlanSalesState = (plan: MembershipPlan) => {
     const now = Date.now()
-    const bookingStartMs = (plan as any).bookingStartDate ? new Date((plan as any).bookingStartDate).getTime() : null
-    const bookingEndMs = (plan as any).bookingEndDate ? new Date((plan as any).bookingEndDate).getTime() : null
+    const planBooking = plan as typeof plan & PlanExtras
+    const bookingStartMs = planBooking.bookingStartDate ? new Date(planBooking.bookingStartDate).getTime() : null
+    const bookingEndMs = planBooking.bookingEndDate ? new Date(planBooking.bookingEndDate).getTime() : null
     const notStarted = Boolean(bookingStartMs && now < bookingStartMs)
     const closed = Boolean(bookingEndMs && now > bookingEndMs)
     return { isOpen: !notStarted && !closed, closed, notStarted }

@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { 
   Search, 
   FileText, 
-  Image, 
+  Image as ImageIcon, 
   Music, 
   Download, 
   Calendar,
@@ -97,7 +97,7 @@ export default function MemberChantsPage() {
   const getFileTypeIcon = (fileType: string) => {
     switch (fileType) {
       case 'text': return <FileText className="w-5 h-5" />;
-      case 'image': return <Image className="w-5 h-5" />;
+      case 'image': return <ImageIcon className="w-5 h-5" />;
       case 'audio': return <Music className="w-5 h-5" />;
       case 'iframe': return <Globe className="w-5 h-5" />;
       default: return <FileText className="w-5 h-5" />;

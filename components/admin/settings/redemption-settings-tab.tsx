@@ -16,14 +16,24 @@ function isoToLocalInput(iso?: string): string {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
+type RedemptionForm = {
+  points: string | number
+  currencyAmount: string | number
+  currency: string
+  expiryPolicy: string
+  expiryCustomEndDate: string
+  expiryMonths: string | number
+  expiryMonthDay: { month: string | number; day: string | number }
+}
+
 export default function RedemptionSettingsTab() {
   // Point value is platform-wide; the backend only accepts changes from the system owner.
   const { user } = useAuth()
-  const canEdit = (user as any)?.role === 'system_owner'
+  const canEdit = (user as { role?: string } | null)?.role === 'system_owner'
   const [loading, setLoading] = useState(true)
-  const [settings, setSettings] = useState<any>(null)
+  const [settings, setSettings] = useState<unknown>(null)
   const [onePointValue, setOnePointValue] = useState<number>(0)
-  const [form, setForm] = useState<any>({ points: 100, currencyAmount: 0, currency: 'INR', expiryPolicy: 'never', expiryCustomEndDate: '', expiryMonths: '', expiryMonthDay: { month: '', day: '' } })
+  const [form, setForm] = useState<RedemptionForm>({ points: 100, currencyAmount: 0, currency: 'INR', expiryPolicy: 'never', expiryCustomEndDate: '', expiryMonths: '', expiryMonthDay: { month: '', day: '' } })
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const [affectedCount, setAffectedCount] = useState<number | null>(null)
@@ -67,7 +77,7 @@ export default function RedemptionSettingsTab() {
         toast.error('Points and currency amount must be valid numbers')
         return
       }
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         points,
         currencyAmount,
         currency: form.currency,
@@ -95,16 +105,16 @@ export default function RedemptionSettingsTab() {
         setOnePointValue(resp.data?.onePointValue || 0)
         setAffectedCount(null)
         setConfirming(false)
-      } else if (resp.status === 409 && resp.data && (resp.data as any).affectedCount) {
-        const count = (resp.data as any).affectedCount
+      } else if (resp.status === 409 && resp.data && (resp.data as unknown as { affectedCount?: number }).affectedCount) {
+        const count = (resp.data as unknown as { affectedCount: number }).affectedCount
         setAffectedCount(count)
         setConfirming(true)
         toast.warning(`Retroactive expiry will affect ${count} batches. Confirm to apply.`)
       } else {
         toast.error(resp.error || resp.message || 'Failed to save settings')
       }
-    } catch (e: any) {
-      toast.error(e?.message || 'Error saving settings')
+    } catch (e: unknown) {
+      toast.error((e instanceof Error && e.message) || 'Error saving settings')
     } finally {
       setSaving(false)
     }
@@ -119,11 +129,11 @@ export default function RedemptionSettingsTab() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="border rounded p-4">
           <Label>Points per conversion</Label>
-          <Input value={form.points} onChange={(e: any) => setForm({ ...form, points: e.target.value })} />
+          <Input value={form.points} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, points: e.target.value })} />
           <Label className="mt-2">Currency amount for points</Label>
-          <Input value={form.currencyAmount} onChange={(e: any) => setForm({ ...form, currencyAmount: e.target.value })} />
+          <Input value={form.currencyAmount} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, currencyAmount: e.target.value })} />
           <Label className="mt-2">Currency</Label>
-          <Input value={form.currency} onChange={(e: any) => setForm({ ...form, currency: e.target.value })} />
+          <Input value={form.currency} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, currency: e.target.value })} />
           <p className="text-sm text-muted-foreground mt-2">One point value: {onePointValue.toFixed(4)} {form.currency}</p>
         </div>
 
@@ -144,25 +154,25 @@ export default function RedemptionSettingsTab() {
                 <Input
                   type="datetime-local"
                   value={form.expiryCustomEndDate || ''}
-                  onChange={(e: any) => setForm({ ...form, expiryCustomEndDate: e.target.value })}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, expiryCustomEndDate: e.target.value })}
                 />
               </div>
             )}
           {form.expiryPolicy === 'months' && (
             <div className="mt-2">
               <Label>Expiry months</Label>
-              <Input value={form.expiryMonths} onChange={(e: any) => setForm({ ...form, expiryMonths: e.target.value })} />
+              <Input value={form.expiryMonths} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, expiryMonths: e.target.value })} />
             </div>
           )}
           {form.expiryPolicy === 'annual_date' && (
             <div className="mt-2 grid grid-cols-2 gap-2">
               <div>
                 <Label>Month (1-12)</Label>
-                <Input value={form.expiryMonthDay.month} onChange={(e: any) => setForm({ ...form, expiryMonthDay: { ...form.expiryMonthDay, month: e.target.value } })} />
+                <Input value={form.expiryMonthDay.month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, expiryMonthDay: { ...form.expiryMonthDay, month: e.target.value } })} />
               </div>
               <div>
                 <Label>Day (1-31)</Label>
-                <Input value={form.expiryMonthDay.day} onChange={(e: any) => setForm({ ...form, expiryMonthDay: { ...form.expiryMonthDay, day: e.target.value } })} />
+                <Input value={form.expiryMonthDay.day} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, expiryMonthDay: { ...form.expiryMonthDay, day: e.target.value } })} />
               </div>
             </div>
           )}

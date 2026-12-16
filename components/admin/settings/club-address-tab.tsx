@@ -85,8 +85,8 @@ export function ClubAddressTab() {
     }
   }, [clubId])
 
-  const unwrap = <T,>(response: { data?: any }): T =>
-    (response.data as any)?.data ?? response.data
+  const unwrap = <T,>(response: { data?: unknown }): T =>
+    ((response.data as { data?: unknown } | undefined)?.data ?? response.data) as T
 
   const loadAll = async () => {
     if (!clubId) return

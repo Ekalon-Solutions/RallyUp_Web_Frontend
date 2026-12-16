@@ -50,8 +50,9 @@ export default function UserPollsPage() {
       } else {
         throw new Error(response.error || "Failed to load polls")
       }
-    } catch (error: any) {
+    } catch (e: unknown) {
       if (seq !== fetchSeq.current) return
+      const error = e instanceof Error ? e : new Error(String(e))
       if (error.message?.includes("Access denied") || error.message?.includes("Unauthorized")) {
         toast.error("You don't have permission to view polls")
       } else if (error.message?.includes("Network") || error.message?.includes("fetch")) {
@@ -95,7 +96,8 @@ export default function UserPollsPage() {
     const matchesSearch = poll.question.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          poll.description?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesCategory = categoryFilter === "all" || poll.category === categoryFilter
-    const pollClubId = typeof (poll as any).club === 'string' ? (poll as any).club : (poll as any).club?._id
+    const pollClub = (poll as unknown as { club?: string | { _id?: string } }).club
+    const pollClubId = typeof pollClub === 'string' ? pollClub : pollClub?._id
     const matchesClub = clubId ? pollClubId === clubId : true
     const matchesEndDate = !poll.endDate || new Date(poll.endDate) >= now
 

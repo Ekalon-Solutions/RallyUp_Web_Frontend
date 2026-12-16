@@ -40,6 +40,7 @@ import {
   Bell
 } from 'lucide-react'
 import { useRequiredClubId } from '@/hooks/useRequiredClubId'
+import { asLooseUser } from "@/lib/loose-user"
 
 interface OrderItem {
   productId: string
@@ -482,7 +483,7 @@ export default function UserOrdersPage() {
 
     // Fetch available points
     try {
-      const userAny = user as any
+      const userAny = asLooseUser(user)
       const orderClubId = order.club
       if (userAny?._id && orderClubId) {
         const resp = await apiClient.getMemberPoints(userAny._id, orderClubId)
@@ -584,8 +585,8 @@ export default function UserOrdersPage() {
       } else {
         toast.error(resp?.message || 'Failed to reserve points')
       }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to reserve points')
+    } catch (err: unknown) {
+      toast.error((err instanceof Error && err.message) || 'Failed to reserve points')
     } finally {
       setCpReserving(false)
     }
@@ -671,7 +672,7 @@ export default function UserOrdersPage() {
     }
   }
 
-  const cpHandlePaymentFailure = async (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, _error?: any) => {
+  const cpHandlePaymentFailure = async (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, _error?: unknown) => {
     try {
       if (cpReservationToken) {
         try {

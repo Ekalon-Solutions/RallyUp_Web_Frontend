@@ -9,6 +9,7 @@ import { useTheme } from "next-themes"
 import { LoginModal, getSafeRedirectPath } from "@/components/login-modal"
 import { useAuth } from "@/contexts/auth-context"
 import { useRouter } from "next/navigation"
+import { asLooseUser } from "@/lib/loose-user"
 
 type SiteNavbarProps = {
   brandName?: string
@@ -43,9 +44,9 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
   const handleLoginClick = () => {
     // If user is already authenticated, redirect to appropriate page
     if (isAuthenticated && user) {
-      const userAny = user as any
+      const userAny = asLooseUser(user)
       const isAdmin = userAny.role === 'admin' || userAny.role === 'super_admin'
-      const adminHasClub = !!(userAny.club?._id || userAny.club)
+      const adminHasClub = !!userAny.club
 
       if (isAdmin && adminHasClub) {
         router.push('/splash')
@@ -53,10 +54,11 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
       }
 
       const memberships = userAny.memberships || []
-      const activeMemberships = memberships.filter((m: any) => m.status === 'active')
+      const activeMemberships = memberships.filter((m) => m.status === 'active')
       const uniqueClubIds = new Set<string>()
-      activeMemberships.forEach((membership: any) => {
-        const clubId = membership.club_id?._id || membership.club_id
+      activeMemberships.forEach((membership) => {
+        const ref = membership.club_id
+        const clubId = typeof ref === 'object' ? ref?._id : ref
         if (clubId) uniqueClubIds.add(clubId)
       })
       const redirectPath = uniqueClubIds.size > 1 ? "/splash" : "/dashboard"

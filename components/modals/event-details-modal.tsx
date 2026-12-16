@@ -23,9 +23,14 @@ interface EventDetailsModalProps {
   onClose: () => void
 }
 
+interface RegistrationDetail {
+  _id?: string
+  attendees?: Array<{ _id?: string; name?: string; phone?: string; status?: string; attended?: boolean; refundStatus?: string }>
+}
+
 export default function EventDetailsModal({ event, isOpen, onClose }: EventDetailsModalProps) {
   const { user } = useAuth()
-  const [registration, setRegistration] = useState<any | null>(null)
+  const [registration, setRegistration] = useState<RegistrationDetail | null>(null)
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL as string) || "https://wingman-pro.com";
 
   const isRegistered = isUserRegisteredForEvent(event, user?._id)
@@ -43,7 +48,7 @@ export default function EventDetailsModal({ event, isOpen, onClose }: EventDetai
       setRegistration(null)
       return
     }
-    const regs = (event.registrations || []) as any[]
+    const regs = (event.registrations || []) as unknown as Array<{ userId?: string; registrationId?: string }>
     const myRegEntry = regs.find(r => r && String(r.userId) === String(user?._id) && r.registrationId)
     if (myRegEntry && myRegEntry.registrationId) {
       apiClient.getRegistrationById(String(myRegEntry.registrationId)).then(res => {
@@ -62,8 +67,8 @@ export default function EventDetailsModal({ event, isOpen, onClose }: EventDetai
     return formatLocalDate(dateString, 'long')
   }
 
-  const attendeesFromEvent = (event as any).attendees as string[] | undefined
-  const registrationIds = event.registrations?.map(r => (r as any).userId) ?? []
+  const attendeesFromEvent = (event as Event & { attendees?: string[] }).attendees
+  const registrationIds = event.registrations?.map(r => r.userId) ?? []
   const attendeesList = Array.isArray(attendeesFromEvent) ? attendeesFromEvent : registrationIds
   const attendanceMarked = Boolean(user?._id && attendeesList && attendeesList.includes(user._id))
 
@@ -141,7 +146,7 @@ export default function EventDetailsModal({ event, isOpen, onClose }: EventDetai
                 {registration && Array.isArray(registration.attendees) && registration.attendees.length > 0 ? (
                   <div className="w-full">
                     <Accordion type="single" collapsible>
-                      {registration.attendees.map((att: any) => {
+                      {registration.attendees.map((att) => {
                         const linkSuffix = `/dashboard/events/attendance?registrationId=${encodeURIComponent(String(registration._id))}&attendeeId=${encodeURIComponent(String(att._id))}`
                         const val = `${baseUrl}${linkSuffix}`
                         const isCancelled = att.status === 'cancelled'

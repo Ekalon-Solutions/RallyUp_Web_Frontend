@@ -127,7 +127,7 @@ export function CreateClubModal({ isOpen, onClose, onSuccess }: CreateClubModalP
     }
   }
 
-  const handleInputChange = (field: string, value: any) => {
+  const handleInputChange = (field: string, value: unknown) => {
     if (field.includes('.')) {
       const [parent, child] = field.split('.')
       setFormData(prev => ({

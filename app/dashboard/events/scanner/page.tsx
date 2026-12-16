@@ -18,7 +18,8 @@ function parseQrUrl(raw: string): { registrationId: string; attendeeId: string }
     const registrationId = url.searchParams.get('registrationId')
     const attendeeId = url.searchParams.get('attendeeId')
     if (registrationId && attendeeId) return { registrationId, attendeeId }
-  } catch {
+  } catch (err) {
+    console.warn("Unparseable QR payload", err)
   }
   return null
 }

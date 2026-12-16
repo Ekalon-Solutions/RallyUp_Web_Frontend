@@ -20,7 +20,7 @@ import {
   Plus, 
   Search, 
   FileText, 
-  Image, 
+  Image as ImageIcon, 
   Music, 
   Download, 
   Edit, 
@@ -62,7 +62,7 @@ export default function ChantsManagementPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingChant, setEditingChant] = useState<Chant | null>(null);
   const [showStats, setShowStats] = useState(false);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<NonNullable<Awaited<ReturnType<typeof apiClient.getChantStats>>['data']> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fetchSeq = useRef(0);
   const [formData, setFormData] = useState<ChantFormData>({
@@ -98,13 +98,13 @@ export default function ChantsManagementPage() {
     
     try {
       setLoading(true);
-      const params: any = {
+      const params: NonNullable<Parameters<typeof apiClient.getChants>[1]> = {
         page: currentPage,
         limit: 10
       };
       
       if (selectedFileType !== 'all') {
-        params.fileType = selectedFileType;
+        params.fileType = selectedFileType as typeof params.fileType;
       }
       
       if (searchTerm) {
@@ -133,7 +133,7 @@ export default function ChantsManagementPage() {
     try {
       const response = await apiClient.getChantStats(clubId);
       if (response.success) {
-        setStats(response.data);
+        setStats(response.data ?? null);
       }
     } catch (error) {
       // // console.error('Error fetching stats:', error);
@@ -301,7 +301,7 @@ export default function ChantsManagementPage() {
   const getFileTypeIcon = (fileType: string) => {
     switch (fileType) {
       case 'text': return <FileText className="w-4 h-4" />;
-      case 'image': return <Image className="w-4 h-4" />;
+      case 'image': return <ImageIcon className="w-4 h-4" />;
       case 'audio': return <Music className="w-4 h-4" />;
       case 'iframe': return <Globe className="w-4 h-4" />;
       default: return <FileText className="w-4 h-4" />;

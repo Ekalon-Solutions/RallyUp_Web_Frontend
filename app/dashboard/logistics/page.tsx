@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { apiClient } from '@/lib/api';
+import type { CaughtError, LooseUser } from '@/lib/caught-error'
 
 type HealthStatus = 'connected' | 'degraded' | 'disconnected' | null;
 
@@ -97,7 +98,7 @@ export default function LogisticsPage() {
   const [tracesTotal, setTracesTotal] = useState(0);
   const [tracesPages, setTracesPages] = useState(1);
 
-  const isSystemOwner = (user as any)?.role === 'system_owner';
+  const isSystemOwner = (user as LooseUser)?.role === 'system_owner';
 
   const fetchHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -179,7 +180,8 @@ export default function LogisticsPage() {
           setHealthReason(res.data.message);
         }
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       toast.error(err?.message && !err.message.includes('TypeError') && !err.message.includes('NetworkError')
         ? err.message
         : 'Connectivity test failed. Please check your network connection.');

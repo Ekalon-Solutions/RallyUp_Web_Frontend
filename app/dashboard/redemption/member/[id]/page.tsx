@@ -9,11 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from 'sonner'
 
+import type { CaughtError } from '@/lib/caught-error'
+type RedemptionBatch = NonNullable<Awaited<ReturnType<typeof apiClient.getMemberRedemption>>['data']>['batches'][number]
+
 export default function MemberRedemptionPage() {
   const params = useParams()
   const memberId = Array.isArray(params?.id) ? params.id[0] : params?.id
   const [loading, setLoading] = useState(true)
-  const [batches, setBatches] = useState<any[]>([])
+  const [batches, setBatches] = useState<RedemptionBatch[]>([])
   const [onePointValue, setOnePointValue] = useState<number>(0)
 
   useEffect(() => {
@@ -28,7 +31,8 @@ export default function MemberRedemptionPage() {
         } else {
           toast.error('Failed to load redemption data')
         }
-      } catch (e: any) {
+      } catch (eRaw: unknown) {
+        const e = eRaw as CaughtError
         toast.error(e?.message || 'Failed to load redemption data')
       } finally {
         setLoading(false)
@@ -70,7 +74,7 @@ export default function MemberRedemptionPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {batches.map((b: any) => (
+                  {batches.map((b) => (
                     <TableRow key={b._id}>
                       <TableCell>{new Date(b.earnedAt).toLocaleString()}</TableCell>
                       <TableCell>{b.points}</TableCell>

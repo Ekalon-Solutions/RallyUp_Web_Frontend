@@ -48,10 +48,11 @@ interface UseMessagingProps {
   onMessagesRead?: (data: { connectionId: string; readBy: string; readAt: string }) => void;
 }
 
-const clubIdOf = (club: any): string => {
+const clubIdOf = (club: unknown): string => {
   if (!club) return '';
   if (typeof club === 'string') return club;
-  return String(club._id || club.id || '');
+  const c = club as { _id?: unknown; id?: unknown };
+  return String(c._id || c.id || '');
 };
 
 export const useMessaging = ({
@@ -185,7 +186,7 @@ export const useConnectionNotifications = (currentUserId: string, clubId?: strin
   useEffect(() => {
     if (!socket) return;
 
-    const isForActiveClub = (payload: any) => {
+    const isForActiveClub = (payload: { club?: unknown } | null | undefined) => {
       const activeClub = clubIdRef.current;
       if (!activeClub) return true;
       const eventClub = clubIdOf(payload?.club);

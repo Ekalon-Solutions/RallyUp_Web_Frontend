@@ -58,8 +58,8 @@ export default function VolunteerDashboard() {
     try {
       const opportunitiesResponse = await apiClient.getVolunteerOpportunities({ club: clubId });
       let clubOpportunities: VolunteerOpportunity[] = [];
-      if ((opportunitiesResponse.data as any)?.opportunities && Array.isArray((opportunitiesResponse.data as any).opportunities)) {
-        clubOpportunities = (opportunitiesResponse.data as any).opportunities as VolunteerOpportunity[];
+      if (Array.isArray((opportunitiesResponse.data as { opportunities?: unknown })?.opportunities)) {
+        clubOpportunities = (opportunitiesResponse.data as unknown as { opportunities: VolunteerOpportunity[] }).opportunities;
       } else if (Array.isArray(opportunitiesResponse.data)) {
         clubOpportunities = opportunitiesResponse.data as VolunteerOpportunity[];
       }

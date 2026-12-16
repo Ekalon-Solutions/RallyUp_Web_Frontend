@@ -43,7 +43,7 @@ function getActiveClubMembershipForUser(user: any, activeClubId: string | null) 
 }
 
 /** Trusts the actual end_date over the stored `status` field, which only updates on save/cron. */
-function isMembershipExpired(membership: any): boolean {
+function isMembershipExpired(membership: { status?: string; start_date?: string; end_date?: string } | null | undefined): boolean {
   if (!membership || membership.status === 'cancelled') return false
   if (membership.start_date && new Date(membership.start_date) > new Date()) return false
   if (membership.end_date && new Date(membership.end_date) > new Date()) return false
@@ -84,8 +84,8 @@ export function MembershipStatus({ showMembershipCardButton = true }: { showMemb
       } else {
         toast.error(response.error || response.message || 'Failed to leave club')
       }
-    } catch (error: any) {
-      toast.error(error?.message || 'An error occurred while leaving the club')
+    } catch (error: unknown) {
+      toast.error((error instanceof Error && error.message) || 'An error occurred while leaving the club')
     } finally {
       setLeaving(false)
     }

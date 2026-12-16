@@ -279,7 +279,6 @@ export function CommentSection({ newsId, onCommentUpdate }: CommentSectionProps)
             </div>
           ) : (
             <>
-              {/* console.log('🔍 Rendering comments section. Comments:', comments, 'Length:', comments?.length) */}
               {!comments || comments.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <MessageCircle className="mx-auto h-12 w-12 mb-4" />

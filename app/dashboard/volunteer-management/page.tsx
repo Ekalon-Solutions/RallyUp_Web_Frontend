@@ -1072,7 +1072,7 @@ export default function VolunteerManagementPage() {
                           <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
                               {(() => {
-                                const volunteer = volunteers.find(v => v._id === signup.volunteer._id);
+                                const volunteer = volunteers.find(v => String(v.user?._id) === String(signup.volunteer?._id));
                                 return volunteer ? (
                                   <>
                                     <h5 className="font-medium text-lg">{getVolunteerDisplayName(volunteer)}</h5>

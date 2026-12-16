@@ -12,7 +12,8 @@ export function invalidateClubSettings(clubId: string) {
 
   try {
     window.sessionStorage.removeItem(`clubSettings:${clubId}`)
-  } catch {
+  } catch (e) {
+    console.warn("Failed to clear club settings cache:", e)
   }
 
   window.dispatchEvent(new CustomEvent(CLUB_SETTINGS_INVALIDATED_EVENT, {
@@ -82,7 +83,8 @@ export function useClubSettings(clubId?: string) {
                 setLoadedForClubId(currentClubId)
                 setLoading(false)
               }
-            } catch {
+            } catch (e) {
+              console.warn("Failed to read cached club settings:", e)
             }
           }
         }
@@ -118,7 +120,8 @@ export function useClubSettings(clubId?: string) {
           if (typeof window !== "undefined") {
             try {
               window.sessionStorage.setItem(cacheKey, JSON.stringify(normalized))
-            } catch {
+            } catch (e) {
+              console.warn("Failed to cache club settings:", e)
             }
           }
         } else {

@@ -37,6 +37,7 @@ import {
   Loader2,
   HeartHandshake,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useClubFeatures } from '@/hooks/useClubFeatures'
@@ -47,6 +48,7 @@ import { DonationsTable } from '@/components/donations/donations-table'
 import { LogisticsTimeline } from '@/components/admin/logistics-timeline'
 import { OrderAddressDisplay } from '@/components/order-address-display'
 import { AttendeeTicketSelectModal, CancellableAttendee } from '@/components/modals/attendee-ticket-select-modal'
+import type { LooseResponse } from '@/lib/caught-error'
 import {
   getActiveAttendees,
   getCancellableAttendees,
@@ -152,7 +154,7 @@ interface OrderStats {
   cancelledOrders: number
 }
 
-const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+const statusConfig: Record<string, { label: string; color: string; icon: LucideIcon }> = {
   pending: { label: 'Pending', color: 'bg-yellow-100 text-yellow-800', icon: Clock },
   cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: XCircle },
   completed: { label: 'Completed', color: 'bg-green-100 text-green-800', icon: CheckCircle },
@@ -172,7 +174,7 @@ function getOrderStatusDisplay(status: string) {
   )
 }
 
-const deliveryStatusConfig: Record<string, { label: string; color: string; icon: any }> = {
+const deliveryStatusConfig: Record<string, { label: string; color: string; icon: LucideIcon }> = {
   in_transit: { label: 'In Transit', color: 'bg-blue-100 text-blue-800', icon: Truck },
   out_for_delivery: { label: 'Out for Delivery', color: 'bg-orange-100 text-orange-800', icon: Truck },
   delivered: { label: 'Delivered', color: 'bg-green-100 text-green-800', icon: CheckCircle },
@@ -206,6 +208,7 @@ function getPaymentStatusDisplay(status: string) {
 }
 
 type ChargedInfo = {
+  amountInr?: number
   chargedAmount?: number
   chargedCurrency?: string
   fx?: { rate?: number; markupPercent?: number; ratesAsOf?: string }
@@ -531,12 +534,12 @@ export default function OrdersPage() {
         (res.data as { registration?: unknown })?.registration
       if (res.success && registration) {
         setSelectedRegistration(registration)
-        const displayStatus = getRegistrationDisplayStatus(regMeta, (registration as any).attendees)
+        const displayStatus = getRegistrationDisplayStatus(regMeta, (registration as { attendees?: unknown[] }).attendees)
         if (regMeta) {
           setSelectedRegistrationMeta({
             ...regMeta,
             displayStatus,
-            activeAttendeeCount: getActiveAttendees((registration as any).attendees).length,
+            activeAttendeeCount: getActiveAttendees((registration as { attendees?: unknown[] }).attendees).length,
           })
         }
       }
@@ -556,7 +559,7 @@ export default function OrdersPage() {
     try {
       const res = await apiClient.getAdminRegistrationById(String(registrationId), clubId ?? undefined)
       const registration =
-        res.data?.registration ?? (res.data as any)?.registration
+        res.data?.registration ?? (res.data as Record<string, unknown>)?.registration
       return getCancellableAttendees(registration)
     } catch {
       return []
@@ -626,7 +629,7 @@ export default function OrdersPage() {
             description: response.message || response.data?.message || 'Ticket cancelled successfully',
           })
           await loadEventRegistrations()
-          const cancelPayload = response.data as any
+          const cancelPayload = response.data as { status?: string; data?: { status?: string } } | undefined
           const allCancelled =
             cancelPayload?.data?.status === 'cancelled' ||
             cancelPayload?.status === 'cancelled' ||
@@ -644,7 +647,7 @@ export default function OrdersPage() {
             }
           }
         } else {
-          const data = response as any
+          const data = response as LooseResponse & { requiresAttendeeSelection?: boolean; data?: { requiresAttendeeSelection?: boolean } }
           if (data?.requiresAttendeeSelection || data?.data?.requiresAttendeeSelection) {
             const fromApi = extractCancellableAttendeesFromApiResponse(data)
             if (fromApi.length > 0) {
@@ -706,8 +709,8 @@ export default function OrdersPage() {
           setSelectedRegistration(registration)
           setSelectedRegistrationMeta({
             ...reg,
-            displayStatus: getRegistrationDisplayStatus(reg, (registration as any).attendees),
-            activeAttendeeCount: getActiveAttendees((registration as any).attendees).length,
+            displayStatus: getRegistrationDisplayStatus(reg, (registration as { attendees?: unknown[] }).attendees),
+            activeAttendeeCount: getActiveAttendees((registration as { attendees?: unknown[] }).attendees).length,
           })
         }
       } catch (error) {
@@ -1237,7 +1240,7 @@ export default function OrdersPage() {
                             </div>
                             {paidInOtherCurrency(reg, reg.currencyAtPurchase || reg.currency) && (
                               <div className="text-xs text-muted-foreground">
-                                {(reg as any).paymentId ? 'Paid' : 'Quoted'} {formatChargedMoney(reg.chargedAmount!, reg.chargedCurrency)}
+                                {(reg as Record<string, unknown>).paymentId ? 'Paid' : 'Quoted'} {formatChargedMoney(reg.chargedAmount!, reg.chargedCurrency)}
                               </div>
                             )}
                           </TableCell>
@@ -1711,11 +1714,11 @@ export default function OrdersPage() {
                         <span>{formatCurrency(selectedOrder.finalAmount, selectedOrder.currency)}</span>
                       </div>
                     )}
-                    {(selectedOrder as any).chargedCurrency &&
-                      (selectedOrder as any).chargedCurrency !== (selectedOrder.currency || 'INR') && (
+                    {(selectedOrder as ChargedInfo).chargedCurrency &&
+                      (selectedOrder as ChargedInfo).chargedCurrency !== (selectedOrder.currency || 'INR') && (
                       <div className="flex justify-between text-muted-foreground">
                         <span>{selectedOrder.paymentStatus === 'paid' ? 'Customer paid:' : 'Customer price:'}</span>
-                        <span>{formatChargedMoney((selectedOrder as any).chargedAmount, (selectedOrder as any).chargedCurrency)}</span>
+                        <span>{formatChargedMoney((selectedOrder as ChargedInfo).chargedAmount!, (selectedOrder as ChargedInfo).chargedCurrency)}</span>
                       </div>
                     )}
                     {paidInOtherCurrency(selectedOrder as ChargedInfo, selectedOrder.currency) &&
@@ -1725,11 +1728,11 @@ export default function OrdersPage() {
                         <span>{fxSummary(selectedOrder as ChargedInfo, selectedOrder.currency)}</span>
                       </div>
                     )}
-                    {(selectedOrder as any).amountInr != null && (selectedOrder as any).chargedCurrency &&
-                      (selectedOrder as any).chargedCurrency !== 'INR' && (
+                    {(selectedOrder as ChargedInfo).amountInr != null && (selectedOrder as ChargedInfo).chargedCurrency &&
+                      (selectedOrder as ChargedInfo).chargedCurrency !== 'INR' && (
                       <div className="flex justify-between text-muted-foreground">
                         <span>{selectedOrder.paymentStatus === 'paid' ? 'INR received:' : 'INR (estimate):'}</span>
-                        <span>{formatChargedMoney((selectedOrder as any).amountInr, 'INR')}</span>
+                        <span>{formatChargedMoney((selectedOrder as ChargedInfo).amountInr!, 'INR')}</span>
                       </div>
                     )}
                   </div>

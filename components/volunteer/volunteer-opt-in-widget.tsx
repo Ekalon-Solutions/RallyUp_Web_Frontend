@@ -11,8 +11,12 @@ import { toast } from 'sonner';
 import { VolunteerSignUpModal } from './volunteer-signup-modal';
 import { apiClient, VolunteerProfile } from '@/lib/api';
 
+// `isActive` is sent/read by the backend but is not declared on the shared API types.
+type ProfileWithActive = VolunteerProfile & { isActive?: boolean }
+type UpdateProfileArg = Parameters<typeof apiClient.updateVolunteerProfile>[0]
+
 interface VolunteerOptInWidgetProps {
-  currentUser: any;
+  currentUser: unknown;
   clubId?: string;
   onProfileUpdate?: (profile: VolunteerProfile | null) => void;
 }
@@ -34,7 +38,7 @@ export function VolunteerOptInWidget({ currentUser, clubId, onProfileUpdate }: V
       const response = await apiClient.getVolunteerProfile();
 
       if (response.success && response.data) {
-        const volunteer = (response.data as any)?.volunteer ?? response.data;
+        const volunteer = (response.data as { volunteer?: ProfileWithActive })?.volunteer ?? (response.data as ProfileWithActive);
         if (volunteer) {
           setVolunteerProfile(volunteer);
           setIsVolunteer(volunteer.isActive !== false);
@@ -55,10 +59,10 @@ export function VolunteerOptInWidget({ currentUser, clubId, onProfileUpdate }: V
 
     try {
       setLoading(true);
-      const response = await apiClient.updateVolunteerProfile({ isActive: checked } as any);
+      const response = await apiClient.updateVolunteerProfile(({ isActive: checked } as UpdateProfileArg));
 
       if (response.success && response.data) {
-        const volunteer = (response.data as any)?.volunteer ?? response.data;
+        const volunteer = (response.data as { volunteer?: ProfileWithActive })?.volunteer ?? (response.data as ProfileWithActive);
         setVolunteerProfile(volunteer);
         setIsVolunteer(checked);
         onProfileUpdate?.(volunteer);
@@ -86,13 +90,13 @@ export function VolunteerOptInWidget({ currentUser, clubId, onProfileUpdate }: V
   const handleProfileSubmit = async (profile: VolunteerProfile) => {
     try {
       setLoading(true);
-      const payload = { ...profile, clubId, isActive: true } as any;
+      const payload = { ...profile, clubId, isActive: true } as UpdateProfileArg & Parameters<typeof apiClient.createVolunteerProfile>[0];
       const response = volunteerProfile
         ? await apiClient.updateVolunteerProfile(payload)
         : await apiClient.createVolunteerProfile(payload);
 
       if (response.success && response.data) {
-        const volunteer = (response.data as any)?.volunteer ?? response.data;
+        const volunteer = (response.data as { volunteer?: ProfileWithActive })?.volunteer ?? (response.data as ProfileWithActive);
         setVolunteerProfile(volunteer);
         setIsVolunteer(true);
         setShowModal(false);

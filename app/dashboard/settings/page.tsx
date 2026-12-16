@@ -16,6 +16,7 @@ import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
 
+import type { CaughtError, LooseUser, LooseClub, LooseMembership } from '@/lib/caught-error'
 export default function SettingsPage() {
   const { user, updateProfile, checkAuth, activeClubId } = useAuth()
   const [loading, setLoading] = useState(false)
@@ -23,19 +24,19 @@ export default function SettingsPage() {
   // Derive current club from activeClubId so it updates when user switches clubs
   const currentClub = useMemo(() => {
     if (!user || user.role === "system_owner") return null
-    const u = user as any
-    const normalizeId = (c: any) => (c?._id?.toString?.() ?? (typeof c === "string" ? c : null))
+    const u = user as LooseUser
+    const normalizeId = (c: LooseClub | string | null | undefined) => (typeof c === "string" ? c : (c?._id?.toString?.() ?? null))
     if (activeClubId) {
-      const fromClubs = Array.isArray(u.clubs) && u.clubs.find((c: any) => normalizeId(c) === activeClubId)
+      const fromClubs = Array.isArray(u.clubs) && u.clubs.find((c) => normalizeId(c) === activeClubId)
       if (fromClubs) return typeof fromClubs === "object" ? fromClubs : null
       const fromMembership = u.memberships?.find(
-        (m: any) => m?.status === "active" && (normalizeId(m.club_id) === activeClubId || normalizeId(m.club) === activeClubId)
+        (m: LooseMembership) => m?.status === "active" && (normalizeId(m.club_id) === activeClubId || normalizeId(m.club) === activeClubId)
       )
       const clubRef = fromMembership?.club_id ?? fromMembership?.club
       if (clubRef) return typeof clubRef === "object" ? clubRef : null
     }
     if (u.club) return typeof u.club === "object" ? u.club : null
-    const firstMembership = u.memberships?.find((m: any) => m?.status === "active")
+    const firstMembership = u.memberships?.find((m: LooseMembership) => m?.status === "active")
     const ref = firstMembership?.club_id ?? firstMembership?.club
     if (ref) return typeof ref === "object" ? ref : null
     const firstAdminClub = Array.isArray(u.clubs) ? u.clubs[0] : null
@@ -87,12 +88,13 @@ export default function SettingsPage() {
       setLoading(true)
       // Backend OTP (WhatsApp/SMS) so /otp/verify returns the otpProof that /phone/verify requires
       const res = await apiClient.sendOtp({ phoneNumber: savedPhone, countryCode: otpCountryCode(), role: otpRole })
-      if (!res.success) throw new Error((res as any).errorDetails?.details?.message || res.error || "Failed to send OTP")
+      if (!res.success) throw new Error((res as { errorDetails?: { details?: { message?: string } } }).errorDetails?.details?.message || res.error || "Failed to send OTP")
       setSessionInfo(res.data?.sessionInfo ?? null)
       setOtpSent(true)
       setShowOtpInput(true)
       toast.success("OTP sent to your phone number")
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       console.error("Error sending OTP:", error)
       toast.error(error.message || "Failed to send OTP. Please check the phone number.")
     } finally {

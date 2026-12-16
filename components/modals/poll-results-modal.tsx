@@ -82,7 +82,7 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
       
       if (response.success && response.data) {
         setPoll(response.data.poll)
-        const typedResults = response.data.results.map((result: any) => ({
+        const typedResults = response.data.results.map((result) => ({
           ...result,
           voters: Array.isArray(result.voters) ? result.voters : []
         }))
@@ -94,7 +94,8 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
           throw new Error(response.error || "Failed to load poll results")
         }
       }
-    } catch (error: any) {
+    } catch (e: unknown) {
+      const error = e as { status?: number; errorDetails?: { status?: number }; message?: string }
       // console.error("Error fetching poll results:", error)
       
       if (error.status === 403 || error.errorDetails?.status === 403) {

@@ -242,7 +242,8 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
         ...(state.billing_status !== club.billing_status && { billing_status: state.billing_status }),
         ...((state.platformFeePercent ?? 5) !== (club.platformFeePercent ?? 5) && { platformFeePercent: state.platformFeePercent }),
         ...((state.maxMembers ?? 1000) !== (club.maxMembers ?? 1000) && { maxMembers: state.maxMembers }),
-        feature_constraints: state.constraints,
+        // Only send limits that actually changed, so a save never rewrites them as a side effect.
+        ...(diff.constraints && { feature_constraints: state.constraints }),
         reasonCode: "service_matrix_edit",
       })
 
@@ -250,7 +251,7 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
         toast.success(`Saved changes for ${club.name}`)
         onSaved()
       } else {
-        toast.error((res as any).message || "Save failed")
+        toast.error((res as { message?: string }).message || "Save failed")
       }
     } catch (e: unknown) {
       toast.error("Failed to save club feature settings. Please try again.")

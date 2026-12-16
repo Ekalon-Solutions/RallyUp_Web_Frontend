@@ -95,7 +95,7 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
       try {
         if (showRenewalDialog && user) {
           if (clubId) {
-            const resp = await apiClient.getMemberPoints((user as any)._id, clubId)
+            const resp = await apiClient.getMemberPoints((user as { _id: string })._id, clubId)
             if (resp && resp.success && resp.data) setAvailablePoints(resp.data.points || 0)
           }
         }

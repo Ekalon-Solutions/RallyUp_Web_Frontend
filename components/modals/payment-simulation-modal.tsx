@@ -24,18 +24,17 @@ import {
   presentmentFailureMessage,
   razorpayCheckoutMethods,
 } from "@/lib/razorpay-presentment"
+import type { RazorpayFailureResponse, RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
-  interface Window {
-    Razorpay: any
-  }
+  interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
 }
 
 interface PaymentSimulationModalProps {
   isOpen: boolean
   onClose: () => void
   onPaymentSuccess: (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, couponCode?: string) => void
-  onPaymentFailure: (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, error: any) => void
+  onPaymentFailure: (orderId: string, paymentId: string, razorpayOrderId: string, razorpaySignature: string, error: unknown) => void
   orderId: string
   orderNumber: string
   total: number
@@ -153,8 +152,8 @@ export function PaymentSimulationModal({
       } else {
         toast.error(res.error || res.message || "Invalid coupon code")
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to validate coupon")
+    } catch (err: unknown) {
+      toast.error((err as { message?: string })?.message || "Failed to validate coupon")
     } finally {
       setValidatingCoupon(false)
     }
@@ -258,7 +257,7 @@ export function PaymentSimulationModal({
         description: `Payment for Order ${orderNumber}`,
         order_id: razorpayOrderId,
         method: razorpayCheckoutMethods(orderCurrency),
-        handler: async function (response: any) {
+        handler: async function (response: RazorpayPaymentResponse) {
           if (checkoutSettled) return
           checkoutSettled = true
           try {
@@ -336,7 +335,7 @@ export function PaymentSimulationModal({
 
       const razorpay = new window.Razorpay(options)
 
-      razorpay.on('payment.failed', function (response: any) {
+      razorpay.on('payment.failed', function (response: RazorpayPaymentResponse & RazorpayFailureResponse) {
         toast.error(response?.error?.description || "Payment processing failed. Please try again.")
         setRazorpayOpen(false)
         onPaymentFailure(

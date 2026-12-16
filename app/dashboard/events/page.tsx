@@ -35,6 +35,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay } from "@/components/feature-gate"
 
+import type { LooseResponse } from '@/lib/caught-error'
 function EventsPageContent() {
   const router = useRouter()
   const { isAdmin, user } = useAuth()
@@ -135,7 +136,7 @@ function EventsPageContent() {
       const response = await apiClient.getUserEventRegistrations()
       if (response.success && response.data) {
         const registrationsMap = new Map()
-        response.data.forEach((reg: any) => {
+        response.data.forEach((reg) => {
           registrationsMap.set(reg.eventId, reg.registration)
         })
         setUserRegistrations(registrationsMap)
@@ -151,7 +152,7 @@ function EventsPageContent() {
       if (response.success) {
         toast.success("Event deleted successfully")
         fetchEvents()
-      } else if ((response as any).status === 409 || (response as any).data?.error === 'EVENT_HAS_TICKETS') {
+      } else if ((response as LooseResponse).status === 409 || (response as LooseResponse).data?.error === 'EVENT_HAS_TICKETS') {
         toast.error("This event cannot be deleted — tickets have already been purchased for it.")
       } else {
         toast.error(response.error || "Failed to delete event")
@@ -222,7 +223,7 @@ function EventsPageContent() {
       if (response.success) {
         toast.success(`Event ${!currentStatus ? "activated" : "deactivated"} successfully`)
         fetchEvents()
-      } else if (currentStatus && ((response as any).status === 409 || (response as any).data?.error === 'EVENT_HAS_TICKETS')) {
+      } else if (currentStatus && ((response as LooseResponse).status === 409 || (response as LooseResponse).data?.error === 'EVENT_HAS_TICKETS')) {
         // currentStatus=true means we tried to deactivate
         toast.error("This event cannot be deactivated — tickets have already been purchased for it.")
       } else {
@@ -368,13 +369,13 @@ function EventsPageContent() {
                   setShowPolicyImpactDialog(false)
                   setPendingPolicyChange(null)
                 } else {
-                  const code = (res as any).data?.code
+                  const code = (res as LooseResponse).data?.code
                   if (code === "CANNOT_MODIFY_HISTORICAL_POLICIES_CODE") {
                     toast.error("Cannot Modify Historical Policies", {
                       description: "This event has already completed. Refund policy cannot be changed.",
                     })
                   } else {
-                    toast.error((res as any).error || "Failed to update refund policy")
+                    toast.error((res as LooseResponse).error || "Failed to update refund policy")
                   }
                 }
               } catch {

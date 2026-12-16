@@ -91,7 +91,7 @@ export function CartModal({ isOpen, onClose, onCheckout }: CartModalProps) {
         if (clubId) {
           const response = await (await import('@/lib/api')).apiClient.getPublicMerchandiseSettings(clubId)
           if (response.success) {
-            const payload = (response.data as any)?.data ?? response.data
+            const payload = (response.data as { data?: { settings?: unknown } })?.data ?? (response.data as { settings?: unknown })
             const settings = payload?.settings
             if (settings && typeof settings === 'object') {
               setMerchandiseSettings(settings)

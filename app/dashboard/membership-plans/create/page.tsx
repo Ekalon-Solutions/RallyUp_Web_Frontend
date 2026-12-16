@@ -28,6 +28,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage } from "@/components/feature-gate"
 import { cn } from "@/lib/utils"
+import type { CaughtError } from '@/lib/caught-error'
 import {
   CUSTOM_FIELD_TYPES,
   ID_PROOF_FORMATS,
@@ -600,7 +601,8 @@ function MembershipPlanWizard() {
       } else {
         toast.error(res.error || `Could not ${isEdit ? "update" : "create"} the membership plan.`)
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       toast.error(err?.message || "Network error — please try again.")
     } finally {
       setIsSaving(false)

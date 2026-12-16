@@ -54,6 +54,7 @@ import {
   type PlanAttributes,
   type PublicPlanConfig,
 } from "@/lib/membershipPlanConfig"
+import { errMsg, type RazorpayFailureResponse, type RazorpayPaymentResponse } from "@/lib/loose-types"
 
 export interface JoinablePlan extends PublicPlanConfig {
   _id: string
@@ -138,10 +139,23 @@ const formatPlanPeriod = (plan: JoinablePlan) => {
   return `${months} Month${months > 1 ? "s" : ""}`
 }
 
-const getMembershipStartDate = (m: any) => m?.start_date ?? m?.startDate ?? ""
-const getMembershipEndDate = (m: any) => m?.end_date ?? m?.endDate ?? ""
+type PlanWithAttributes = { attributes?: Parameters<typeof hydratePlanAttributes>[0] }
 
-const resolveMembershipPlanId = (membership: any): string | null => {
+/** Membership record fields read here; the API returns both snake_case and camelCase variants. */
+interface LooseMembership {
+  start_date?: string
+  startDate?: string
+  end_date?: string
+  endDate?: string
+  membership_level_id?: string | { _id?: string; name?: string; price?: number; currency?: string }
+  club_id?: string | { _id?: string }
+  status?: string
+}
+
+const getMembershipStartDate = (m: LooseMembership | null | undefined) => m?.start_date ?? m?.startDate ?? ""
+const getMembershipEndDate = (m: LooseMembership | null | undefined) => m?.end_date ?? m?.endDate ?? ""
+
+const resolveMembershipPlanId = (membership: LooseMembership | null | undefined): string | null => {
   const level = membership?.membership_level_id
   if (!level) return null
   if (typeof level === "string") return level
@@ -183,10 +197,10 @@ export function JoinMembershipModal({
     if (!open || !clubId) return
     if (propPlans && propPlans.length > 0) return
 
-    apiClient.getMembershipPlans(clubId).then((res: any) => {
+    apiClient.getMembershipPlans(clubId).then((res) => {
       if (res.success && res.data) {
-        const list = Array.isArray(res.data) ? res.data : (res.data as any).data || []
-        setInternalPlans(list.filter((p: any) => p.isActive))
+        const list = (Array.isArray(res.data) ? res.data : (res.data as { data?: JoinablePlan[] }).data || []) as Array<JoinablePlan & { isActive?: boolean }>
+        setInternalPlans(list.filter((p) => p.isActive))
       }
     })
   }, [open, clubId, propPlans])
@@ -198,7 +212,8 @@ export function JoinMembershipModal({
 
     const loadClubName = async () => {
       try {
-        const clubRes: any = await apiClient.getClubById(clubId, true)
+        type ClubEnvelope = { name?: string; data?: ClubEnvelope }
+        const clubRes = (await apiClient.getClubById(clubId, true)) as ClubEnvelope
         if (cancelled) return
         const club = clubRes?.data?.data || clubRes?.data || clubRes
         if (!propClubName && club?.name) setInternalClubName(club.name)
@@ -284,11 +299,11 @@ export function JoinMembershipModal({
 
   const currentMembership = useMemo(() => {
     if (!user || !("memberships" in user) || !user.memberships) return null
-    const clubMemberships = (user.memberships as any[]).filter(
-      (m) => (m.club_id?._id === clubId || m.club_id === clubId) && m.status === "active"
+    const clubMemberships = (user.memberships as unknown as LooseMembership[]).filter(
+      (m) => ((typeof m.club_id === "object" && m.club_id?._id === clubId) || m.club_id === clubId) && m.status === "active"
     )
     if (clubMemberships.length === 0) return null
-    return clubMemberships.reduce((latest: any, current: any) => {
+    return clubMemberships.reduce((latest, current) => {
       const latestDate = new Date(getMembershipStartDate(latest))
       const currentDate = new Date(getMembershipStartDate(current))
       return currentDate > latestDate ? current : latest
@@ -760,7 +775,7 @@ export function JoinMembershipModal({
       ? registrationSnapshot.email
       : user?.email || ""
 
-    if (!razorpayScriptLoaded || typeof window === 'undefined' || !(window as any).Razorpay) {
+    if (!razorpayScriptLoaded || typeof window === 'undefined' || !window.Razorpay) {
       toast.error("Payment system is loading. Please try again in a moment.")
       return
     }
@@ -810,7 +825,7 @@ export function JoinMembershipModal({
           contact: prefillPhone,
         },
         method: razorpayCheckoutMethods(orderCurrency),
-        handler: async function (paymentResponse: any) {
+        handler: async function (paymentResponse: RazorpayPaymentResponse) {
           if (checkoutSettled) return
           checkoutSettled = true
           try {
@@ -846,14 +861,14 @@ export function JoinMembershipModal({
               throw new Error(subscribeRes.error || subscribeRes.message || 'Failed to activate membership subscription')
             }
 
-            const upgraded = subscribeRes.data && "isUpgrade" in subscribeRes.data && (subscribeRes.data as any).isUpgrade
+            const upgraded = subscribeRes.data && "isUpgrade" in subscribeRes.data && (subscribeRes.data as { isUpgrade?: boolean }).isUpgrade
             toast.success(upgraded ? `Membership upgraded! Welcome to ${clubName || 'the club'}.` : `Membership activated! Welcome to ${clubName || 'the club'}.`)
             setRazorpayOpen(false)
             onOpenChange(false)
             await checkAuth()
             await handlePostSubscriptionRedirect(clubId)
-          } catch (err: any) {
-            toast.error(err.message || 'Payment verification failed')
+          } catch (err: unknown) {
+            toast.error(errMsg(err) || 'Payment verification failed')
             setRazorpayOpen(false)
           } finally {
             setIsProcessing(false)
@@ -882,15 +897,15 @@ export function JoinMembershipModal({
         },
       }
 
-      const rzp = new (window as any).Razorpay(options)
-      rzp.on('payment.failed', function (resp: any) {
+      const rzp = new window.Razorpay(options)
+      rzp.on('payment.failed', function (resp: RazorpayFailureResponse) {
         toast.error(resp.error?.description || "Payment failed")
         setRazorpayOpen(false)
         setIsProcessing(false)
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setRazorpayOpen(false)
@@ -905,13 +920,13 @@ export function JoinMembershipModal({
     try {
       if (isLoggedIn) {
         const res = await apiClient.getMembershipPlanById(selectedPlan._id)
-        const plan: any = (res as any)?.data?.data ?? res.data
+        const plan = ((res as { data?: { data?: PlanWithAttributes } })?.data?.data ?? res.data) as PlanWithAttributes | undefined
         if (res.success && plan) latest = hydratePlanAttributes(plan.attributes)
       } else {
         const resp = await fetch(getApiUrl(API_ENDPOINTS.clubs.public))
         const data = await resp.json()
-        const club = (data.clubs || []).find((c: any) => String(c._id) === String(clubId))
-        const plan = (club?.membershipPlans || []).find((p: any) => String(p._id) === String(selectedPlan._id))
+        const club = (data.clubs || []).find((c: { _id: string }) => String(c._id) === String(clubId))
+        const plan = (club?.membershipPlans || []).find((p: { _id: string }) => String(p._id) === String(selectedPlan._id))
         if (plan) latest = hydratePlanAttributes(plan.attributes)
       }
     } catch {
@@ -1153,7 +1168,7 @@ export function JoinMembershipModal({
     _paymentId: string,
     razorpayOrderId: string,
     _razorpaySignature: string,
-    error?: any,
+    error?: unknown,
   ) => {
     if (razorpayOrderId && pendingPayment) {
       await apiClient.cancelPendingMembershipPurchase(pendingPayment.planId, razorpayOrderId).catch(() => undefined)

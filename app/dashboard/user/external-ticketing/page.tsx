@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { useAuth } from "@/contexts/auth-context"
-import { apiClient, ExternalTicketFixture } from "@/lib/api"
+import { apiClient, ExternalTicketFixture, ExternalTicketRequest } from "@/lib/api"
 import { toast } from "sonner"
 import {
   Ticket,
@@ -23,6 +23,7 @@ import {
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useClubFeatures } from "@/hooks/useClubFeatures"
 
+import type { LooseUser } from '@/lib/caught-error'
 export default function ExternalTicketingPage() {
   const { user } = useAuth()
   const clubId = useRequiredClubId()
@@ -39,7 +40,7 @@ export default function ExternalTicketingPage() {
   const [requestForm, setRequestForm] = useState({ name: '', phone: '', countryCode: '', tickets: 1, preferredDate: '', comments: '', memberId: '' })
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false)
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
-  const [myRequests, setMyRequests] = useState<any[]>([])
+  const [myRequests, setMyRequests] = useState<ExternalTicketRequest[]>([])
   const [loadingMyRequests, setLoadingMyRequests] = useState(false)
   const [respondingRequestId, setRespondingRequestId] = useState<string | null>(null)
   const [responseCommentById, setResponseCommentById] = useState<Record<string, string>>({})
@@ -67,7 +68,7 @@ export default function ExternalTicketingPage() {
     try {
       const resp = await apiClient.listAvailableExternalTicketFixtures(clubIdToLoad)
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketFixture[] | { data?: ExternalTicketFixture[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
           const now = new Date()
@@ -124,11 +125,11 @@ export default function ExternalTicketingPage() {
       setLoadingMyRequests(true)
       const resp = await apiClient.listMyExternalTicketRequests()
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
           const filtered = clubId
-            ? arr.filter((r: any) => String(r?.club_id?._id || r?.club_id) === String(clubId))
+            ? arr.filter((r) => String(r?.club_id?._id || r?.club_id) === String(clubId))
             : arr
           setMyRequests(filtered)
         } else {
@@ -167,8 +168,8 @@ export default function ExternalTicketingPage() {
 
   const openRequestDialog = (fixture: ExternalTicketFixture) => {
     if (!canSubmitNewRequest) return
-    const profilePhone = (user as any)?.phoneNumber || ''
-    const profileCountryCode = (user as any)?.countryCode || ''
+    const profilePhone = (user as LooseUser)?.phoneNumber || ''
+    const profileCountryCode = (user as LooseUser)?.countryCode || ''
     const profileName = user?.name || ''
     if (!profileName || !profilePhone || !profileCountryCode) {
       toast.error('Your profile details are incomplete. Please update name and contact details first.')
@@ -185,7 +186,7 @@ export default function ExternalTicketingPage() {
       tickets: 1,
       preferredDate,
       comments: '',
-      memberId: (user as any)?._id || '',
+      memberId: (user as LooseUser)?._id || '',
     })
     setFormErrors({})
     setShowRequestDialog(true)
@@ -443,7 +444,7 @@ export default function ExternalTicketingPage() {
                       setShowRequestDialog(false)
                       loadMyRequests()
                     } else {
-                      const message = resp.error || (resp.data as any)?.message || 'Failed to submit request'
+                      const message = resp.error || (resp.data as { message?: string } | undefined)?.message || 'Failed to submit request'
                       toast.error(message)
                     }
                   } catch (err) {

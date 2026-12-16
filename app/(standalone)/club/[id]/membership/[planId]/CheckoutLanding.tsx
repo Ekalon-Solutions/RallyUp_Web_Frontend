@@ -209,7 +209,7 @@ export function CheckoutLanding({ club, planId, plan }: CheckoutLandingProps) {
     apiClient.getPublicClubs()
       .then((res) => {
         if (!active || !res.success || !res.data) return
-        const match = (res.data.clubs || []).find((c: any) => c._id === club._id)
+        const match = (res.data.clubs || []).find((c) => c._id === club._id)
         if (!match) return
         
         const plans = ((match as any).membershipPlans || [])

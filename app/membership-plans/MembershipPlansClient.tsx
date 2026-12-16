@@ -43,7 +43,7 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
       setLoading(true)
       try {
         const resp = await apiClient.getPublicClubs()
-        const clubs = (resp.success ? (resp.data as any)?.clubs : []) as PublicClubWithPlans[]
+        const clubs = (resp.success ? (resp.data as { clubs?: PublicClubWithPlans[] } | undefined)?.clubs : []) as PublicClubWithPlans[]
         const found = clubs.find((c) => c?._id === clubId) || null
         setClub(found)
       } catch {

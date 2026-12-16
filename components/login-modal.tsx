@@ -46,7 +46,7 @@ const setupRecaptcha = (phoneNumber: string) => {
   if (!window.recaptchaVerifier) {
     window.recaptchaVerifier = new RecaptchaVerifier(auth, 'modal-recaptcha-container', {
       'size': 'invisible',
-      'callback': (response: any) => {
+      'callback': () => {
         // reCAPTCHA solved, allow signInWithPhoneNumber.
       }
     });
@@ -199,8 +199,8 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
         const res = await apiClient.verifyEmailOTP({ email, otp })
         if (res.success) {
           otpVerified = true;
-          if ((res.data as any)?.token) {
-            localStorage.setItem("token", (res.data as any).token)
+          if ((res.data as { token?: string } | undefined)?.token) {
+            localStorage.setItem("token", (res.data as { token: string }).token)
           }
         } else {
           toast.error(res.message || res.error || "Invalid OTP")

@@ -2068,6 +2068,7 @@ class ApiClient {
           endpoint = '/admin/profile';
         }
       } catch (e) {
+        console.warn('Failed to resolve profile endpoint:', e);
       }
     }
 

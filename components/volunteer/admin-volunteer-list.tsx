@@ -47,7 +47,7 @@ import { apiClient, Volunteer } from '@/lib/api';
 
 interface AdminVolunteerListProps {
   clubId: string;
-  currentUser: any;
+  currentUser: unknown;
 }
 
 export default function AdminVolunteerList({ clubId, currentUser }: AdminVolunteerListProps) {

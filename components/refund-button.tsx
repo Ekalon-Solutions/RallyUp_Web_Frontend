@@ -75,7 +75,7 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
         setError(msg)
         setEstimate(null)
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (requestId !== latestRequestId.current) return
       console.error('Failed to fetch refund estimate:', err)
       setError('Failed to load refund information')
@@ -116,7 +116,7 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
         setError(msg)
         toast.error('Refund not available', { description: msg })
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError('Failed to request refund')
     } finally {
       setLoading(false)

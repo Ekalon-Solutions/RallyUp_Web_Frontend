@@ -27,6 +27,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay } from "@/components/feature-gate"
 import { getClubSiteUrl } from "@/lib/config"
+import { asLooseUser, type LooseClub } from "@/lib/loose-user"
 
 export default function WebsitePage() {
   const { user } = useAuth()
@@ -39,19 +40,19 @@ export default function WebsitePage() {
   // Resolve the selected club from activeClubId so we only use this club's data (not user.club or another club)
   const selectedClub = useMemo(() => {
     if (!user || !clubId) return null
-    const u = user as any
-    const normalizeId = (x: any) => (x?._id?.toString?.() ?? (typeof x === "string" ? x : null))
-    const fromClubs = Array.isArray(u.clubs) && u.clubs.find((c: any) => normalizeId(c) === clubId)
+    const u = asLooseUser(user)
+    const normalizeId = (x: LooseClub | string | undefined) => (typeof x === "string" ? x : x?._id ?? null)
+    const fromClubs = Array.isArray(u.clubs) && u.clubs.find((c) => normalizeId(c) === clubId)
     if (fromClubs && typeof fromClubs === "object") return fromClubs
     const fromMembership = u.memberships?.find(
-      (m: any) => m?.status === "active" && (normalizeId(m.club_id) === clubId || normalizeId(m.club) === clubId)
+      (m) => m?.status === "active" && (normalizeId(m.club_id) === clubId || normalizeId(m.club) === clubId)
     )
     const clubRef = fromMembership?.club_id ?? fromMembership?.club
     if (clubRef && typeof clubRef === "object") return clubRef
     return null
   }, [user, clubId])
 
-  const clubSlug = selectedClub?.slug ?? (user as any)?.clubs?.find((c: any) => c._id === clubId)?.slug
+  const clubSlug = selectedClub?.slug ?? asLooseUser(user).clubs?.find((c): c is LooseClub => typeof c === "object" && c._id === clubId)?.slug
 
   const [websiteSettings, setWebsiteSettings] = useState({
     published: false,

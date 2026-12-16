@@ -55,6 +55,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 
+import type { CaughtError } from '@/lib/caught-error'
 interface Merchandise {
   _id: string
   name: string
@@ -199,7 +200,8 @@ export default function MerchandiseManagementPage() {
         setMerchandise(response.data.merchandise || [])
         setTotalPages(response.data.pagination?.pages || 1)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       // console.error('Error fetching merchandise:', error)
       if (error?.errorDetails?.status === 401) {
         toast.error('Admin access required. Please log in as an admin.')
@@ -218,11 +220,12 @@ export default function MerchandiseManagementPage() {
       const params = clubId ? { clubId } : undefined
       const response = await apiClient.getMerchandiseStats(params)
       if (response.success && response.data) {
-        setStats(response.data as any)
+        setStats(response.data)
       } else {
         setStats(null)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       // console.error('Error fetching stats:', error)
       if (error?.errorDetails?.status === 401) {
         toast.error('Admin access required. Please log in as an admin.')
@@ -235,7 +238,9 @@ export default function MerchandiseManagementPage() {
     try {
       if (!clubId) return
       const response = await apiClient.getMerchandiseSettings(clubId)
-      const settingsData = (response.data as any)?.data?.settings || (response.data as any)?.settings
+      type MerchSettings = { freeShippingThreshold?: number; taxRate?: number; enableTax?: boolean; enableShipping?: boolean }
+      const body = response.data as { data?: { settings?: MerchSettings }; settings?: MerchSettings } | undefined
+      const settingsData = body?.data?.settings || body?.settings
       if (response.success && settingsData) {
         setSettings({
           freeShippingThreshold: settingsData.freeShippingThreshold ?? 0,
@@ -244,7 +249,7 @@ export default function MerchandiseManagementPage() {
           enableShipping: settingsData.enableShipping ?? false,
         })
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       // console.error('Error fetching settings:', error)
     }
   }
@@ -260,7 +265,7 @@ export default function MerchandiseManagementPage() {
       } else {
         toast.error(response.error || 'Failed to save settings')
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error('Failed to save settings')
     } finally {
       setSettingsLoading(false)

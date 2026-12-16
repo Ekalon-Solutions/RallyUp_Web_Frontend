@@ -222,7 +222,7 @@ function CheckoutContent() {
     return () => {
       try {
         document.body.removeChild(script)
-      } catch (_) {}
+      } catch (e) { console.warn("Razorpay script cleanup failed", e) }
     }
   }, [])
 

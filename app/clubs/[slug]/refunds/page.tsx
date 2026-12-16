@@ -92,7 +92,7 @@ export default function ClubGuestRefundsPage() {
         return;
       }
 
-      if (res.data && (res.data as any).code === 'OUTSIDE_CANCELLATION_WINDOW') {
+      if (res.data && (res.data as { code?: string }).code === 'OUTSIDE_CANCELLATION_WINDOW') {
         toast.error(res.message || res.error || '');
         return;
       }

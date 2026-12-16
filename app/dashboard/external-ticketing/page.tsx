@@ -102,10 +102,10 @@ export default function ExternalTicketingPage() {
         if (ignore) return
         // resp.data may either be the array or an object { success: true, data: [...] }
         if (resp.success && resp.data) {
-          const payload: any = resp.data
+          const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
           const arr = Array.isArray(payload) ? payload : (payload.data || payload)
           if (Array.isArray(arr)) {
-            setRequests(arr as any)
+            setRequests(arr)
             setSelectedRequestIds(new Set())
             const statusMap: Record<string, string> = {}
             ;(arr as ExternalTicketRequest[]).forEach((r) => {
@@ -133,7 +133,7 @@ export default function ExternalTicketingPage() {
     try {
       const resp = await apiClient.listExternalTicketFixturesForAdmin(clubId)
       if (resp.success && resp.data) {
-        const payload: any = resp.data
+        const payload = resp.data as ExternalTicketFixture[] | { data?: ExternalTicketFixture[] }
         const arr = Array.isArray(payload) ? payload : (payload.data || payload)
         if (Array.isArray(arr)) {
           setFixtures(arr as ExternalTicketFixture[])
@@ -184,8 +184,8 @@ export default function ExternalTicketingPage() {
   const isFixtureAvailable = (f: ExternalTicketFixture) => {
     const now = new Date()
     // If explicit enabled flag exists, prefer it
-    if (typeof (f as any).isVisibleForMembers === 'boolean') {
-      if ((f as any).isVisibleForMembers) return true
+    if (typeof (f as ExternalTicketFixture & { isVisibleForMembers?: boolean }).isVisibleForMembers === 'boolean') {
+      if ((f as ExternalTicketFixture & { isVisibleForMembers?: boolean }).isVisibleForMembers) return true
       // if disabled but a visibility end is set in the future, treat as available until that time
       if (f.visibilityEndsAt) {
         const dt = new Date(f.visibilityEndsAt)
@@ -258,10 +258,10 @@ export default function ExternalTicketingPage() {
   }
 
   const updateStatus = async (id: string, status: string, adminComment?: string) => {
-    const resp = await apiClient.updateExternalTicketRequestStatus(id, status as any, adminComment)
+    const resp = await apiClient.updateExternalTicketRequestStatus(id, status as ExternalTicketRequest['status'], adminComment)
     if (resp.success) {
-      const updated = (resp.data as any)?.data || (resp.data as any)
-      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status }) } : req))
+      const updated = (resp.data as { data?: ExternalTicketRequest } | undefined)?.data || (resp.data as ExternalTicketRequest | undefined)
+      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status: status as ExternalTicketRequest['status'] }) } : req))
       setRowStatusById((prev) => ({ ...prev, [id]: status }))
       toast.success('Status updated')
     } else {
@@ -303,7 +303,7 @@ export default function ExternalTicketingPage() {
     }
     try {
       setBulkUpdatingStatus(true)
-      const resp = await apiClient.bulkUpdateExternalTicketRequestStatus(Array.from(selectedRequestIds), status as any)
+      const resp = await apiClient.bulkUpdateExternalTicketRequestStatus(Array.from(selectedRequestIds), status as ExternalTicketRequest['status'])
       if (resp.success) {
         toast.success(`Updated ${selectedRequestIds.size} request(s)`)
         setSelectedRequestIds(new Set())
@@ -314,10 +314,10 @@ export default function ExternalTicketingPage() {
           competition: requestCompetitionFilter !== 'all' ? requestCompetitionFilter : undefined,
         })
         if (refresh.success && refresh.data) {
-          const payload: any = refresh.data
+          const payload = refresh.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
           const arr = Array.isArray(payload) ? payload : (payload.data || payload)
           if (Array.isArray(arr)) {
-            setRequests(arr as any)
+            setRequests(arr)
             // reset per-row dropdown state so a later row update can't revert the bulk change
             setRowStatusById(Object.fromEntries((arr as ExternalTicketRequest[]).map((x) => [x._id, x.status])))
           }
@@ -701,7 +701,7 @@ export default function ExternalTicketingPage() {
                             <TableCell>{r.competition || '—'}</TableCell>
                             <TableCell>
                               {typeof r.fixture_id === 'object' && r.fixture_id
-                                ? (r.fixture_id as any).title
+                                ? (r.fixture_id as Event).title
                                 : '—'}
                             </TableCell>
                             <TableCell>

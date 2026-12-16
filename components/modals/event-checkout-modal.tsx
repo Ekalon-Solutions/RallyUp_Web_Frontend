@@ -34,11 +34,10 @@ import {
   razorpayCheckoutMethods,
   razorpayPrefill,
 } from "@/lib/razorpay-presentment"
+import { asLooseUser, type RazorpayFailureResponse, type RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
-  interface Window {
-    Razorpay: any
-  }
+  interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
 }
 
 interface EventCheckoutModalProps {
@@ -88,6 +87,9 @@ interface EventCheckoutModalProps {
   onCancellation?: () => void | Promise<void>
 }
 
+/** Public event document as fetched (superset of the `event` prop fields this modal reads). */
+type EventData = Partial<NonNullable<EventCheckoutModalProps["event"]>> & { currentAttendees?: number; maxAttendees?: number }
+
 export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCode, waitlistToken, onSuccess, onFailure, onCancellation }: EventCheckoutModalProps) {
   const { user, isAdmin } = useAuth()
   const router = useRouter()
@@ -97,7 +99,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
   const [couponDiscount, setCouponDiscount] = useState(0)
   const [couponName, setCouponName] = useState("")
   const [scriptLoaded, setScriptLoaded] = useState(false)
-  const [eventData, setEventData] = useState<any>(null)
+  const [eventData, setEventData] = useState<EventData | null>(null)
   const [redeemPoints, setRedeemPoints] = useState<number | string>("")
   const [reservationToken, setReservationToken] = useState<string | null>(null)
   const [reservedDiscount, setReservedDiscount] = useState<number>(0)
@@ -206,7 +208,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
         try {
           const response = await apiClient.getPublicEventById(String(event._id))
           if (response.success && response.data) {
-            setEventData(response.data)
+            setEventData(response.data as EventData)
           }
         } catch (error) {
           console.error("Error fetching event data:", error)
@@ -220,8 +222,8 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
     const fetchPoints = async () => {
       try {
         if (isOpen && user && (eventData?.clubId || event?.clubId)) {
-          const clubId = eventData?.clubId || (event as any)?.clubId
-          const resp = await apiClient.getMemberPoints((user as any)._id, clubId)
+          const clubId = eventData?.clubId || (event as { clubId?: string } | undefined)?.clubId
+          const resp = await apiClient.getMemberPoints(asLooseUser(user)._id, clubId)
           if (resp && resp.success && resp.data) {
             setAvailablePoints(resp.data.points || 0)
           }
@@ -236,8 +238,8 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
   const discountSource = eventData || event
   const isMember = Boolean(
     user && (
-      (user as any).membershipStatus === 'active' ||
-      (user as any).memberships?.some((m: any) => m?.status === 'active')
+      asLooseUser(user).membershipStatus === 'active' ||
+      asLooseUser(user).memberships?.some((m) => m?.status === 'active')
     )
   )
 
@@ -316,7 +318,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
 
     const searchPhone = phoneNumber || user?.phoneNumber || attendees?.[0]?.phone || ""
     const searchEmail = emailAddress || guestEmail || user?.email || ""
-    const clubId = eventData?.clubId || event?.clubId || (event as any)?.club?._id
+    const clubId = eventData?.clubId || event?.clubId || (event as { club?: { _id?: string } } | undefined)?.club?._id
 
     if (!clubId || (!searchPhone && !searchEmail)) return
 
@@ -395,7 +397,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
     }
     setValidatingCoupon(true)
     try {
-      const clubId = eventData?.clubId || (event as any)?.clubId
+      const clubId = eventData?.clubId || (event as { clubId?: string } | undefined)?.clubId
       const response = await apiClient.validateCoupon(localCouponCode.toUpperCase(), String(event._id), orderTotalBeforeCoupon, clubId)
       if (response.success && response.data?.coupon) {
         setCouponDiscount(response.data.coupon.discount)
@@ -636,7 +638,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
         order_id: razorpayOrderId,
         method: razorpayCheckoutMethods(orderCurrency),
         prefill: razorpayPrefill(user),
-        handler: async function (response: any) {
+        handler: async function (response: RazorpayPaymentResponse) {
           if (checkoutSettled) return
           checkoutSettled = true
           const paymentId: string = response.razorpay_payment_id
@@ -823,8 +825,8 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
 
       const razorpay = new window.Razorpay(options)
 
-      razorpay.on('payment.failed', function (response: any) {
-        toast.error(response.error.description || "Payment processing failed. Please try again.")
+      razorpay.on('payment.failed', function (response: RazorpayFailureResponse) {
+        toast.error(response.error?.description || "Payment processing failed. Please try again.")
         setRazorpayOpen(false)
         setLoading(false)
         onFailure()

@@ -38,7 +38,7 @@ interface ClubWithDetails extends Club {
     name: string
     email: string
   }
-  stats?: any
+  stats?: unknown
 }
 
 interface EditClubModalProps {
@@ -88,7 +88,7 @@ export function EditClubModal({ club, trigger, onClubUpdated }: EditClubModalPro
     if (club && open) {
       setFormData({
         name: club.name || '',
-        slug: (club as any).slug || '',
+        slug: (club as { slug?: string }).slug || '',
         description: club.description || '',
         contactEmail: club.contactEmail || '',
         contactPhone: club.contactPhone || '',

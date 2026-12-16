@@ -38,13 +38,13 @@ export default function BillingTiersManagementPage() {
         const res = await apiClient.getClubFeatureMatrix();
 
         if (res.success && res.data) {
-          const tierInfos: ClubTierInfo[] = res.data.clubs.map((club: any) => ({
-            clubId: club._id,
+          const tierInfos: ClubTierInfo[] = res.data.clubs.map((club) => ({
+            clubId: (club as { _id?: string })._id ?? club.clubId,
             clubName: club.name,
             billingTier: club.billing_tier || 'free',
             billingStatus: club.billing_status || 'active',
             estimatedMonthlyUsd: club.estimated_monthly_usd || 0,
-            activeAddOns: (club.flags?.filter((f: any) => f.enabled && f.key !== 'events' && f.key !== 'membership') || []).length,
+            activeAddOns: (club.flags?.filter((f) => f.enabled && f.key !== 'events' && f.key !== 'membership') || []).length,
           }));
 
           setClubs(tierInfos);

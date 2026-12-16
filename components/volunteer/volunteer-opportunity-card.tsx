@@ -44,7 +44,7 @@ export function VolunteerOpportunityCard({
     0
   );
 
-  const isSignedUpForTimeSlot = (slot: any) => {
+  const isSignedUpForTimeSlot = (slot: VolunteerOpportunity['timeSlots'][number]) => {
     if (!currentVolunteerId) return false;
     return !!findSignupByUserId(activeSignups(slot.volunteersAssigned), currentVolunteerId);
   };

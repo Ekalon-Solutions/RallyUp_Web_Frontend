@@ -41,6 +41,7 @@ import { ProtectedRoute } from '@/components/protected-route'
 import { AdminManagementModal } from '@/components/modals/admin-management-modal'
 import { ClubStatsModal } from '@/components/modals/club-stats-modal'
 import { EditClubModal } from '@/components/modals/edit-club-modal'
+import type { LooseUser } from '@/lib/caught-error'
 import {
   Dialog,
   DialogContent,
@@ -552,11 +553,11 @@ export default function ClubManagementPage() {
   const handleSendOTP = async (channel?: "whatsapp" | "sms") => {
     if (!user || !selectedClubId) return
 
-    const phoneNumber = (user as any).phoneNumber || (user as any).phoneNumber
-    const countryCode = (user as any).countryCode || '+91'
+    const phoneNumber = (user as LooseUser).phoneNumber || (user as LooseUser).phoneNumber
+    const countryCode = (user as LooseUser).countryCode || '+91'
 
     if (!phoneNumber || phoneNumber.trim() === '') {
-      const userType = (user as any).role === 'system_owner' ? 'system owner' : 'admin'
+      const userType = (user as LooseUser).role === 'system_owner' ? 'system owner' : 'admin'
       toast.error(`Phone number not found in your ${userType} profile. Please update your profile with a phone number to delete clubs.`)
       return
     }
@@ -575,7 +576,7 @@ export default function ClubManagementPage() {
 
       if (res.success) {
         if (res.data?.sessionInfo) setSessionInfo(res.data.sessionInfo)
-        const deliveryChannel = (res.data as any)?.deliveryChannel || "WhatsApp"
+        const deliveryChannel = (res.data as Record<string, unknown>)?.deliveryChannel || "WhatsApp"
         toast.success(`OTP sent via ${deliveryChannel} to ${fullPhoneNumber}`)
         setOtpSent(true)
         setResendCountdown(30)
@@ -595,7 +596,7 @@ export default function ClubManagementPage() {
 
     try {
       setIsDeleting(true)
-      const userData = user as any
+      const userData = user as LooseUser
       const verifyRes = await apiClient.verifyOTP({
         phoneNumber: userData.phoneNumber,
         countryCode: userData.countryCode || '+91',

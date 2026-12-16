@@ -79,6 +79,7 @@ import { CLUB_FEATURE_KEYS, FEATURE_DESCRIPTIONS, FEATURE_LABELS } from "@/lib/c
 import type { ClubFeatureKey } from "@/lib/clubFeatures"
 import { CONSTRAINT_KEYS, CONSTRAINT_LABELS } from "@/lib/billingConstraints"
 
+import type { LooseResponse } from '@/lib/caught-error'
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -586,7 +587,7 @@ function AdminActionDetailSheet({ entry, open, onClose }: {
   entry: AdminActionEntry | null; open: boolean; onClose: () => void
 }) {
   if (!entry) return null
-  const clubName = typeof entry.club === "object" && (entry.club as any)?.name ? (entry.club as any).name : "—"
+  const clubName = typeof entry.club === "object" && (entry.club as { name?: string })?.name ? (entry.club as { name?: string }).name : "—"
   const clubId = getClubId(entry.club) ?? "—"
   const risk = RISK_CONFIG[entry.riskLevel] ?? RISK_CONFIG.low
   const formatFull = (iso: string) =>
@@ -722,7 +723,7 @@ function FeatureChangesTab() {
     try {
       const res = await apiClient.getClubFeatureAuditLog(buildParams())
       if (res.success) {
-        const body = (res as any).data
+        const body = (res as LooseResponse).data as { data?: AuditEntry[]; pagination?: Pagination } | undefined
         setEntries(Array.isArray(body?.data) ? body.data : [])
         if (body?.pagination) setPagination(body.pagination)
       }
@@ -993,10 +994,10 @@ function UpgradeInquiriesTab() {
       ])
 
       const auditEntries: AuditEntry[] = auditRes.success
-        ? (Array.isArray((auditRes as any).data?.data)
-            ? (auditRes as any).data.data
-            : Array.isArray((auditRes as any).data)
-              ? (auditRes as any).data
+        ? (Array.isArray((auditRes as LooseResponse).data?.data)
+            ? ((auditRes as LooseResponse).data?.data as AuditEntry[])
+            : Array.isArray((auditRes as LooseResponse).data)
+              ? ((auditRes as LooseResponse).data as unknown as AuditEntry[])
               : [])
         : []
 
@@ -1260,7 +1261,7 @@ function AdminActionsTab() {
     try {
       const res = await apiClient.getAdminActionsAuditLog(buildParams())
       if (res.success) {
-        const body = (res as any).data
+        const body = (res as LooseResponse).data as { data?: AdminActionEntry[]; pagination?: Pagination } | undefined
         setEntries(Array.isArray(body?.data) ? body.data : [])
         if (body?.pagination) setPagination(body.pagination)
       }

@@ -71,10 +71,10 @@ export function CreateNewsModal({ isOpen, onClose, onSuccess, editNews }: Create
       setCategory(editNews.category || "general")
       setPriority(editNews.priority || "medium")
       setIsPublished(Boolean(editNews.isPublished))
-      const nextExistingImages = Array.isArray((editNews as any).images) ? ((editNews as any).images as string[]) : []
+      const nextExistingImages = Array.isArray(editNews.images) ? editNews.images : []
       setExistingImages(nextExistingImages)
       setImages([])
-      const featured = (editNews as any).featuredImage as string | undefined
+      const featured = editNews.featuredImage
       const idx = featured ? nextExistingImages.findIndex((u) => String(u) === String(featured)) : -1
       setFeaturedImageIndex(idx >= 0 ? idx : 0)
       setLoading(false)

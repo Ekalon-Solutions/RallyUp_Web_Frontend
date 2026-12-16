@@ -86,13 +86,13 @@ export function RefundPolicyToggle({
         return;
       }
 
-      const code = (res as any).data?.code;
+      const code = (res as { data?: { code?: string } }).data?.code;
       if (code === CANNOT_MODIFY_HISTORICAL_POLICIES_CODE) {
         toast.error("Cannot Modify Historical Policies", {
           description: "This event has already completed. Refund policy cannot be changed.",
         });
       } else {
-        toast.error((res as any).error || "Failed to update refund policy");
+        toast.error((res as { error?: string }).error || "Failed to update refund policy");
       }
     } catch {
       toast.error("Failed to update refund policy");

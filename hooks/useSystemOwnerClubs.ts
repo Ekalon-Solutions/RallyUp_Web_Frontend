@@ -23,6 +23,8 @@ export interface UseSystemOwnerClubsResult {
   error: string | null
 }
 
+interface ClubRaw { _id?: string; id?: string; name?: string; clubName?: string }
+
 export function useSystemOwnerClubs(): UseSystemOwnerClubsResult {
   const { user } = useAuth()
   const isSystemOwner = user?.role === "system_owner"
@@ -45,19 +47,20 @@ export function useSystemOwnerClubs(): UseSystemOwnerClubsResult {
         const res = await apiClient.getAllClubs({ limit: 1000 })
         if (cancelled) return
         if (res.success && res.data) {
-          const raw = Array.isArray((res.data as any)?.clubs)
-            ? (res.data as any).clubs
+          const raw = Array.isArray((res.data as { clubs?: unknown })?.clubs)
+            ? (res.data as unknown as { clubs: ClubRaw[] }).clubs
             : Array.isArray(res.data)
-            ? res.data as any[]
+            ? (res.data as ClubRaw[])
             : []
           setClubs(
-            raw.map((c: any) => ({
-              id: c._id ?? c.id,
+            raw.map((c) => ({
+              id: (c._id ?? c.id) as string,
               name: c.name ?? c.clubName ?? "Unnamed Club",
             }))
           )
         }
-      } catch {
+      } catch (e) {
+        console.error('Failed to load clubs:', e)
         if (!cancelled) setError("Failed to load clubs")
       } finally {
         if (!cancelled) setLoading(false)

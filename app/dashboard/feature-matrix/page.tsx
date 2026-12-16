@@ -90,7 +90,7 @@ export default function FeatureMatrixPage() {
   useEffect(() => {
     if (authLoading || user?.role !== "system_owner") return
     apiClient.getBillingAlertCount()
-      .then((res) => { if (res.success && res.data) setAlertCount((res.data as any).count ?? 0) })
+      .then((res) => { if (res.success && res.data) setAlertCount((res.data as { count?: number }).count ?? 0) })
       .catch(() => {})
   }, [authLoading, user?.role])
 

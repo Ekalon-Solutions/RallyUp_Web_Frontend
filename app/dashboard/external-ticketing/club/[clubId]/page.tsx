@@ -16,7 +16,7 @@ import { triggerBlobDownload, formatDisplayDate } from '@/lib/utils'
 import { CheckCircle, XCircle } from 'lucide-react'
 
 function ClubExternalTicketsPageInner() {
-  const params = useParams() as any
+  const params = useParams<{ clubId: string }>()
   const clubId = params.clubId
   const { user } = useAuth()
   const [requests, setRequests] = useState<ExternalTicketRequest[]>([])
@@ -37,9 +37,9 @@ function ClubExternalTicketsPageInner() {
         if (ignore) return
         // resp.data may either be the array or an object { success: true, data: [...] }
         if (resp.success && resp.data) {
-          const payload: any = resp.data
+          const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
           const arr = Array.isArray(payload) ? payload : (payload.data || payload)
-          if (Array.isArray(arr)) setRequests(arr as any)
+          if (Array.isArray(arr)) setRequests(arr)
           else toast.error('Failed to load requests')
         } else {
           toast.error('Failed to load requests')
@@ -55,10 +55,10 @@ function ClubExternalTicketsPageInner() {
   }, [clubId, hasClubAccess])
 
   const updateStatus = async (id: string, status: string) => {
-    const resp = await apiClient.updateExternalTicketRequestStatus(id, status as any)
+    const resp = await apiClient.updateExternalTicketRequestStatus(id, status as ExternalTicketRequest['status'])
     if (resp.success) {
-      const updated = (resp.data as any)?.data || (resp.data as any)
-      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status }) } : req))
+      const updated = (resp.data as { data?: ExternalTicketRequest } | undefined)?.data || (resp.data as ExternalTicketRequest | undefined)
+      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status: status as ExternalTicketRequest['status'] }) } : req))
       toast.success('Status updated')
     } else {
       toast.error('Failed to update status')
@@ -79,7 +79,7 @@ function ClubExternalTicketsPageInner() {
       const filename = result.filename || `external_ticket_requests_${clubId}_${Date.now()}.xlsx`
       triggerBlobDownload(blob, filename)
       toast.success('Download started')
-    } catch (err: any) {
+    } catch (err: unknown) {
       // console.error('Export error', err)
       toast.error('Failed to export requests')
     } finally {

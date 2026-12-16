@@ -23,6 +23,7 @@ import { toast } from "sonner"
 import { useAuth } from "@/contexts/auth-context"
 import { getApiUrl } from "@/lib/config"
 import { apiClient } from "@/lib/api"
+import { asLooseUser, clubIdOf } from "@/lib/loose-types"
 
 interface MembershipPlan {
   _id: string
@@ -88,15 +89,17 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true)
   const [lastAddStatus, setLastAddStatus] = useState<AddMemberResultStatus>('added')
   const [fetchedClubName, setFetchedClubName] = useState<string>("")
-  const resolvedClubName = clubNameProp || (user as any)?.club?.name || fetchedClubName
+  const resolvedClubName = clubNameProp || asLooseUser(user)?.club?.name || fetchedClubName
 
-  const resolvedClubId = clubIdProp ?? (user as any)?.club?._id ?? (user as any)?.clubs?.[0]?._id ?? (user as any)?.clubs?.[0]
+  const resolvedClubId = clubIdProp ?? asLooseUser(user)?.club?._id ?? clubIdOf(asLooseUser(user)?.clubs?.[0])
 
   useEffect(() => {
     if (!resolvedClubId) return
     let cancelled = false
-    apiClient.getClubById(resolvedClubId).then((res: any) => {
+    apiClient.getClubById(resolvedClubId).then((resp) => {
       if (cancelled) return
+      type ClubEnvelope = { name?: string; data?: ClubEnvelope }
+      const res = resp as ClubEnvelope
       const club = res?.data?.data || res?.data || res
       const name = club?.name || res?.data?.name || res?.name
       if (name) setFetchedClubName(name)
@@ -232,7 +235,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
       })
 
       if (!response.success) {
-        throw new Error((response as any).error || response.error || 'Failed to add member')
+        throw new Error(response.error || 'Failed to add member')
       }
 
       const data = response.data as { existingUser?: boolean; alreadyMember?: boolean }

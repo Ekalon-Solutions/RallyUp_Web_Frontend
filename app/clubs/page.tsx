@@ -207,7 +207,7 @@ function ClubsPageContent() {
     try {
       const raw = typeof window !== "undefined" ? sessionStorage.getItem("clubs_pending_join") : null
       if (raw) pending = JSON.parse(raw) as { clubId: string; membershipPlanId: string }
-    } catch (_) { }
+    } catch (e) { console.warn("Pending club join storage failed", e) }
     if (!token || !pending) return
 
     sessionStorage.removeItem("clubs_pending_join")
@@ -232,7 +232,8 @@ function ClubsPageContent() {
         } else {
           toast.error(data.message || "Failed to join club.")
         }
-      } catch (_) {
+      } catch (e) {
+        console.error("Club join failed", e)
         toast.error("Failed to complete club join.")
       }
     }
@@ -592,7 +593,7 @@ function ClubsPageContent() {
               "clubs_pending_join",
               JSON.stringify({ clubId: selectedClub._id, membershipPlanId: selectedPlan._id })
             )
-          } catch (_) { }
+          } catch (e) { console.warn("Pending club join storage failed", e) }
           router.push("/?redirect=/clubs")
           return
         }
@@ -712,7 +713,7 @@ function ClubsPageContent() {
                   "clubs_pending_join",
                   JSON.stringify({ clubId: selectedClub._id, membershipPlanId: selectedPlan._id })
                 )
-              } catch (_) { }
+              } catch (e) { console.warn("Pending club join storage failed", e) }
               router.push("/?redirect=/clubs")
             } else {
               toast.error(checkData.message || "This membership plan is no longer available for this club.")

@@ -455,7 +455,7 @@ export default function PublicEventsPage() {
                               >
                                 {event.listingType === 'donation' ? (event.category === 'csr-events' ? 'Donate items' : 'Donate') : 'Register for Event'}
                               </Button>
-                            ) : isEventFull && (event as any).waitlist?.enabled ? (
+                            ) : isEventFull && (event as { waitlist?: { enabled?: boolean } }).waitlist?.enabled ? (
                               waitlistStatus.has(event._id) ? (
                                 <Button variant="outline" className="w-full" disabled>
                                   On Waitlist (Position: {waitlistStatus.get(event._id)?.position ?? 1})

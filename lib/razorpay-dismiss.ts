@@ -90,7 +90,7 @@ export async function resolveRazorpayDismiss(
 
     try {
       const res = await apiClient.checkRazorpayOrder(orderId, context)
-      const body = res.data as any
+      const body = res.data as Record<string, any> | undefined
 
       const payment = {
         razorpay_payment_id: body?.razorpay_payment_id || '',
@@ -124,7 +124,8 @@ export async function resolveRazorpayDismiss(
       if (consecutiveEmpty >= emptyLimit) {
         return { outcome: 'cancelled' }
       }
-    } catch {
+    } catch (e) {
+      console.warn('Razorpay order poll failed:', e)
       lastError = true
     }
   }

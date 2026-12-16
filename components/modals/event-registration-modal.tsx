@@ -138,8 +138,8 @@ export function EventRegistrationModal({
       )
 
       if (response.success) {
-        const eventName = event.title || (event as any).name || 'Event Ticket'
-        const clubId = (event as any).clubId || (event as any).club?._id
+        const eventName = event.title || (event as { name?: string }).name || 'Event Ticket'
+        const clubId = (event as { clubId?: string; club?: { _id?: string } }).clubId || (event as { club?: { _id?: string } }).club?._id
         analytics.logEvent('ticket_purchased', {
           event_id: event._id,
           event_name: eventName,

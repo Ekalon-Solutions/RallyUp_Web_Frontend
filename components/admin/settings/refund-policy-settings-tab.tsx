@@ -27,7 +27,7 @@ export function RefundPolicySettingsTab() {
       setLoading(true)
       const res = await apiClient.getClubSettings(clubId)
       if (res.success && res.data) {
-        const s = (res.data as any)?.data ?? res.data
+        const s = (res.data as { data?: typeof res.data } | undefined)?.data ?? res.data
         const val = s?.refundPolicy?.grandfatherPurchasedRefunds
         setGrandfatherPurchasedRefunds(val === undefined || val === null ? true : Boolean(val))
       }
@@ -46,7 +46,7 @@ export function RefundPolicySettingsTab() {
       if (res.success) {
         toast.success("Refund policy settings saved")
       } else {
-        toast.error((res as any).message ?? "Failed to save settings")
+        toast.error((res as { message?: string }).message ?? "Failed to save settings")
       }
     } catch {
       toast.error("Failed to save settings")

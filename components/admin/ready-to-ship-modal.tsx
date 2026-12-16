@@ -106,7 +106,7 @@ export function ReadyToShipModal({
       if (res.success) {
         const list = (res.data as Courier[]) ?? [];
         setCouriers(list);
-        const resolved = (res as any).pickupLocation as ResolvedPickupLocation | null;
+        const resolved = (res as { pickupLocation?: unknown }).pickupLocation as ResolvedPickupLocation | null;
         if (resolved) setPickupLocation(resolved);
         // Keep the current pick only if it is still offered; otherwise default to the first.
         setSelectedCourierId((prev) =>
@@ -157,7 +157,7 @@ export function ReadyToShipModal({
       }, clubId ?? undefined);
 
       if (res.success) {
-        const data = res as any;
+        const data = res as { manifestUrl?: string; labelUrl?: string; awbCode?: string; courierName?: string; data?: unknown };
         setSuccessData({
           manifestUrl: data.manifestUrl,
           labelUrl: data.labelUrl,
@@ -166,7 +166,7 @@ export function ReadyToShipModal({
         });
         toast.success(`Manifest generated — pickup via ${data.courierName}`);
         onSuccess(data.data);
-      } else if ((res as any).code === 'COURIER_BUSY') {
+      } else if ((res as { code?: string }).code === 'COURIER_BUSY') {
         // Find the next best courier
         const currentIdx = couriers.findIndex((c) => String(c.courier_company_id) === selectedCourierId);
         const next = couriers[currentIdx + 1];

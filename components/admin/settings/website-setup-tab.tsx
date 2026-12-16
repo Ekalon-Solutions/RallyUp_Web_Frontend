@@ -1,5 +1,6 @@
 "use client"
 
+import { asLooseUser, type LooseClub } from "@/lib/loose-user"
 import React, { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -53,16 +54,16 @@ export function WebsiteSetupTab() {
 
   const currentClubSlug = useMemo(() => {
     if (!user || !clubId) return null
-    const u = user as any
-    const id = (c: any) => c?._id?.toString?.() ?? (typeof c === "string" ? c : null)
-    const fromClubs = u.clubs?.find((c: any) => id(c) === clubId)
+    const u = asLooseUser(user)
+    const id = (c: LooseClub | string | undefined) => (typeof c === "string" ? c : c?._id ?? null)
+    const fromClubs = u.clubs?.find((c) => id(c) === clubId)
     if (fromClubs && typeof fromClubs === "object" && fromClubs.slug) return fromClubs.slug
     const fromMembership = u.memberships?.find(
-      (m: any) => m?.status === "active" && (id(m.club_id) === clubId || id(m.club) === clubId)
+      (m) => m?.status === "active" && (id(m.club_id) === clubId || id(m.club) === clubId)
     )
     const ref = fromMembership?.club_id ?? fromMembership?.club
     if (ref && typeof ref === "object" && ref.slug) return ref.slug
-    if (u.club && id(u.club) === clubId && u.club.slug) return u.club.slug
+    if (u.club && typeof u.club === "object" && id(u.club) === clubId && u.club.slug) return u.club.slug
     return null
   }, [user, clubId])
 

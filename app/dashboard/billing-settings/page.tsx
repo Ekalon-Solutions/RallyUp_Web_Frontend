@@ -170,14 +170,15 @@ export default function BillingSettingsPage() {
         setSettings((cur) => {
           if (!cur) return saved
           const next = { ...cur }
-          for (const k of Object.keys(payload) as (keyof Settings)[]) (next as any)[k] = saved[k]
+          for (const k of Object.keys(payload) as (keyof Settings)[]) (next as Record<string, unknown>)[k] = saved[k]
           return next
         })
         toast.success("Settings saved")
       } else {
         toast.error("Failed to save")
       }
-    } catch {
+    } catch (err) {
+      console.error("Failed to save billing settings", err)
       toast.error("Failed to save")
     } finally {
       setSaving(null)
@@ -437,10 +438,18 @@ export default function BillingSettingsPage() {
                   size="sm"
                   className="gap-1.5"
                   disabled={isSaving("pricing")}
-                  onClick={() => saveSection("pricing", {
-                    tier_prices:  settings.tier_prices,
-                    addon_pricing: settings.addon_pricing,
-                  })}
+                  onClick={() => {
+                    // a cleared field parses to 0 - confirm before making a paid tier/add-on free
+                    const freed = [
+                      ...Object.keys(DEFAULT_TIER_PRICES).filter((k) => DEFAULT_TIER_PRICES[k] > 0 && !settings.tier_prices?.[k]),
+                      ...Object.keys(DEFAULT_ADDON_PRICES).filter((k) => DEFAULT_ADDON_PRICES[k] > 0 && !settings.addon_pricing?.[k]),
+                    ]
+                    if (freed.length && !window.confirm(`These will be set to ₹0 (free): ${freed.join(", ")}. Save anyway?`)) return
+                    saveSection("pricing", {
+                      tier_prices:  settings.tier_prices,
+                      addon_pricing: settings.addon_pricing,
+                    })
+                  }}
                 >
                   {isSaving("pricing") ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
                   Save pricing
