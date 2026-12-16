@@ -34,6 +34,7 @@ import {
   razorpayCheckoutMethods,
   razorpayPrefill,
 } from "@/lib/razorpay-presentment"
+import { getBookingWindowClosedLabel, isBookingWindowOpen } from "@/lib/event-display-price"
 
 declare global {
   interface Window {
@@ -435,9 +436,16 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
   const isJointEvent = Boolean(jointScreening?.enabled && (jointScreening?.partnerClubNames?.length ?? 0) > 0)
   const affiliationClubOptions = getJointScreeningClubNames(jointScreening ?? undefined)
 
+  const bookingSource = eventData || event
+  const bookingWindowOpen = isBookingWindowOpen(bookingSource as any)
+
   const handlePayment = async () => {
     if (isAdmin) {
       toast.error("Admin accounts cannot purchase tickets. Please log in as a member.")
+      return
+    }
+    if (!bookingWindowOpen) {
+      toast.error(getBookingWindowClosedLabel(bookingSource as any))
       return
     }
     if (!refundPolicy.ensureAgreed()) {
@@ -1212,7 +1220,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
           </div>
           <Button
             onClick={handlePayment}
-            disabled={loading || refundPolicy.payBlockedByPolicy}
+            disabled={loading || refundPolicy.payBlockedByPolicy || !bookingWindowOpen}
             className="w-full"
             size="lg"
           >
@@ -1221,6 +1229,8 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
                 <Loader2 className="w-5 h-5 animate-spin" />
                 Processing...
               </div>
+            ) : !bookingWindowOpen ? (
+              getBookingWindowClosedLabel(bookingSource as any)
             ) : (
               event?.category === 'csr-events' ? 'Donate Now' : 'Pay Now'
             )}

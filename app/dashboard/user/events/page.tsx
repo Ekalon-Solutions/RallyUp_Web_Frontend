@@ -26,7 +26,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { useSocket } from "@/contexts/socket-context";
 import { formatLocalDate } from "@/lib/timezone";
-import { isUserRegisteredForEvent, extractCancellableAttendeesFromApiResponse } from "@/lib/event-registration";
+import { isUserRegisteredForEvent, getUserRegistrationStatus, extractCancellableAttendeesFromApiResponse } from "@/lib/event-registration";
 import { User as UserInterface } from "@/lib/api";
 import { useSearchParams } from "next/navigation";
 import { useRequiredClubId } from "@/hooks/useRequiredClubId";
@@ -1116,6 +1116,14 @@ function UserEventsPageInner() {
                           {(() => {
                             const hasConfirmed = isUserRegisteredForEvent(event, user?._id, userRegistrations);
                             if (hasConfirmed) {
+                              // ponytail: pending = unpaid; never show "Registered"/refund for it.
+                              if (getUserRegistrationStatus(event, user?._id, userRegistrations) === 'pending') {
+                                return (
+                                  <Button disabled className="w-full" variant="outline">
+                                    Payment pending
+                                  </Button>
+                                );
+                              }
                               return (
                                 <div className="flex gap-2">
                                   <Button

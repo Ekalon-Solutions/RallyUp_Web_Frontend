@@ -10,6 +10,7 @@ import { SiteFooter } from "@/components/site-footer"
 import { ScrollToTop } from "@/components/scroll-to-top"
 import { FadeIn } from "@/components/fade-in"
 import { ContactForm } from "@/components/contact-form"
+import { AisensyChatWidget } from "@/components/aisensy-chat-widget"
 
 const LOGO_FRAMES = [
   "/wingmanlogo/wingman-logo-frame-1.svg",
@@ -801,6 +802,7 @@ export default function LandingPage() {
       </FadeIn>
       <SiteFooter brandName="Wingman Pro" />
       <ScrollToTop />
+      <AisensyChatWidget />
     </div>
   )
 }
