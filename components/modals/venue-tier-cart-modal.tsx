@@ -1051,7 +1051,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         orderNumber: `EVT-${event?._id ? `${String(event._id)}-` : ""}${Date.now()}`,
       })
 
-      await apiClient.createPendingVenueTierBooking(event._id, {
+      const pendingRes = await apiClient.createPendingVenueTierBooking(event._id, {
           addOns: addOnsPayload,
         items: apiItems,
         attendees: bookingAttendees,
@@ -1064,7 +1064,12 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         pointsDiscount: reservedDiscount || undefined,
         attributed_club: attributedClub || undefined,
         skipAutoDiscount: autoCouponRemoved && !couponApplied,
-      }).catch((err) => console.warn("[VenueTierCart] Pending booking failed:", err))
+      })
+      if (!pendingRes.success) {
+        toast.error(pendingRes.error || pendingRes.message || "Could not start booking")
+        setLoading(false)
+        return
+      }
 
       let checkoutSettled = false
       razorpaySettledRef.current = false
@@ -1744,7 +1749,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         orderNumber: `EVT-MTX-${Date.now()}`,
       }, authHeaders)
 
-      await apiClient.createPendingVenueTierBooking(event._id, {
+      const pendingRes = await apiClient.createPendingVenueTierBooking(event._id, {
           addOns: addOnsPayload,
         items: apiItems,
         attendees: bookingAttendees,
@@ -1757,7 +1762,12 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
         pointsDiscount: reservedDiscount || undefined,
         attributed_club: attributedClub || undefined,
         skipAutoDiscount: autoCouponRemoved && !couponApplied,
-      }).catch((err) => console.warn("[VenueTierCart] Pending booking failed:", err))
+      })
+      if (!pendingRes.success) {
+        toast.error(pendingRes.error || pendingRes.message || "Could not start booking")
+        setLoading(false)
+        return
+      }
 
       let checkoutSettled = false
       razorpaySettledRef.current = false

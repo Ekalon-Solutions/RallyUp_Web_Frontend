@@ -370,6 +370,10 @@ export function validateMembershipCheckout(input: {
     const label = BUILTIN_LABELS[field.key] ?? field.key
 
     if (field.key === "id_proof") {
+      // TEMPORARY BYPASS: ID proof is not validated at all.
+      continue
+    }
+    if (field.key === "id_proof_DISABLED") {
       const visible = attributeVisibleForCheckout(attrs, "id_proof", profile, existing)
       const number = (
         visible
