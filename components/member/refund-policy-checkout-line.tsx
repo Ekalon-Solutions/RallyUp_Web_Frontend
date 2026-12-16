@@ -22,13 +22,19 @@ export function RefundPolicyCheckoutLine({ eventId, policy: policyProp, classNam
       setLoading(false)
       return
     }
-    if (!eventId) return
+    if (!eventId) {
+      setLoading(false)
+      return
+    }
     let cancelled = false
     setLoading(true)
     apiClient
       .getEventRefundPolicy(eventId)
       .then((res) => {
         if (!cancelled && res.success && res.data) setPolicy(res.data)
+      })
+      .catch(() => {
+        // policy unavailable: line stays hidden
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

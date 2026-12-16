@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
     const data = await response.json()
     return NextResponse.json({ plans: data.items ?? [] })
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Failed to fetch plans' }, { status: 500 })
+  } catch (error: unknown) {
+    return NextResponse.json({ error: (error instanceof Error ? error.message : '') || 'Failed to fetch plans' }, { status: 500 })
   }
 }

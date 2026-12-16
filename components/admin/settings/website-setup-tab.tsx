@@ -1,5 +1,6 @@
 "use client"
 
+import { asLooseUser, type LooseClub } from "@/lib/loose-user"
 import React, { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -35,6 +36,7 @@ export function WebsiteSetupTab() {
   const clubId = useRequiredClubId()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [slugInput, setSlugInput] = useState<string | null>(null)
   const [slugSaving, setSlugSaving] = useState(false)
   const [websiteInfo, setWebsiteInfo] = useState<WebsiteInfo>({
@@ -52,31 +54,36 @@ export function WebsiteSetupTab() {
 
   const currentClubSlug = useMemo(() => {
     if (!user || !clubId) return null
-    const u = user as any
-    const id = (c: any) => c?._id?.toString?.() ?? (typeof c === "string" ? c : null)
-    const fromClubs = u.clubs?.find((c: any) => id(c) === clubId)
+    const u = asLooseUser(user)
+    const id = (c: LooseClub | string | undefined) => (typeof c === "string" ? c : c?._id ?? null)
+    const fromClubs = u.clubs?.find((c) => id(c) === clubId)
     if (fromClubs && typeof fromClubs === "object" && fromClubs.slug) return fromClubs.slug
     const fromMembership = u.memberships?.find(
-      (m: any) => m?.status === "active" && (id(m.club_id) === clubId || id(m.club) === clubId)
+      (m) => m?.status === "active" && (id(m.club_id) === clubId || id(m.club) === clubId)
     )
     const ref = fromMembership?.club_id ?? fromMembership?.club
     if (ref && typeof ref === "object" && ref.slug) return ref.slug
-    if (u.club && id(u.club) === clubId && u.club.slug) return u.club.slug
+    if (u.club && typeof u.club === "object" && id(u.club) === clubId && u.club.slug) return u.club.slug
     return null
   }, [user, clubId])
 
+  // Load only when the club changes, so a slug refresh doesn't discard unsaved edits.
   useEffect(() => {
     if (clubId) {
       loadSettings()
     }
+  }, [clubId])
+
+  useEffect(() => {
     if (currentClubSlug) setSlugInput(currentClubSlug)
-  }, [clubId, currentClubSlug])
+  }, [currentClubSlug])
 
   const loadSettings = async () => {
     if (!clubId) return
 
     try {
       setLoading(true)
+      setLoadFailed(false)
       const response = await apiClient.getClubSettings(clubId)
       if (response.success && response.data) {
         const actualData = response.data.data || response.data
@@ -97,9 +104,11 @@ export function WebsiteSetupTab() {
         setSavedDesignSettings(ds)
         setHeroImage(ds.heroImage ?? null)
       } else {
+        setLoadFailed(true)
         toast.error("Failed to load settings - invalid response")
       }
     } catch (error) {
+      setLoadFailed(true)
       toast.error("Failed to load settings")
     } finally {
       setLoading(false)
@@ -171,11 +180,15 @@ export function WebsiteSetupTab() {
       toast.error("Club ID not found")
       return
     }
+    if (loadFailed) {
+      toast.error("Settings failed to load. Reload the page before saving to avoid overwriting existing settings.")
+      return
+    }
 
     try {
       setSaving(true)
 
-      const [websiteRes, memberVisRes, designRes] = await Promise.all([
+      const settled = await Promise.allSettled([
         apiClient.updateWebsiteSetup(clubId, {
           title: websiteInfo.title,
           description: websiteInfo.description,
@@ -187,12 +200,17 @@ export function WebsiteSetupTab() {
         apiClient.updateDesignSettings(clubId, { ...savedDesignSettings, heroImage } as any),
       ])
 
-      if (websiteRes.success && memberVisRes.success && designRes.success) {
+      const names = ["Website info", "Member sections", "Design"]
+      const failed = settled
+        .map((r, i) => (r.status === "fulfilled" && r.value.success ? null : names[i]))
+        .filter(Boolean)
+      // Some parts may have saved even if others failed: always refresh caches and reload.
+      invalidateClubSettings(clubId)
+      await loadSettings()
+      if (failed.length === 0) {
         toast.success("Website and member visibility settings saved successfully!")
-        invalidateClubSettings(clubId)
-        await loadSettings()
       } else {
-        toast.error(websiteRes.message || memberVisRes.message || designRes.message || "Failed to save settings")
+        toast.error(`Failed to save: ${failed.join(", ")}. Other sections may have been saved.`)
       }
     } catch (error) {
       toast.error("Failed to save settings")
@@ -276,7 +294,7 @@ export function WebsiteSetupTab() {
                     const resp = await apiClient.updateClubBasicInfo(clubId, { slug })
                     if (resp.success) {
                       toast.success('Slug updated successfully')
-                      try { await checkAuth() } catch (e) {}
+                      try { await checkAuth() } catch (e) { console.error('checkAuth after slug update failed', e) }
                     } else {
                       toast.error(resp.error || resp.message || 'Failed to update slug')
                     }

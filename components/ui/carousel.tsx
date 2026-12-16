@@ -87,15 +87,17 @@ const Carousel = React.forwardRef<
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === "ArrowLeft") {
+        const isVertical =
+          (orientation || (opts?.axis === "y" ? "vertical" : "horizontal")) === "vertical"
+        if (event.key === (isVertical ? "ArrowUp" : "ArrowLeft")) {
           event.preventDefault()
           scrollPrev()
-        } else if (event.key === "ArrowRight") {
+        } else if (event.key === (isVertical ? "ArrowDown" : "ArrowRight")) {
           event.preventDefault()
           scrollNext()
         }
       },
-      [scrollPrev, scrollNext]
+      [scrollPrev, scrollNext, orientation, opts?.axis]
     )
 
     React.useEffect(() => {
@@ -116,6 +118,7 @@ const Carousel = React.forwardRef<
       api.on("select", onSelect)
 
       return () => {
+        api?.off("reInit", onSelect)
         api?.off("select", onSelect)
       }
     }, [api, onSelect])

@@ -49,7 +49,8 @@ function ClubDetailsPageInner() {
     
     // Use stored ID, query param, or route param as fallback
     const routeParam = params.clubId as string
-    const resolvedClubId = storedClubId || queryClubId || routeParam
+    // a real ObjectId in the route wins over stale sessionStorage; storage/query only resolve slugs
+    const resolvedClubId = /^[a-f\d]{24}$/i.test(routeParam) ? routeParam : (storedClubId || queryClubId || routeParam)
     
     // Validate that it looks like a MongoDB ObjectId (24 hex chars)
     const isValidObjectId = /^[a-f\d]{24}$/i.test(resolvedClubId)
@@ -207,7 +208,7 @@ function ClubDetailsPageInner() {
                       </a>
                     </div>
                   )}
-                  {club.website && (
+                  {club.website && /^https?:\/\//i.test(club.website) && (
                     <div className="flex items-center gap-2 text-sm">
                       <Globe className="w-4 h-4 text-muted-foreground" />
                       <a

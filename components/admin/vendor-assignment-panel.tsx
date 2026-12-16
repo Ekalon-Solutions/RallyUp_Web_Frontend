@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { apiClient } from "@/lib/api"
+import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -52,7 +53,7 @@ type AssignmentGate = {
 
 type AssignmentRow = {
   _id: string
-  vendorId: { _id: string; name?: string; email?: string } | string
+  vendorId: { _id: string; name?: string; email?: string } | string | null
   gateZone: string
   gates?: AssignmentGate[]
   eventIds: string[]
@@ -93,7 +94,8 @@ type VendorAssignmentPanelProps = {
 }
 
 export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelProps = {}) {
-  const [clubId, setClubId] = useState<string | null>(null)
+  const clubId = useRequiredClubId()
+  const [gateError, setGateError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [vendors, setVendors] = useState<VendorRow[]>([])
@@ -123,10 +125,10 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
         apiClient.getVendorAssignmentReschedulePrompts(activeClubId),
       ])
 
-      if (vendorRes.success && vendorRes.data) {
+      if (vendorRes.success && Array.isArray(vendorRes.data)) {
         setVendors(vendorRes.data as VendorRow[])
       }
-      if (eventRes.success && eventRes.data) {
+      if (eventRes.success && Array.isArray(eventRes.data)) {
         const upcoming = (eventRes.data as ClubEvent[]).filter((e) => {
           if (!e.startTime) return true
           const end = new Date(e.startTime).getTime() + 5 * 60 * 60 * 1000
@@ -134,10 +136,10 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
         })
         setEvents(upcoming)
       }
-      if (assignRes.success && assignRes.data) {
+      if (assignRes.success && Array.isArray(assignRes.data)) {
         setAssignments(assignRes.data as AssignmentRow[])
       }
-      if (promptRes.success && promptRes.data) {
+      if (promptRes.success && Array.isArray(promptRes.data)) {
         setReschedulePrompts(promptRes.data)
       }
     } catch {
@@ -148,11 +150,9 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
   }, [])
 
   useEffect(() => {
-    const id = typeof window !== "undefined" ? localStorage.getItem("activeClubId") : null
-    setClubId(id)
-    if (id) void loadData(id)
+    if (clubId) void loadData(clubId)
     else setLoading(false)
-  }, [loadData, refreshSignal])
+  }, [clubId, loadData, refreshSignal])
 
   // Fetch the real venues + ticket tiers (gate/zone options) for the chosen events.
   useEffect(() => {
@@ -162,11 +162,18 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
     }
     let cancelled = false
     setLoadingGates(true)
+    setGateError(false)
     apiClient
       .getVendorAssignmentGateOptions(clubId, selectedEventIds)
       .then((res) => {
         if (cancelled) return
-        setGateOptions(res.success && res.data ? res.data : [])
+        if (res.success && res.data) setGateOptions(res.data)
+        else { setGateOptions([]); setGateError(true) }
+      })
+      .catch(() => {
+        if (cancelled) return
+        setGateOptions([])
+        setGateError(true)
       })
       .finally(() => {
         if (!cancelled) setLoadingGates(false)
@@ -203,6 +210,19 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
     }
   }, [gateOptions])
 
+  // Drop selected venue/tier gates that no longer belong to any selected event.
+  useEffect(() => {
+    if (loadingGates) return
+    setSelectedGates((prev) => {
+      const next = prev.filter((g) => {
+        if (!g.venueId) return true
+        const v = venueChoices.venues.find((x) => x.venueId === g.venueId)
+        return !!v && (!g.tierId || v.tiers.some(([id]) => id === g.tierId))
+      })
+      return next.length === prev.length ? prev : next
+    })
+  }, [venueChoices, loadingGates])
+
   const toggleEvent = (eventId: string) => {
     setSelectedEventIds((prev) =>
       prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
@@ -233,7 +253,7 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
 
   // Events with no venue/tier matrix can't be scoped by gate — vendor gets all access.
   const noStructuredVenues =
-    selectedEventIds.length > 0 && !loadingGates && venueChoices.venues.length === 0
+    selectedEventIds.length > 0 && !loadingGates && !gateError && venueChoices.venues.length === 0
   const effectiveAllAccess = allAccess || noStructuredVenues
 
   const resetForm = () => {
@@ -247,6 +267,10 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
   const handleCreate = async () => {
     if (!clubId || !vendorId || !selectedEventIds.length) {
       toast.error("Select a vendor and at least one event")
+      return
+    }
+    if (gateError) {
+      toast.error("Could not load gate options. Reselect the events or reload before saving.")
       return
     }
     if (!effectiveAllAccess && !selectedGates.length) {
@@ -372,7 +396,7 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
               {reschedulePrompts.map((p) => (
                 <li key={p.assignmentId} className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    {p.gateZone}: {p.events.map((e) => e.eventTitle || "Event").join(", ")}
+                    {p.gateZone}: {(p.events || []).map((e) => e.eventTitle || "Event").join(", ")}
                   </span>
                   <Button size="sm" variant="outline" onClick={() => handleSyncTimings(p.assignmentId)}>
                     Auto-update timings
@@ -458,6 +482,10 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
             <div className="flex items-center gap-2 rounded-md border p-4 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading venues &amp; tiers…
             </div>
+          ) : gateError ? (
+            <p className="rounded-md border border-destructive/40 p-4 text-sm text-destructive" role="alert">
+              Could not load venues and ticket tiers. Re-select the events or reload the page to try again.
+            </p>
           ) : effectiveAllAccess ? (
             <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
               <div className="flex items-start gap-3">
@@ -629,17 +657,22 @@ export function VendorAssignmentPanel({ refreshSignal }: VendorAssignmentPanelPr
             <p className="text-sm text-muted-foreground">No active vendor assignments yet.</p>
           ) : (
             activeAssignments.map((row) => {
+              // vendorId is populated server-side; it is null when the vendor's user
+              // account was deleted, so never dereference it unguarded.
               const vendorLabel =
-                typeof row.vendorId === "object"
+                row.vendorId && typeof row.vendorId === "object"
                   ? row.vendorId.name || row.vendorId.email || "Vendor"
-                  : String(row.vendorId)
+                  : row.vendorId
+                    ? String(row.vendorId)
+                    : "Deleted vendor"
               const needsUpdate = row.eventWindows?.some((w) => w.needsTimingUpdate)
-              const gateList =
-                row.gates && row.gates.length
-                  ? row.gates.map((g) => g.label)
-                  : row.gateZone
-                    ? [row.gateZone]
-                    : []
+              const gateList = [
+                ...new Set(
+                  (row.gates?.length ? row.gates.map((g) => g?.label) : [row.gateZone]).filter(
+                    (label): label is string => Boolean(label)
+                  )
+                ),
+              ]
               return (
                 <div
                   key={row._id}

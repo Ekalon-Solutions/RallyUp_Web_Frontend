@@ -134,20 +134,21 @@ export function valueForRole(
   }
 }
 
+// ponytail: fixed to IST; thread event/club tz through if clubs outside India are onboarded
+const TEMPLATE_TIME_ZONE = "Asia/Kolkata"
+
 export function formatTemplateDate(value?: string | Date | null): string {
   if (!value) return ""
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ""
-  const day = String(date.getDate()).padStart(2, "0")
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  return `${day}/${month}/${date.getFullYear()}`
+  return date.toLocaleDateString("en-GB", { timeZone: TEMPLATE_TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric" })
 }
 
 export function formatTemplateTime(value?: string | Date | null): string {
   if (!value) return ""
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ""
-  return date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })
+  return date.toLocaleTimeString("en-IN", { timeZone: TEMPLATE_TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true })
 }
 
 export function eventTypeLabel(category?: string): string {

@@ -28,8 +28,8 @@ export function ProtectedRoute({
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated) {
-        const hasToken = typeof window !== "undefined" && !!localStorage.getItem("token");
-        if (!hasToken) router.push("/");
+        // Unauthenticated after loading (incl. stale/expired token): always send to login
+        router.push("/");
         return;
       }
 

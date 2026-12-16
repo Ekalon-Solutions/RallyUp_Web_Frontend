@@ -132,7 +132,7 @@ export function RefundConfirmationModal({
           <Button onClick={onCancel} disabled={loading} variant="outline" className="w-full sm:w-auto">
             Cancel
           </Button>
-          <Button onClick={onConfirm} disabled={loading} variant="destructive" className="w-full sm:w-auto">
+          <Button onClick={onConfirm} disabled={loading || !estimate.eligible} variant="destructive" className="w-full sm:w-auto">
             {loading ? 'Processing...' : 'Confirm Refund Request'}
           </Button>
         </DialogFooter>

@@ -25,7 +25,6 @@ import { ProtectedRoute } from '@/components/protected-route'
 import { formatDisplayDate } from '@/lib/utils'
 import { AddMemberModal } from '@/components/modals/add-member-modal'
 import ImportMembersModal from '@/components/modals/import-members-modal'
-import { extractClubTeamId, isClubMemberIdMandatory } from '@/components/modals/join-membership-modal'
 import { 
   Search, 
   Users, 
@@ -49,6 +48,7 @@ import { Award } from 'lucide-react'
 import AdjustPointsModal from '@/components/modals/adjust-points-modal'
 import { Checkbox } from '@/components/ui/checkbox'
 
+import type { CaughtError, LooseUser, LooseResponse } from '@/lib/caught-error'
 interface Member {
   _id: string
   name: string
@@ -155,7 +155,6 @@ export default function MembersPage() {
     isActive: true,
     club_member_id: '',
   })
-  const [clubTeamId, setClubTeamId] = useState('')
   type AddResultStatus = 'added' | 'updated' | 'already_member'
   interface AddResultEntry {
     name: string
@@ -163,26 +162,17 @@ export default function MembersPage() {
     status: AddResultStatus
   }
   const [addResultEntries, setAddResultEntries] = useState<AddResultEntry[]>([])
-  const [currentClubName, setCurrentClubName] = useState<string>((user as any)?.club?.name || "")
+  const [currentClubName, setCurrentClubName] = useState<string>((user as LooseUser)?.club?.name || "")
 
   useEffect(() => {
-    if (!clubId) {
-      setClubTeamId('')
-      return
-    }
-    apiClient.getClubById(clubId).then(async (res: any) => {
+    if (!clubId) return
+    apiClient.getClubById(clubId).then((resp) => {
+      type ClubBody = { name?: string; data?: { name?: string } }
+      const res = resp as unknown as ClubBody & { data?: ClubBody }
       const club = res?.data?.data || res?.data || res
       const name = club?.name || res?.data?.name || res?.name
       if (name) setCurrentClubName(name)
-      let teamId = extractClubTeamId(club)
-      if (!teamId) {
-        const settingsRes: any = await apiClient.getClubSettings(clubId)
-        teamId = extractClubTeamId(settingsRes?.data?.data || settingsRes?.data || settingsRes)
-      }
-      setClubTeamId(teamId)
-    }).catch(() => {
-      setClubTeamId('')
-    })
+    }).catch(() => {})
   }, [clubId])
 
   useEffect(() => {
@@ -195,9 +185,9 @@ export default function MembersPage() {
       setPlanFilter('all')
       return
     }
-    apiClient.getMembershipPlans(clubId).then((res: any) => {
+    apiClient.getMembershipPlans(clubId).then((res) => {
       const list = (res.success && res.data)
-        ? (Array.isArray(res.data) ? res.data : res.data?.data ?? [])
+        ? (Array.isArray(res.data) ? res.data : (res.data as LooseResponse)?.data ?? [])
         : []
       setFilterPlans((list as Array<{ _id: string; name: string; isActive?: boolean }>).filter((p) => p?._id && p?.name))
     }).catch(() => {
@@ -400,8 +390,8 @@ export default function MembersPage() {
         club_id: clubId
       })
       if (response.success) {
-        const existingUser = (response.data as any)?.existingUser
-        const alreadyMember = (response.data as any)?.alreadyMember
+        const existingUser = (response.data as Record<string, unknown>)?.existingUser
+        const alreadyMember = (response.data as Record<string, unknown>)?.alreadyMember
         let status: AddResultStatus = 'added'
         if (alreadyMember) status = 'already_member'
         else if (existingUser) status = 'updated'
@@ -419,11 +409,6 @@ export default function MembersPage() {
 
   const handleEditMember = async () => {
     if (!selectedMember) return
-    if (isClubMemberIdMandatory(clubTeamId) && !editFormData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${currentClubName || 'this club'}`)
-      return
-    }
-
     try {
       const response = await apiClient.updateMember(selectedMember._id, {
         ...editFormData,
@@ -491,8 +476,8 @@ export default function MembersPage() {
     if (!clubId) return
     try {
       const res = await apiClient.getMembershipPlans(clubId)
-      const list = (res.success && res.data) ? (Array.isArray(res.data) ? res.data : (res.data as any)?.data ?? []) : []
-      const activePlans = (list as any[]).filter((p: any) => p.isActive !== false)
+      const list = (res.success && res.data) ? (Array.isArray(res.data) ? res.data : (res.data as LooseResponse)?.data ?? []) : []
+      const activePlans = (list as typeof migratePlans).filter((p) => p.isActive !== false)
       setMigratePlans(activePlans)
     } catch {
       setMigratePlans([])
@@ -509,8 +494,8 @@ export default function MembersPage() {
     if (!clubId) return
     try {
       const res = await apiClient.getMembershipPlans(clubId)
-      const list = (res.success && res.data) ? (Array.isArray(res.data) ? res.data : (res.data as any)?.data ?? []) : []
-      const activePlans = (list as any[]).filter((p: any) => p.isActive !== false)
+      const list = (res.success && res.data) ? (Array.isArray(res.data) ? res.data : (res.data as LooseResponse)?.data ?? []) : []
+      const activePlans = (list as typeof migratePlans).filter((p) => p.isActive !== false)
       setMigratePlans(activePlans)
     } catch {
       setMigratePlans([])
@@ -529,11 +514,11 @@ export default function MembersPage() {
         newPlanId: bulkMigratePlanId,
         userIds: Array.from(selectedMemberIds)
       })
-      const payload = (res as any).data ?? res
+      const payload = ((res as LooseResponse).data ?? res) as { migrated?: number; failed?: number; total?: number; errors?: string[]; message?: string }
       if (res.success && payload.migrated !== undefined) {
         const msg = payload.failed === 0
           ? `All ${payload.migrated} member(s) moved to the selected plan.`
-          : `Moved ${payload.migrated} of ${payload.total} member(s).${payload.failed > 0 && payload.errors?.length ? ` ${payload.failed} failed.` : ''}`
+          : `Moved ${payload.migrated} of ${payload.total} member(s).${(payload.failed ?? 0) > 0 && payload.errors?.length ? ` ${payload.failed} failed.` : ''}`
         toast.success(msg)
         if (payload.errors?.length) {
           toast.info(payload.errors.slice(0, 3).join('; ') + (payload.errors.length > 3 ? ` and ${payload.errors.length - 3} more` : ''))
@@ -544,9 +529,10 @@ export default function MembersPage() {
         setIsSelectAll(false)
         fetchMembers()
       } else {
-        toast.error(payload?.message || (res as any)?.error || 'Failed to move members')
+        toast.error(payload?.message || (res as LooseResponse)?.error || 'Failed to move members')
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       toast.error(err?.response?.data?.message || err?.message || 'Failed to move members')
     } finally {
       setIsBulkMigrating(false)
@@ -572,9 +558,10 @@ export default function MembersPage() {
         setMigrateSelectedPlanId('')
         fetchMembers()
       } else {
-        toast.error((res as any).error || res.message || 'Failed to migrate plan')
+        toast.error((res as LooseResponse).error || res.message || 'Failed to migrate plan')
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       toast.error(err?.response?.data?.message || err?.message || 'Failed to migrate plan')
     } finally {
       setIsMigrating(false)
@@ -1618,14 +1605,13 @@ export default function MembersPage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="edit-club_member_id">
-                      Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? ' *' : <span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>}
+                      Club Membership ID<span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>
                     </Label>
                     <Input
                       id="edit-club_member_id"
                       value={editFormData.club_member_id}
                       onChange={(e: ChangeEvent<HTMLInputElement>) => setEditFormData({ ...editFormData, club_member_id: e.target.value })}
-                      placeholder={isClubMemberIdMandatory(clubTeamId) ? 'Arsenal Membership No. (Digital or Red)' : 'Optional — as registered on official site'}
-                      required={isClubMemberIdMandatory(clubTeamId)}
+                      placeholder='Optional — as registered on official site'
                     />
                   </div>
                   <div className="flex items-center space-x-2">

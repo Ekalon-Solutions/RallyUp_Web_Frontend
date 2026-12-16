@@ -78,8 +78,11 @@ export function getRefundPolicySummaryLine(policy: EventRefundPolicyData): strin
   if (policy.policySummaryLine) return policy.policySummaryLine;
   if (!policy.is_refund_allowed) return 'Non-Refundable';
   if (policy.refund_window_closed) return 'Refund window closed';
-  if (policy.hoursRemainingToCancel != null && policy.hoursRemainingToCancel > 0) {
-    return `Refundable until ${policy.hoursRemainingToCancel} hours before event`;
+  if (policy.cancelCutoffAt) {
+    const cutoff = new Date(policy.cancelCutoffAt);
+    if (!isNaN(cutoff.getTime())) {
+      return `Refundable until ${cutoff.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
+    }
   }
   return policy.refundable ? 'Refundable per club policy' : 'Non-Refundable';
 }

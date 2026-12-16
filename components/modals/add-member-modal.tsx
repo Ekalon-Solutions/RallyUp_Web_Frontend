@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,7 +23,7 @@ import { toast } from "sonner"
 import { useAuth } from "@/contexts/auth-context"
 import { getApiUrl } from "@/lib/config"
 import { apiClient } from "@/lib/api"
-import { extractClubTeamId, isClubMemberIdMandatory } from "./join-membership-modal"
+import { asLooseUser, clubIdOf } from "@/lib/loose-types"
 
 interface MembershipPlan {
   _id: string
@@ -84,41 +84,33 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   })
 
   const [selectedPlan, setSelectedPlan] = useState<MembershipPlan | null>(null)
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (resetTimerRef.current) clearTimeout(resetTimerRef.current) }, [])
   const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true)
   const [lastAddStatus, setLastAddStatus] = useState<AddMemberResultStatus>('added')
   const [fetchedClubName, setFetchedClubName] = useState<string>("")
-  const [clubTeamId, setClubTeamId] = useState<string>("")
-  const resolvedClubName = clubNameProp || (user as any)?.club?.name || fetchedClubName
+  const resolvedClubName = clubNameProp || asLooseUser(user)?.club?.name || fetchedClubName
 
-  const resolvedClubId = clubIdProp ?? (user as any)?.club?._id ?? (user as any)?.clubs?.[0]?._id ?? (user as any)?.clubs?.[0]
+  const resolvedClubId = clubIdProp ?? asLooseUser(user)?.club?._id ?? clubIdOf(asLooseUser(user)?.clubs?.[0])
 
   useEffect(() => {
-    if (!resolvedClubId) {
-      setClubTeamId("")
-      return
-    }
+    if (!resolvedClubId) return
     let cancelled = false
-    apiClient.getClubById(resolvedClubId).then(async (res: any) => {
+    apiClient.getClubById(resolvedClubId).then((resp) => {
       if (cancelled) return
+      type ClubEnvelope = { name?: string; data?: ClubEnvelope }
+      const res = resp as ClubEnvelope
       const club = res?.data?.data || res?.data || res
       const name = club?.name || res?.data?.name || res?.name
       if (name) setFetchedClubName(name)
-      let teamId = extractClubTeamId(club)
-      if (!teamId) {
-        const settingsRes: any = await apiClient.getClubSettings(resolvedClubId)
-        if (cancelled) return
-        teamId = extractClubTeamId(settingsRes?.data?.data || settingsRes?.data || settingsRes)
-      }
-      setClubTeamId(teamId)
-    }).catch(() => {
-      if (!cancelled) setClubTeamId("")
-    })
+    }).catch(() => {})
     return () => {
       cancelled = true
     }
   }, [resolvedClubId])
 
   useEffect(() => {
+    if (open && resetTimerRef.current) clearTimeout(resetTimerRef.current)
     if (open && resolvedClubId) {
       fetchMembershipPlans()
     }
@@ -146,6 +138,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
         )
       }
     } catch (error) {
+      console.error('Failed to load membership plans', error)
     }
   }
 
@@ -164,11 +157,6 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
         toast.error(`Please fill in ${field.replace('_', ' ')}`)
         return false
       }
-    }
-    const isMandatory = isClubMemberIdMandatory(clubTeamId)
-    if (isMandatory && !userData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${resolvedClubName || "this club"}`)
-      return false
     }
     if (!/^[a-zA-Z0-9_.'-]+$/.test(userData.username)) {
       toast.error("Username can only contain letters, numbers, underscores, periods, apostrophes, and hyphens")
@@ -247,7 +235,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
       })
 
       if (!response.success) {
-        throw new Error((response as any).error || response.error || 'Failed to add member')
+        throw new Error(response.error || 'Failed to add member')
       }
 
       const data = response.data as { existingUser?: boolean; alreadyMember?: boolean }
@@ -268,12 +256,13 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
       const result = { name, email: userData.email, status }
       onMemberAdded?.(result)
 
-      setTimeout(() => {
+      resetTimerRef.current = setTimeout(() => {
         resetForm()
         setOpen(false)
       }, 2000)
     } catch (error) {
-      toast.error('Failed to create member. Please check the details and try again.')
+      console.error('Failed to create member', error)
+      toast.error((error as Error)?.message || 'Failed to create member. Please check the details and try again.')
     } finally {
       setIsLoading(false)
     }
@@ -305,6 +294,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   }
 
   const handleClose = () => {
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
     if (step !== "success") {
       resetForm()
     }
@@ -315,14 +305,13 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
     <div className="space-y-4 max-h-[60vh] overflow-y-auto">
       <div className="grid gap-2">
         <Label htmlFor="club_member_id">
-          Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? " *" : <span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>}
+          Club Membership ID<span className="text-muted-foreground text-xs font-normal ml-1">(Optional)</span>
         </Label>
         <Input
           id="club_member_id"
-          placeholder={isClubMemberIdMandatory(clubTeamId) ? "Arsenal Membership No. (Digital or Red)" : "Optional — as registered on official site"}
+          placeholder="Optional — as registered on official site"
           value={userData.club_member_id}
           onChange={(e) => handleUserDataChange("club_member_id", e.target.value)}
-          required={isClubMemberIdMandatory(clubTeamId)}
         />
       </div>
 
@@ -685,7 +674,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
             Cancel
           </Button>
           {step === "membership-selection" ? (
-            <Button onClick={handleSubmit} disabled={isLoading || !selectedPlan}>
+            <Button onClick={handleSubmit} disabled={isLoading || (membershipPlans.length > 0 && !selectedPlan)}>
               {isLoading ? "Creating..." : "Create Member"}
             </Button>
           ) : (

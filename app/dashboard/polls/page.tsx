@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -38,6 +38,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage, FeatureUnavailableOverlay } from "@/components/feature-gate"
 
+import type { CaughtError } from '@/lib/caught-error'
 export default function PollsManagementPage() {
   const { user } = useAuth()
   const clubId = useRequiredClubId()
@@ -51,13 +52,9 @@ export default function PollsManagementPage() {
   const [editingPoll, setEditingPoll] = useState<Poll | null>(null)
   const [selectedPollForResults, setSelectedPollForResults] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (user?.role === "admin" || user?.role === "super_admin") {
-      fetchPolls()
-    }
-  }, [user?.role, clubId])
-
+  const pollsReqId = useRef(0)
   const fetchPolls = async () => {
+    const reqId = ++pollsReqId.current
     try {
       setLoading(true)
       if (!clubId) {
@@ -69,21 +66,23 @@ export default function PollsManagementPage() {
       const response = await apiClient.getPolls({
         clubId,
         search: searchTerm || undefined,
-        status: statusFilter !== "all" ? statusFilter as any : undefined,
-        category: categoryFilter !== "all" ? categoryFilter as any : undefined,
+        status: statusFilter !== "all" ? statusFilter as NonNullable<Parameters<typeof apiClient.getPolls>[0]>['status'] : undefined,
+        category: categoryFilter !== "all" ? categoryFilter as NonNullable<Parameters<typeof apiClient.getPolls>[0]>['category'] : undefined,
         page: 1,
         limit: 200
       })
 
+      if (reqId !== pollsReqId.current) return // stale response
       if (response.success && response.data) {
-        const data: any = response.data
+        const data = response.data
         const list = Array.isArray(data?.polls) ? data.polls : (Array.isArray(data) ? data : [])
         setPolls(list)
       } else {
         toast.error(response.error || "Failed to load polls")
         setPolls([])
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       if (error.message?.includes("Access denied") || error.message?.includes("Unauthorized")) {
         toast.error("You don't have permission to view polls")
       } else if (error.message?.includes("Network") || error.message?.includes("fetch")) {
@@ -95,13 +94,17 @@ export default function PollsManagementPage() {
       }
       setPolls([])
     } finally {
-      setLoading(false)
+      if (reqId === pollsReqId.current) setLoading(false)
     }
   }
 
   useEffect(() => {
     if (user?.role !== "admin" && user?.role !== "super_admin") return
-    if (!clubId) return
+    if (!clubId) {
+      setPolls([])
+      setLoading(false)
+      return
+    }
     const debounceTimer = setTimeout(() => {
       fetchPolls()
     }, 300)
@@ -121,7 +124,8 @@ export default function PollsManagementPage() {
       } else {
         throw new Error(response.error || "Failed to delete poll")
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       if (error.message?.includes("Poll not found")) {
         toast.error("Poll not found or has already been deleted")
       } else if (error.message?.includes("Access denied")) {
@@ -143,7 +147,8 @@ export default function PollsManagementPage() {
       } else {
         throw new Error(response.error || `Failed to ${status} poll`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       if (error.message?.includes("Poll not found")) {
         toast.error("Poll not found or has been deleted")
       } else if (error.message?.includes("Access denied")) {
@@ -383,7 +388,7 @@ export default function PollsManagementPage() {
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total Votes:</span>
-                    <span className="font-medium">{poll.options.reduce((sum, option) => sum + option.voters.length, 0)}</span>
+                    <span className="font-medium">{poll.options.reduce((sum, option) => sum + (option.votes ?? option.voters?.length ?? 0), 0)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Total Voters:</span>

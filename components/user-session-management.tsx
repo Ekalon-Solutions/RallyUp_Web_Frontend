@@ -23,6 +23,7 @@ interface Session {
   lastActivity: string;
   expiresAt: string;
   createdAt: string;
+  isCurrent?: boolean;
 }
 
 export function UserSessionManagement() {
@@ -103,10 +104,7 @@ export function UserSessionManagement() {
     }
   };
 
-  const isCurrentSession = (session: Session) => {
-    // This is a simplified check - in a real app, you might want to compare with the current token
-    return session.isActive && new Date(session.lastActivity) > new Date(Date.now() - 5 * 60 * 1000); // Within 5 minutes
-  };
+  const isCurrentSession = (session: Session) => session.isCurrent === true;
 
   if (loading) {
     return (

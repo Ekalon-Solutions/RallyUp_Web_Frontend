@@ -17,8 +17,12 @@ import { useAuth } from "@/contexts/auth-context"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { JoinMembershipModal } from "@/components/modals/join-membership-modal"
 import { PlanDetailsModal } from "@/components/modals/plan-details-modal"
-import { computeMembershipPlanCharge } from "@/lib/transactionFees"
+import { calculateTransactionFees, computeMembershipPlanCharge } from "@/lib/transactionFees"
 import { planBenefits } from "@/lib/membershipPlanConfig"
+
+import type { CaughtError, LooseMembership } from '@/lib/caught-error'
+type PlanExtras = { club?: { platformFeePercent?: number }; bookingStartDate?: string; bookingEndDate?: string }
+type MembershipView = LooseMembership & { startDate?: string; endDate?: string }
 
 export default function BrowseMembershipPlansPage() {
   const [plans, setPlans] = useState<MembershipPlan[]>([])
@@ -58,7 +62,8 @@ export default function BrowseMembershipPlansPage() {
         setAppliedCoupon(null)
         toast.error(res.error || res.message || "Invalid coupon code")
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       setAppliedCoupon(null)
       toast.error(err?.message || "Failed to validate coupon")
     } finally {
@@ -161,7 +166,7 @@ export default function BrowseMembershipPlansPage() {
       if (user && 'memberships' in user && user.memberships) {
         
         const clubMemberships = user.memberships.filter((m: any) => 
-          m.club_id?._id === clubId && m.status === 'active'
+          String(typeof m.club_id === 'string' ? m.club_id : m.club_id?._id) === clubId && m.status === 'active'
         )
         
         let membership = null
@@ -176,6 +181,7 @@ export default function BrowseMembershipPlansPage() {
         setCurrentMembership(membership)
       }
     } catch (error) {
+      console.error("Failed to resolve current membership:", error)
     }
   }
 
@@ -226,14 +232,14 @@ export default function BrowseMembershipPlansPage() {
   const formatPrice = (price: number, currency: string) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: currency
+      currency: currency || 'INR'
     }).format(price)
   }
 
   const formatDate = (dateString: string) => (dateString ? formatDisplayDate(dateString) : 'N/A')
 
-  const getMembershipStartDate = (m: any) => m?.start_date ?? m?.startDate ?? ''
-  const getMembershipEndDate = (m: any) => m?.end_date ?? m?.endDate ?? ''
+  const getMembershipStartDate = (m: MembershipView) => m?.start_date ?? m?.startDate ?? ''
+  const getMembershipEndDate = (m: MembershipView) => m?.end_date ?? m?.endDate ?? ''
 
   const formatDuration = (duration: number) => {
     if (duration === 0) return "Lifetime"
@@ -269,7 +275,7 @@ export default function BrowseMembershipPlansPage() {
   const getMostPopularPlan = () => {
     const eligible = plans.filter((plan) => !isCurrentPlan(plan) && !isPlanDisabled(plan))
     if (eligible.length === 0) return null
-    const sortedByPrice = [...eligible].sort((a, b) => a.price - b.price)
+    const sortedByPrice = [...eligible].sort((a: any, b: any) => a.price - b.price)
     return sortedByPrice[Math.floor(sortedByPrice.length / 2)]?._id
   }
 
@@ -293,18 +299,25 @@ export default function BrowseMembershipPlansPage() {
     return endDate <= now
   }
 
-  /** Single source of truth for what a plan actually costs — same calculation feeds both the
-   *  card price shown here and the amount handed to Razorpay in handleSelectPlan. */
+  /** What a plan costs, including the applied coupon. The join modal re-validates the coupon and
+   *  computes the amount actually sent to Razorpay. */
   const getPlanCharge = (plan: MembershipPlan) => {
     const currentPlanPrice = currentMembership?.membership_level_id?.price ?? 0
     const isUpgradeEligible = Boolean(currentMembership && !isMembershipExpired())
-    const platformFeePercent = Number((plan as any)?.club?.platformFeePercent)
-    return computeMembershipPlanCharge({
+    const platformFeePercent = Number((plan as typeof plan & PlanExtras)?.club?.platformFeePercent)
+    const feePercent = Number.isFinite(platformFeePercent) ? platformFeePercent : undefined
+    const charge = computeMembershipPlanCharge({
       planPrice: plan.price,
       currentPlanPrice,
       isUpgradeEligible,
-      platformFeePercent: Number.isFinite(platformFeePercent) ? platformFeePercent : undefined,
+      platformFeePercent: feePercent,
     })
+    if (!appliedCoupon || charge.baseAmount <= 0) return charge
+    const raw = appliedCoupon.discountType === 'flat'
+      ? Number(appliedCoupon.discountValue)
+      : (charge.baseAmount * Number(appliedCoupon.discountValue)) / 100
+    const discount = Math.min(Number.isFinite(raw) ? Math.max(raw, 0) : 0, charge.baseAmount)
+    return { isUpgrade: charge.isUpgrade, ...calculateTransactionFees(charge.baseAmount - discount, feePercent) }
   }
 
   const isCurrentPlan = (plan: MembershipPlan) => {
@@ -358,8 +371,9 @@ export default function BrowseMembershipPlansPage() {
 
   const getPlanSalesState = (plan: MembershipPlan) => {
     const now = Date.now()
-    const bookingStartMs = (plan as any).bookingStartDate ? new Date((plan as any).bookingStartDate).getTime() : null
-    const bookingEndMs = (plan as any).bookingEndDate ? new Date((plan as any).bookingEndDate).getTime() : null
+    const planBooking = plan as typeof plan & PlanExtras
+    const bookingStartMs = planBooking.bookingStartDate ? new Date(planBooking.bookingStartDate).getTime() : null
+    const bookingEndMs = planBooking.bookingEndDate ? new Date(planBooking.bookingEndDate).getTime() : null
     const notStarted = Boolean(bookingStartMs && now < bookingStartMs)
     const closed = Boolean(bookingEndMs && now > bookingEndMs)
     return { isOpen: !notStarted && !closed, closed, notStarted }
@@ -748,6 +762,8 @@ export default function BrowseMembershipPlansPage() {
               clubId={clubId}
               plans={plans as any}
               initialPlanId={selectedPlanId}
+              initialReferralPhone={referralStatus === "found" ? referralPhone : undefined}
+              initialCoupon={appliedCoupon?.code || undefined}
               mode={currentMembership ? "upgrade" : "subscribe"}
               isDashboard={true}
             />

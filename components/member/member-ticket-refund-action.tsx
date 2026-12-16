@@ -47,6 +47,8 @@ export function MemberTicketRefundAction({
   }
 
   if (!effectivePolicy) {
+    // Policy unknown: don't offer a cancel button for paid tickets (may be non-refundable).
+    if (!isFreeEvent) return null
     return (
       <Button
         variant="destructive"

@@ -52,10 +52,7 @@ export function authorizeReportAccess(
   }
 
   const features = getRequiredFeatures(metadata)
-  const usesClubScopedAuthorization = Boolean(
-    clubId && (features.length > 0 || metadata.financialAdminOnly)
-  )
-  const authorizationClubId = usesClubScopedAuthorization ? clubId : null
+  const authorizationClubId = clubId
   const effectiveRole = getEffectiveAdminRole(user, authorizationClubId)
 
   if (metadata.systemOwnerOnly && !isSystemOwner(user)) {

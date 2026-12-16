@@ -65,8 +65,8 @@ export function useFcmRegistration({ isAdmin, isAuthenticated }: UseFcmRegistrat
 
     getFcmToken().then((token) => {
       if (!token) return;
-      const endpoint = isAdmin ? apiClient.registerAdminFcmToken : apiClient.registerUserFcmToken;
-      endpoint(token).catch(() => {});
+      const req = isAdmin ? apiClient.registerAdminFcmToken(token) : apiClient.registerUserFcmToken(token);
+      req.catch((err) => console.info('[fcm] Token registration failed:', err?.message));
     });
   }, [isAuthenticated, isAdmin]);
 }

@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { Label } from "@/components/ui/label"
 import { formatDisplayDate } from "@/lib/utils"
 import { apiClient } from "@/lib/api"
+import { useAuth } from "@/contexts/auth-context"
 
 interface MembershipPlan {
   _id: string
@@ -62,6 +63,9 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
   const [redeemPoints, setRedeemPoints] = useState<number>(0)
   const [reservationToken, setReservationToken] = useState<string | null>(null)
   const [reserving, setReserving] = useState(false)
+  const { activeClubId } = useAuth()
+  const clubId: string | undefined =
+    activeClubId || user?.memberships?.[0]?.club_id?._id || user?.club || undefined
 
   const openPlans = membershipPlans.filter(p => p.isActive && getPlanSalesState(p).isOpen)
 
@@ -90,16 +94,17 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
     const fetchPoints = async () => {
       try {
         if (showRenewalDialog && user) {
-          const clubId = (user as any)?.memberships?.[0]?.club_id?._id || (user as any)?.club || undefined
           if (clubId) {
-            const resp = await apiClient.getMemberPoints((user as any)._id, clubId)
+            const resp = await apiClient.getMemberPoints((user as { _id: string })._id, clubId)
             if (resp && resp.success && resp.data) setAvailablePoints(resp.data.points || 0)
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.error("Failed to load member points", e)
+      }
     }
     fetchPoints()
-  }, [showRenewalDialog, user])
+  }, [showRenewalDialog, user, clubId])
 
   const handleRenewal = async () => {
     if (!selectedPlan) {
@@ -113,6 +118,8 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
       toast.success("Membership renewed successfully!")
       setShowRenewalDialog(false)
       setSelectedPlan("")
+      setReservationToken(null)
+      setRedeemPoints(0)
     } catch (error) {
       toast.error("Failed to renew membership")
     } finally {
@@ -195,7 +202,14 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
             </Dialog>
           </>
         ) : (
-        <Dialog open={showRenewalDialog} onOpenChange={setShowRenewalDialog}>
+        <Dialog open={showRenewalDialog} onOpenChange={(open) => {
+          setShowRenewalDialog(open)
+          if (!open && reservationToken) {
+            apiClient.cancelReservation(reservationToken).catch((e) => console.error("Failed to cancel reservation", e))
+            setReservationToken(null)
+            setRedeemPoints(0)
+          }
+        }}>
           <DialogTrigger asChild>
             <Button
               variant={isExpired ? "destructive" : "default"}
@@ -282,9 +296,9 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
                             />
                             <Button type="button" size="sm" disabled={reserving} onClick={async () => {
                               if (!redeemPoints || redeemPoints <= 0) { toast.error('Enter points to redeem'); return }
+                              if (!clubId) { toast.error('No active club selected'); return }
                               setReserving(true)
                               try {
-                                const clubId = (user as any)?.memberships?.[0]?.club_id?._id || (user as any)?.club
                                 const resp = await apiClient.createReservation(redeemPoints, clubId)
                                 if (resp.success) {
                                   const payload = (resp.data as any)?.data ?? resp.data
@@ -301,7 +315,7 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
                             </Button>
                             <Button type="button" variant="ghost" onClick={async () => {
                               if (reservationToken) {
-                                try { await apiClient.cancelReservation(reservationToken) } catch {}
+                                try { await apiClient.cancelReservation(reservationToken) } catch (e) { console.error("Failed to cancel reservation", e) }
                               }
                               setReservationToken(null)
                               setRedeemPoints(0)
@@ -326,7 +340,14 @@ export function MembershipRenewal({ user, membershipPlans, onRenewal }: Membersh
                 </Button>
                 <Button 
                   variant="outline" 
-                  onClick={() => setShowRenewalDialog(false)}
+                  onClick={() => {
+                    if (reservationToken) {
+                      apiClient.cancelReservation(reservationToken).catch((e) => console.error("Failed to cancel reservation", e))
+                      setReservationToken(null)
+                      setRedeemPoints(0)
+                    }
+                    setShowRenewalDialog(false)
+                  }}
                 >
                   Cancel
                 </Button>

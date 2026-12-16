@@ -21,7 +21,6 @@ import { VolunteerSignUpModal } from "@/components/volunteer/volunteer-signup-mo
 import { VolunteerProfile } from "@/lib/api"
 import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
-import { extractClubTeamId, isClubMemberIdMandatory } from "@/components/modals/join-membership-modal"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
 
 const isSystemAdmin = (role: string | undefined) =>
@@ -55,6 +54,7 @@ export default function UserProfilePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [isVolunteerModalOpen, setIsVolunteerModalOpen] = useState(false)
   const [volunteerProfile, setVolunteerProfile] = useState<VolunteerProfile | null>(null)
+  const [formResetKey, setFormResetKey] = useState(0) // bump to discard unsaved edits
   const [profileForm, setProfileForm] = useState({
     name: "",
     email: "",
@@ -68,7 +68,6 @@ export default function UserProfilePage() {
     country: "",
     club_member_id: "",
   })
-  const [clubTeamId, setClubTeamId] = useState("")
 
   const [showOtpInput, setShowOtpInput] = useState(false)
   const [otp, setOtp] = useState("")
@@ -138,38 +137,6 @@ export default function UserProfilePage() {
   }, [user, activeClubId])
 
   useEffect(() => {
-    const clubId = currentClub?._id || activeClubId
-    if (!clubId || !isMember(user?.role)) {
-      setClubTeamId("")
-      return
-    }
-    let cancelled = false
-    const loadTeamId = async () => {
-      let teamId = extractClubTeamId(currentClub)
-      const sources = [
-        () => apiClient.getClubById(String(clubId)),
-        () => apiClient.getClubSettings(String(clubId)),
-        () => apiClient.getClubById(String(clubId), true),
-        () => apiClient.getClubSettings(String(clubId), true),
-      ]
-      for (const fetchSource of sources) {
-        if (teamId || cancelled) break
-        try {
-          const res: any = await fetchSource()
-          teamId = extractClubTeamId(res?.data?.data || res?.data || res)
-        } catch {
-          // try the next source
-        }
-      }
-      if (!cancelled) setClubTeamId(teamId)
-    }
-    loadTeamId()
-    return () => {
-      cancelled = true
-    }
-  }, [currentClub, activeClubId, user?.role])
-
-  useEffect(() => {
     if (user) {
       const u = user as any
       setProfileForm({
@@ -186,7 +153,7 @@ export default function UserProfilePage() {
         club_member_id: getClubMemberIdFromUser(u, activeClubId),
       })
     }
-  }, [user, activeClubId])
+  }, [user, activeClubId, formResetKey])
 
   useEffect(() => {
     if (!user || isSystemAdmin(user.role) || user.role === "vendor" || (user as any).isVendor) return
@@ -322,10 +289,6 @@ export default function UserProfilePage() {
 
   const saveProfile = async (tokens?: { email?: string; phone?: string }) => {
     const clubId = currentClub?._id || activeClubId
-    if (isMember(user?.role) && clubId && isClubMemberIdMandatory(clubTeamId) && !profileForm.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${currentClub?.name || "this club"}`)
-      return false
-    }
     setLoading(true)
     try {
       const result = await updateProfile({
@@ -535,11 +498,11 @@ export default function UserProfilePage() {
           } else {
             toast.error(updateResult.error || "Failed to update profile")
           }
-        })
+        }).catch(() => toast.error("Failed to update profile"))
       } else {
         toast.error(res.error || "Failed to upload photo")
       }
-    }).finally(() => {
+    }).catch(() => toast.error("Failed to upload photo")).finally(() => {
       setUploadingPhoto(false)
       e.target.value = ""
     })
@@ -583,7 +546,8 @@ export default function UserProfilePage() {
           availability: {
             weekdays: preferences.availability?.weekdays || false,
             weekends: preferences.availability?.weekends || false,
-            evenings: preferences.availability?.evenings || false
+            evenings: preferences.availability?.evenings || false,
+            flexible: preferences.availability?.flexible || false
           },
           notes: preferences.notes || '',
           clubId: activeClubId || undefined,
@@ -752,14 +716,13 @@ export default function UserProfilePage() {
                           {(currentClub || activeClubId) && (
                             <div className="space-y-2">
                               <Label htmlFor="club_member_id">
-                                Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? " *" : <span className="text-muted-foreground text-xs ml-1">(Optional)</span>}
+                                Club Membership ID<span className="text-muted-foreground text-xs ml-1">(Optional)</span>
                               </Label>
                               <Input
                                 id="club_member_id"
                                 value={profileForm.club_member_id}
                                 onChange={(e) => setProfileForm({ ...profileForm, club_member_id: e.target.value })}
-                                placeholder={isClubMemberIdMandatory(clubTeamId) ? "Arsenal Membership No. (Digital or Red)" : "Optional — as registered on official site"}
-                                required={isClubMemberIdMandatory(clubTeamId)}
+                                placeholder="Optional — as registered on official site"
                               />
                             </div>
                           )}
@@ -904,7 +867,7 @@ export default function UserProfilePage() {
                         <Button 
                           type="button" 
                           variant="outline" 
-                          onClick={() => { setContactOtp(null); setIsEditing(false) }}
+                          onClick={() => { setContactOtp(null); setFormResetKey((k) => k + 1); setIsEditing(false) }}
                         >
                           Cancel
                         </Button>
@@ -1286,7 +1249,7 @@ export default function UserProfilePage() {
                       {(user as any).id_proof_number != null && (user as any).id_proof_number !== '' && (
                         <div className="space-y-2">
                           <Label className="text-sm font-medium text-muted-foreground">ID proof number</Label>
-                          <p className="text-sm font-mono">{(user as any).id_proof_number}</p>
+                          <p className="text-sm font-mono">{`${'•'.repeat(Math.max(String((user as any).id_proof_number).length - 4, 0))}${String((user as any).id_proof_number).slice(-4)}`}</p>
                         </div>
                       )}
                     </div>

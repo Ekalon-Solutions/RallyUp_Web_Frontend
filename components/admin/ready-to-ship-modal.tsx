@@ -61,6 +61,13 @@ interface Props {
   onSuccess: (updatedOrder: any) => void;
 }
 
+/** Tomorrow as YYYY-MM-DD in the user's local timezone. */
+function localTomorrow(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function ReadyToShipModal({
   open,
   onClose,
@@ -99,23 +106,29 @@ export function ReadyToShipModal({
       if (res.success) {
         const list = (res.data as Courier[]) ?? [];
         setCouriers(list);
-        const resolved = (res as any).pickupLocation as ResolvedPickupLocation | null;
+        const resolved = (res as { pickupLocation?: unknown }).pickupLocation as ResolvedPickupLocation | null;
         if (resolved) setPickupLocation(resolved);
-        if (list.length > 0 && !selectedCourierId) {
-          setSelectedCourierId(String(list[0].courier_company_id));
-        }
+        // Keep the current pick only if it is still offered; otherwise default to the first.
+        setSelectedCourierId((prev) =>
+          list.some((c) => String(c.courier_company_id) === prev)
+            ? prev
+            : list.length > 0 ? String(list[0].courier_company_id) : ''
+        );
       }
+    } catch {
+      toast.error('Failed to load couriers');
     } finally {
       setLoadingCouriers(false);
     }
-  }, [orderId, shiprocketShipmentId, sortBy, selectedCourierId, clubId]);
+  }, [orderId, shiprocketShipmentId, sortBy, clubId]);
 
   useEffect(() => {
     if (!open) return;
     // Default pickup date to tomorrow
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    setPickupDate(tomorrow.toISOString().split('T')[0]);
+    setPickupDate(localTomorrow());
+    setCouriers([]);
+    setPickupLocation(null);
+    setSelectedCourierId('');
     setSuccessData(null);
     setCourierBusyAlert(null);
   }, [open]);
@@ -129,6 +142,8 @@ export function ReadyToShipModal({
   const handleSubmit = async () => {
     if (!selectedCourierId) { toast.error('Select a courier'); return; }
     if (!pickupDate) { toast.error('Select a pickup date'); return; }
+    const courierId = Number(selectedCourierId);
+    if (!Number.isFinite(courierId)) { toast.error('Select a courier'); return; }
 
     const pickupDateTime = `${pickupDate} ${pickupTime}`;
 
@@ -137,12 +152,12 @@ export function ReadyToShipModal({
 
     try {
       const res = await apiClient.triggerReadyToShip(orderId, {
-        courierId: parseInt(selectedCourierId),
+        courierId,
         pickupDate: pickupDateTime,
       }, clubId ?? undefined);
 
       if (res.success) {
-        const data = res as any;
+        const data = res as { manifestUrl?: string; labelUrl?: string; awbCode?: string; courierName?: string; data?: unknown };
         setSuccessData({
           manifestUrl: data.manifestUrl,
           labelUrl: data.labelUrl,
@@ -151,7 +166,7 @@ export function ReadyToShipModal({
         });
         toast.success(`Manifest generated — pickup via ${data.courierName}`);
         onSuccess(data.data);
-      } else if ((res as any).code === 'COURIER_BUSY') {
+      } else if ((res as { code?: string }).code === 'COURIER_BUSY') {
         // Find the next best courier
         const currentIdx = couriers.findIndex((c) => String(c.courier_company_id) === selectedCourierId);
         const next = couriers[currentIdx + 1];
@@ -171,9 +186,7 @@ export function ReadyToShipModal({
     }
   };
 
-  const minDate = new Date();
-  minDate.setDate(minDate.getDate() + 1);
-  const minDateStr = minDate.toISOString().split('T')[0];
+  const minDateStr = localTomorrow();
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>

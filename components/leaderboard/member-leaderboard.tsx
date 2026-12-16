@@ -200,7 +200,9 @@ export function MemberLeaderboard({ clubId }: MemberLeaderboardProps) {
                             </Badge>
                           )}
                         </h4>
-                        <p className="text-sm text-muted-foreground">{entry.email || 'N/A'}</p>
+                        {isCurrentUser && entry.email && (
+                          <p className="text-sm text-muted-foreground">{entry.email}</p>
+                        )}
                       </div>
                     </div>
                   </div>

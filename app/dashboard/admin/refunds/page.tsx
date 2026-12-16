@@ -21,6 +21,8 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { useRequiredClubId } from '@/hooks/useRequiredClubId'
+import { useClubFeatures } from '@/hooks/useClubFeatures'
+import { useAdminModulePermission } from '@/hooks/useAdminModulePermission'
 
 interface RefundRequest {
   _id: string
@@ -136,6 +138,7 @@ function RefundsPageInner() {
           setPolicyAnalytics(analyticsRes.data)
         }
       } catch {
+        toast.error('Failed to load refund policy details')
       } finally {
         setPolicyAnalyticsLoading(false)
       }
@@ -562,11 +565,25 @@ function RefundsPageInner() {
   )
 }
 
+function RefundsAccessGate() {
+  const clubId = useRequiredClubId()
+  const { isEnabled, loading } = useClubFeatures(clubId ?? null)
+  const access = useAdminModulePermission('refunds')
+  if (!access.canView || (!loading && !isEnabled('refunds'))) {
+    return (
+      <DashboardLayout>
+        <p className="text-muted-foreground">Refunds are not available for your account or club.</p>
+      </DashboardLayout>
+    )
+  }
+  return <RefundsPageInner />
+}
+
 export default function RefundsPage() {
   return (
     <ProtectedRoute requireAdmin>
       <Suspense>
-        <RefundsPageInner />
+        <RefundsAccessGate />
       </Suspense>
     </ProtectedRoute>
   )

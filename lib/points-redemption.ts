@@ -20,7 +20,13 @@ export function validatePointsRedemptionInput(
   if (!pointsToRedeem || !Number.isFinite(points) || points <= 0) {
     return "Enter points to redeem"
   }
-  if (availablePoints !== null && points > availablePoints) {
+  if (!Number.isInteger(points)) {
+    return "Points must be a whole number"
+  }
+  if (availablePoints === null) {
+    return "Your points balance is not available yet"
+  }
+  if (points > availablePoints) {
     return "You do not have enough points"
   }
   return null

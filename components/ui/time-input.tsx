@@ -37,9 +37,8 @@ export function TimeInput({
         setPeriod(match[3].toUpperCase() as 'AM' | 'PM')
       }
     } else {
-      setHours('12')
-      setMinutes('00')
-      setPeriod('PM')
+      setHours('')
+      setMinutes('')
     }
   }, [value])
 
@@ -55,8 +54,8 @@ export function TimeInput({
       setHours('')
       return
     }
-    const hourNum = parseInt(newHour)
-    if (hourNum >= 1 && hourNum <= 12) {
+    const hourNum = parseInt(newHour, 10)
+    if (!Number.isNaN(hourNum) && hourNum >= 1 && hourNum <= 12) {
       setHours(newHour)
     }
   }
@@ -66,9 +65,10 @@ export function TimeInput({
       setMinutes('')
       return
     }
-    const minuteNum = parseInt(newMinute)
-    if (minuteNum >= 0 && minuteNum <= 59) {
-      setMinutes(newMinute.padStart(2, '0'))
+    const minuteNum = parseInt(newMinute, 10)
+    if (!Number.isNaN(minuteNum) && minuteNum >= 0 && minuteNum <= 59) {
+      // pad only when formatting (see effect above), otherwise typing "3" then "5" yields "035"
+      setMinutes(String(minuteNum))
     }
   }
 

@@ -209,7 +209,7 @@ export function CheckoutLanding({ club, planId, plan }: CheckoutLandingProps) {
     apiClient.getPublicClubs()
       .then((res) => {
         if (!active || !res.success || !res.data) return
-        const match = (res.data.clubs || []).find((c: any) => c._id === club._id)
+        const match = (res.data.clubs || []).find((c) => c._id === club._id)
         if (!match) return
         
         const plans = ((match as any).membershipPlans || [])
@@ -285,14 +285,14 @@ export function CheckoutLanding({ club, planId, plan }: CheckoutLandingProps) {
               <PlanSummaryCard club={club} plan={localPlan} planId={planId} isUserCurrentPlan={isCurrentPlan} />
 
               {/* ── Action area ──────────────────────────────────────────── */}
-              <div className="space-y-3">
+              {!isCurrentPlan && <div className="space-y-3">
                 <Button
                   className="w-full bg-primary hover:bg-[#FF7E4A] hover:shadow-[0_8px_20px_#FF5C1A6B] text-white h-12 rounded-xl font-bold uppercase tracking-wider transition-all duration-300 gap-2 active:scale-95"
                   onClick={() => setGuestFormOpen(true)}
                 >
                   Upgrade Plan
                 </Button>
-              </div>
+              </div>}
             </>
           ) : (
             /* Card encapsulation for unauthenticated state to avoid collapsed layout */

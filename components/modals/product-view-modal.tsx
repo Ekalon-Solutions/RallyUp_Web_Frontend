@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -58,6 +58,11 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [quantity, setQuantity] = useState(1)
 
+  useEffect(() => {
+    setQuantity(1)
+    setSelectedImageIndex(0)
+  }, [product?._id])
+
   if (!product) return null
 
   const formatCurrency = (amount: number, currencyCode: string = product.currency || 'INR') =>
@@ -98,7 +103,12 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
   }
 
   const handleAddToCart = () => {
-    for (let i = 0; i < quantity; i++) {
+    const toAdd = Math.min(quantity, product.stockQuantity - getItemQuantity(product._id))
+    if (toAdd <= 0) {
+      toast.error('You already have the maximum available stock in your cart')
+      return
+    }
+    for (let i = 0; i < toAdd; i++) {
       addToCart({
         _id: product._id,
         name: product.name,
@@ -110,12 +120,12 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
         club: product.club
       })
     }
-    toast.success(`${product.name} (${quantity}) added to cart`)
+    toast.success(`${product.name} (${toAdd}) added to cart`)
   }
 
   const handleAddToWishlist = () => {
     toast.success(`${product.name} added to wishlist`)
-    // TODO: Implement wishlist functionality
+    // Wishlist is not implemented yet (tracked as a product backlog item).
   }
 
   const handleShare = async () => {
@@ -185,6 +195,7 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
                     size="sm"
                     className="absolute left-2 top-1/2 transform -translate-y-1/2"
                     onClick={prevImage}
+                    aria-label="Previous image"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </Button>
@@ -193,6 +204,7 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
                     size="sm"
                     className="absolute right-2 top-1/2 transform -translate-y-1/2"
                     onClick={nextImage}
+                    aria-label="Next image"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </Button>
@@ -217,6 +229,7 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
                 {product.images.map((image, index) => (
                   <button
                     key={index}
+                    aria-label={`Show image ${index + 1}`}
                     onClick={() => setSelectedImageIndex(index)}
                     className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 ${
                       selectedImageIndex === index ? 'border-primary' : 'border-gray-200'
@@ -254,7 +267,7 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
                   </div>
                 </div>
                 
-                <Button variant="ghost" size="sm" onClick={handleShare}>
+                <Button variant="ghost" size="sm" onClick={handleShare} aria-label="Share product">
                   <Share2 className="w-4 h-4" />
                 </Button>
               </div>
@@ -345,11 +358,12 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
               {/* Quantity Selector */}
               {product.stockQuantity > 0 && (
                 <div className="flex items-center gap-4">
-                  <label className="text-sm font-medium">Quantity:</label>
-                  <div className="flex items-center border rounded-md">
+                  <label id="product-qty-label" className="text-sm font-medium">Quantity:</label>
+                  <div role="group" aria-labelledby="product-qty-label" className="flex items-center border rounded-md">
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label="Decrease quantity"
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
                       disabled={quantity <= 1}
                     >
@@ -359,6 +373,7 @@ export function ProductViewModal({ isOpen, onClose, product, onBuyNow }: Product
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label="Increase quantity"
                       onClick={() => setQuantity(Math.min(product.stockQuantity, quantity + 1))}
                       disabled={quantity >= product.stockQuantity}
                     >

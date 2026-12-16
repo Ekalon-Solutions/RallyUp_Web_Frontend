@@ -128,7 +128,7 @@ export function RevokeAdminDialog({ clubId, admin, open, onOpenChange, onRevoked
         })
         onOpenChange(false)
         onRevoked()
-      } else if ((res.data as any)?.code === "REPLACEMENT_REQUIRED" || res.status === 409) {
+      } else if ((res.data as { code?: string } | undefined)?.code === "REPLACEMENT_REQUIRED" || res.status === 409) {
         toast.error(res.error || res.message || "A replacement admin is required")
         if (res.data) setPreflight(res.data as unknown as Preflight)
       } else {

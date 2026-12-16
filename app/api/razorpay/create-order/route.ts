@@ -6,6 +6,7 @@ import { getApiUrl } from '@/lib/config'
  * handler so web and mobile charge the same way. This route forwards the body
  * and the caller's auth header.
  */
+// Public by design; per-IP rate limit applied for all /api in middleware.ts.
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
@@ -20,11 +21,11 @@ export async function POST(request: NextRequest) {
     })
     const payload = await backendRes.json().catch(() => ({ error: 'Failed to create payment order' }))
     return NextResponse.json(payload, { status: backendRes.status })
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         error: 'Failed to create payment order',
-        details: error?.message || 'Unknown error',
+        details: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
     )

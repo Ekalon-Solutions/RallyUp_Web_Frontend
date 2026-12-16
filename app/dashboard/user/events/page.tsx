@@ -1,7 +1,7 @@
 "use client";
 import { slugify } from "@/lib/utils"
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -54,6 +54,7 @@ import { JointScreeningDisplay } from "@/components/events/joint-screening-displ
 import { EventScheduleMeta } from "@/components/events/event-schedule-meta";
 import { WaitlistDisplay } from "@/components/events/waitlist-display";
 import { VenueTierCartModal } from "@/components/modals/venue-tier-cart-modal";
+import type { LooseUser, LooseResponse } from '@/lib/caught-error'
 import {
   formatEventPriceDisplay,
   getBookingWindowClosedLabel,
@@ -137,7 +138,7 @@ function AttendanceMarker({
       setLoading(false);
       return;
     }
-    const regs = (event.registrations || []) as any[];
+    const regs = (event.registrations || []) as Record<string, unknown>[];
     const myRegEntry = regs.find(
       (r) => r && String(r.userId) === String(userId) && r.registrationId
     );
@@ -243,6 +244,8 @@ function UserEventsPageInner() {
   const [showVenueTierCartModal, setShowVenueTierCartModal] = useState(false);
   const [venueTierEvent, setVenueTierEvent] = useState<Event | null>(null);
   const [userRegistrations, setUserRegistrations] = useState<Map<string, any>>(new Map());
+  const validatedWaitlistLinkRef = useRef<string | null>(null);
+  const handledRefundLinkRef = useRef<string | null>(null);
   useEffect(() => {
     fetchEvents();
     if (user) {
@@ -250,13 +253,13 @@ function UserEventsPageInner() {
     } else {
       setUserRegistrations(new Map());
     }
-  }, [clubId]);
+  }, [clubId, user?._id]);
 
   useEffect(() => {
     if (!user) return;
     apiClient.getMyWaitlistStatus().then((res) => {
       if (res.success && res.data) setWaitlistStatus(res.data);
-    });
+    }).catch((err) => console.error("Failed to load waitlist status:", err));
   }, [user]);
 
   useEffect(() => {
@@ -280,6 +283,12 @@ function UserEventsPageInner() {
     if (!eventId) return;
     if (handledDeepLinkEventId === eventId && !token) return;
     if (loading) return;
+    if (token) {
+      // validate each waitlist link once, not on every events/user/loading change
+      const key = `${eventId}:${token}`;
+      if (validatedWaitlistLinkRef.current === key) return;
+      validatedWaitlistLinkRef.current = key;
+    }
 
     const openFound = (ev: Event, openCheckout = false, t?: string) => {
       setSelectedEventForDetails(ev);
@@ -287,7 +296,7 @@ function UserEventsPageInner() {
       setHandledDeepLinkEventId(eventId);
       if (openCheckout && t && ev) {
         setEventForPayment({ ...ev, price: getEventLowestTicketPrice(ev) } as Event & { price: number });
-        setAttendeesForPayment([{ name: (user as any)?.name || `${(user as any)?.first_name || ''} ${(user as any)?.last_name || ''}`.trim() || 'Attendee', phone: (user as any)?.phoneNumber || (user as any)?.phone || '' }]);
+        setAttendeesForPayment([{ name: (user as LooseUser)?.name || `${(user as LooseUser)?.first_name || ''} ${(user as LooseUser)?.last_name || ''}`.trim() || 'Attendee', phone: (user as LooseUser)?.phoneNumber || (user as LooseUser)?.phone || '' }]);
         setCouponForPayment(null);
         setWaitlistTokenForCheckout(t);
         setShowEventCheckoutModal(true);
@@ -296,10 +305,13 @@ function UserEventsPageInner() {
 
     if (token) {
       apiClient.validateWaitlistToken(eventId, token).then((res) => {
-        if (res.success && (res.data as any)?.valid && (res.data as any)?.event) {
-          const ev = (res.data as any).event as Event;
+        if (res.success && (res.data as Record<string, unknown>)?.valid && (res.data as Record<string, unknown>)?.event) {
+          const ev = (res.data as Record<string, unknown>).event as Event;
           openFound(ev, true, token);
         }
+        setHandledDeepLinkEventId(eventId);
+      }).catch((err) => {
+        console.error("Failed to validate waitlist token:", err);
         setHandledDeepLinkEventId(eventId);
       });
       return;
@@ -327,6 +339,10 @@ function UserEventsPageInner() {
     if (refund !== "1" || !eventId || loading) return;
     const found = events.find((e) => String(e._id) === String(eventId));
     if (found) {
+      // a crafted link must not cancel anything silently, nor repeat on re-render
+      if (handledRefundLinkRef.current === eventId) return;
+      handledRefundLinkRef.current = eventId;
+      if (!window.confirm("Cancel your registration for this event?")) return;
       initiateRefundCancel(found._id, found);
     }
   }, [searchParams, events, loading]);
@@ -340,12 +356,13 @@ function UserEventsPageInner() {
       const response = await apiClient.getUserEventRegistrations(clubId || undefined);
       if (response.success && response.data) {
         const registrationsMap = new Map<string, any>();
-        response.data.forEach((reg: any) => {
+        response.data.forEach((reg) => {
           registrationsMap.set(String(reg.eventId), reg.registration);
         });
         setUserRegistrations(registrationsMap);
       }
-    } catch {
+    } catch (error) {
+      console.error("Failed to fetch user registrations:", error);
     }
   };
 
@@ -399,7 +416,7 @@ function UserEventsPageInner() {
       if (res.success) {
         toast.success(`Joined waitlist at position ${res.data?.position || 1}`);
         fetchEvents();
-        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data));
+        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data)).catch((err) => console.error("Failed to refresh waitlist status:", err));
       } else {
         toast.error(res.error || res.message || "Failed to join waitlist");
       }
@@ -418,7 +435,7 @@ function UserEventsPageInner() {
       if (res.success) {
         toast.success("Offer declined");
         fetchEvents();
-        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data));
+        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data)).catch((err) => console.error("Failed to refresh waitlist status:", err));
       } else {
         toast.error(res.error || res.message || "Failed to decline");
       }
@@ -580,7 +597,7 @@ function UserEventsPageInner() {
       setRefundCancelEventId(eventId);
       setRefundCancelAttendeeId(estimate.meta?.attendeeId || attendeeId || null);
     } else {
-      const msg = (res as any).error || (res as any).message || 'Failed to load refund estimate';
+      const msg = (res as LooseResponse).error || (res as LooseResponse).message || 'Failed to load refund estimate';
       toast.error(msg);
     }
   };
@@ -656,7 +673,7 @@ function UserEventsPageInner() {
         toast.success('Ticket cancelled. Refund will be processed in 5-7 working days.');
         await fetchEvents();
       } else {
-        const msg = (res as any).message || (res as any).error || 'Failed to request refund';
+        const msg = (res as LooseResponse).message || (res as LooseResponse).error || 'Failed to request refund';
         setRefundCancelEventId(null);
         setRefundCancelAttendeeId(null);
         setRefundEstimate(null);
@@ -817,9 +834,9 @@ function UserEventsPageInner() {
                                 title: w.eventTitle,
                                 ticketPrice: getEventLowestTicketPrice(eventData as Event),
                                 price: getEventLowestTicketPrice(eventData as Event),
-                                currency: (eventData as any).currency,
+                                currency: (eventData as Event).currency,
                               } as any);
-                              setAttendeesForPayment([{ name: (user as any)?.name || `${(user as any)?.first_name || ''} ${(user as any)?.last_name || ''}`.trim() || "Attendee", phone: (user as any)?.phoneNumber || (user as any)?.phone || "" }]);
+                              setAttendeesForPayment([{ name: (user as LooseUser)?.name || `${(user as LooseUser)?.first_name || ''} ${(user as LooseUser)?.last_name || ''}`.trim() || "Attendee", phone: (user as LooseUser)?.phoneNumber || (user as LooseUser)?.phone || "" }]);
                               setCouponForPayment(null);
                               setWaitlistTokenForCheckout(w.purchaseToken || null);
                               setShowEventCheckoutModal(true);
@@ -1158,7 +1175,7 @@ function UserEventsPageInner() {
                                         <Button
                                           onClick={() => {
                                             setEventForPayment({ ...event, price: getEventLowestTicketPrice(event) } as Event & { price: number });
-                                            setAttendeesForPayment([{ name: (user as any)?.name || `${(user as any)?.first_name || ''} ${(user as any)?.last_name || ''}`.trim() || "Attendee", phone: (user as any)?.phoneNumber || (user as any)?.phone || "" }]);
+                                            setAttendeesForPayment([{ name: (user as LooseUser)?.name || `${(user as LooseUser)?.first_name || ''} ${(user as LooseUser)?.last_name || ''}`.trim() || "Attendee", phone: (user as LooseUser)?.phoneNumber || (user as LooseUser)?.phone || "" }]);
                                             setCouponForPayment(null);
                                             setWaitlistTokenForCheckout(waitlistEntry.purchaseToken || null);
                                             setShowEventCheckoutModal(true);
@@ -1394,17 +1411,17 @@ function UserEventsPageInner() {
         event={
           eventForPayment
             ? {
-              _id: (eventForPayment as any)._id,
-              name: (eventForPayment as any).title || (eventForPayment as any).name || "Event",
-              price: (eventForPayment as any).ticketPrice ?? (eventForPayment as any).price ?? 0,
-              ticketPrice: (eventForPayment as any).ticketPrice,
-              category: (eventForPayment as any).category,
-              earlyBirdDiscount: (eventForPayment as any).earlyBirdDiscount,
-              memberDiscount: (eventForPayment as any).memberDiscount,
-              groupDiscount: (eventForPayment as any).groupDiscount,
-              currency: (eventForPayment as any).currency,
-              feeHandlingType: (eventForPayment as any).feeHandlingType,
-              platformFeePercent: (eventForPayment as any).platformFeePercent,
+              _id: (eventForPayment as EventPaymentView)._id,
+              name: (eventForPayment as EventPaymentView).title || (eventForPayment as EventPaymentView).name || "Event",
+              price: (eventForPayment as EventPaymentView).ticketPrice ?? (eventForPayment as EventPaymentView).price ?? 0,
+              ticketPrice: (eventForPayment as EventPaymentView).ticketPrice,
+              category: (eventForPayment as EventPaymentView).category,
+              earlyBirdDiscount: (eventForPayment as EventPaymentView).earlyBirdDiscount,
+              memberDiscount: (eventForPayment as EventPaymentView).memberDiscount,
+              groupDiscount: (eventForPayment as EventPaymentView).groupDiscount,
+              currency: (eventForPayment as EventPaymentView).currency,
+              feeHandlingType: (eventForPayment as EventPaymentView).feeHandlingType,
+              platformFeePercent: (eventForPayment as EventPaymentView).platformFeePercent,
             }
             : undefined
         }
@@ -1415,7 +1432,7 @@ function UserEventsPageInner() {
           setShowEventCheckoutModal(false);
           setWaitlistTokenForCheckout(null);
           fetchEvents();
-          apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data));
+          apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data)).catch((err) => console.error("Failed to refresh waitlist status:", err));
           toast.success("Payment successful!");
         }}
         onFailure={() => {
@@ -1479,6 +1496,13 @@ function UserEventsPageInner() {
 function donationHref(event: { clubId?: string | { _id?: string }; title: string }) {
   const clubId = typeof event.clubId === "object" ? event.clubId?._id : event.clubId
   return `/clubs/${clubId}/events/${slugify(event.title)}`
+}
+
+type EventPaymentView = Event & {
+  name?: string
+  price?: number
+  memberDiscount?: { enabled?: boolean; type?: 'percentage' | 'fixed'; value?: number }
+  groupDiscount?: { enabled?: boolean; type?: 'percentage' | 'fixed'; value?: number; minQuantity?: number }
 }
 
 export default function UserEventsPage() {

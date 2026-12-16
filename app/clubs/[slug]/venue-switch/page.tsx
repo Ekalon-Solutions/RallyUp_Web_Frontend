@@ -99,6 +99,9 @@ export default function ClubGuestVenueSwitchPage() {
 
       setTickets(withOptions.filter((t): t is SwitchableTicket => t !== null));
       setStep('tickets');
+    } catch (err) {
+      console.error('Failed to load switch options', err);
+      toast.error('Could not load your tickets. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -106,6 +109,10 @@ export default function ClubGuestVenueSwitchPage() {
 
   const submitSwitch = async (target: SwitchTarget) => {
     if (!auth || !activeTicket) return;
+    if (!target.eventId && (!target.venueId || !target.tierId)) {
+      toast.error('This option is unavailable. Please choose another.');
+      return;
+    }
     setLoading(true);
     try {
       const base = {

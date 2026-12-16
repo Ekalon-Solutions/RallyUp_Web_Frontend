@@ -59,15 +59,14 @@ export function MemberStatusBanner({
           {(actionLabel && (actionHref || onAction)) && (
             <div className="mt-2">
               {actionHref ? (
-                <Link href={actionHref}>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs"
-                  >
-                    {actionLabel}
-                  </Button>
-                </Link>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                >
+                  <Link href={actionHref}>{actionLabel}</Link>
+                </Button>
               ) : (
                 <Button
                   variant="outline"
@@ -87,6 +86,7 @@ export function MemberStatusBanner({
             size="sm"
             className="h-6 w-6 p-0"
             onClick={onDismiss}
+            aria-label="Dismiss"
           >
             <X className="h-4 w-4" />
           </Button>

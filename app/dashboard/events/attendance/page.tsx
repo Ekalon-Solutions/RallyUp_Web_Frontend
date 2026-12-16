@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import type { CaughtError } from '@/lib/caught-error'
 import {
   Loader2, CheckCircle2, XCircle, AlertCircle,
   User, Phone, MapPin, Tag, ScanLine, ArrowLeft,
@@ -46,6 +47,9 @@ function AttendanceLandingPageInner() {
   const attendeeId = searchParams.get('attendeeId')
   const clubId = searchParams.get('clubId') ?? undefined
   const expectedEventId = searchParams.get('eventId') ?? undefined
+  const scannerUrl = expectedEventId
+    ? `/dashboard/events/scanner?eventId=${encodeURIComponent(expectedEventId)}`
+    : '/dashboard/events/scanner'
 
   const [state, setState] = useState<PageState>('loading')
   const [preview, setPreview] = useState<ScanPreview | null>(null)
@@ -76,7 +80,8 @@ function AttendanceLandingPageInner() {
         }
         setPreview(res.data!)
         setState('preview')
-      } catch (err: any) {
+      } catch (errRaw: unknown) {
+        const err = errRaw as CaughtError
         setState('error')
         setErrorMessage(err?.message || 'An unexpected error occurred')
       }
@@ -109,7 +114,8 @@ function AttendanceLandingPageInner() {
         }
         toast.error(msg)
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       const msg = err?.message || 'An unexpected error occurred'
       setErrorMessage(msg)
       setState('error')
@@ -118,7 +124,7 @@ function AttendanceLandingPageInner() {
   }
 
   const handleReject = () => {
-    router.push('/dashboard/events/scanner')
+    router.push(scannerUrl)
   }
 
   const renderVenueItems = (items: VenueItem[] | undefined | null) => {
@@ -283,7 +289,7 @@ function AttendanceLandingPageInner() {
               <Button
                 variant="outline"
                 className="w-full mt-4"
-                onClick={() => router.push('/dashboard/events/scanner')}
+                onClick={() => router.push(scannerUrl)}
               >
                 <ScanLine className="w-4 h-4 mr-2" />
                 Scan Next
@@ -315,7 +321,7 @@ function AttendanceLandingPageInner() {
               <Button
                 variant="outline"
                 className="w-full mt-4"
-                onClick={() => router.push('/dashboard/events/scanner')}
+                onClick={() => router.push(scannerUrl)}
               >
                 <ScanLine className="w-4 h-4 mr-2" />
                 Scan Next
@@ -345,7 +351,7 @@ function AttendanceLandingPageInner() {
               <Button
                 variant="outline"
                 className="w-full mt-2"
-                onClick={() => router.push('/dashboard/events/scanner')}
+                onClick={() => router.push(scannerUrl)}
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back to Scanner

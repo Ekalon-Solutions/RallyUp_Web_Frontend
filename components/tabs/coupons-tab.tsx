@@ -85,27 +85,27 @@ export function CouponsTab({ clubId }: CouponsTabProps) {
     if (!clubId) return
     
     const intervalId = setInterval(() => {
-      fetchCoupons()
+      fetchCoupons(true)
     }, 30000)
 
     return () => clearInterval(intervalId)
   }, [clubId])
 
-  const fetchCoupons = async () => {
+  const fetchCoupons = async (silent = false) => {
     if (!clubId) return
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const response = await apiClient.getCoupons(clubId)
       if (response.success && response.data?.coupons) {
         setCoupons(response.data.coupons)
       } else {
-        toast.error(response.error || "Failed to fetch coupons")
+        if (!silent) toast.error(response.error || "Failed to fetch coupons")
       }
     } catch (error) {
       // console.error("Error fetching coupons:", error)
-      toast.error("An error occurred while fetching coupons")
+      if (!silent) toast.error("An error occurred while fetching coupons")
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -278,7 +278,7 @@ export function CouponsTab({ clubId }: CouponsTabProps) {
               <CardDescription>Create and manage discount coupons for events and merchandise</CardDescription>
             </div>
             <div className="flex gap-2">
-              <Button onClick={fetchCoupons} variant="outline" size="sm" disabled={loading}>
+              <Button onClick={() => fetchCoupons()} variant="outline" size="sm" disabled={loading}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={loading ? "animate-spin" : ""}>
                   <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
                   <path d="M21 3v5h-5" />
@@ -370,7 +370,7 @@ export function CouponsTab({ clubId }: CouponsTabProps) {
                   {filteredCoupons.map((coupon) => {
                     const status = getCouponStatus(coupon)
                     const eligibility = getEligibilityBadge(coupon.eligibility)
-                    const usagePercentage = (coupon.currentUsage / coupon.maxUsage) * 100
+                    const usagePercentage = coupon.maxUsage > 0 ? (coupon.currentUsage / coupon.maxUsage) * 100 : 0
 
                     return (
                       <TableRow key={coupon._id}>
@@ -391,7 +391,7 @@ export function CouponsTab({ clubId }: CouponsTabProps) {
                               ? `${coupon.discountValue}%`
                               : `₹${coupon.discountValue}`}
                           </span>
-                          {coupon.minPurchaseAmount && (
+                          {!!coupon.minPurchaseAmount && (
                             <div className="text-xs text-muted-foreground">
                               Min: ₹{coupon.minPurchaseAmount}
                             </div>
@@ -613,10 +613,10 @@ export function CouponsTab({ clubId }: CouponsTabProps) {
                           <TableRow key={index}>
                             <TableCell>
                               <div className="font-medium">
-                                {usage.userId.first_name} {usage.userId.last_name}
+                                {usage.userId?.first_name} {usage.userId?.last_name}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                {usage.userId.email}
+                                {usage.userId?.email}
                               </div>
                             </TableCell>
                             <TableCell>

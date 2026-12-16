@@ -174,7 +174,7 @@ export default function FAQsPage(): React.JSX.Element {
                         <p className="text-background font-[400] text-lg max-w-2xl mx-auto relative z-10">
                             Find answers to common questions about Wingman Pro. Can't find what you're
                             looking for?{" "}
-                            <a href="/contact" className="text-primary hover:underline">
+                            <a href="/contact" className="text-primary underline hover:no-underline">
                             Contact us
                             </a>{" "}
                             and we'll be happy to help.

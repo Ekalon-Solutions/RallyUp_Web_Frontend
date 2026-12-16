@@ -33,7 +33,9 @@ function reloadOnceOnChunkFailure(): boolean {
 
 /** Reloads once when a stale JS/CSS chunk fails after a deployment. */
 export function setupStaleBuildRecovery(): void {
-  clearStaleBuildReloadAttempt();
+  // Clear the guard only after the app has stayed up for a while, so a chunk that
+  // is permanently broken cannot reload-loop.
+  window.setTimeout(clearStaleBuildReloadAttempt, 10_000);
 
   window.addEventListener("error", (event) => {
     const candidate = event.error ?? event.message;

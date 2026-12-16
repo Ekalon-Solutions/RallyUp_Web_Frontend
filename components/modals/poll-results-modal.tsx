@@ -82,7 +82,7 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
       
       if (response.success && response.data) {
         setPoll(response.data.poll)
-        const typedResults = response.data.results.map((result: any) => ({
+        const typedResults = response.data.results.map((result) => ({
           ...result,
           voters: Array.isArray(result.voters) ? result.voters : []
         }))
@@ -94,7 +94,8 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
           throw new Error(response.error || "Failed to load poll results")
         }
       }
-    } catch (error: any) {
+    } catch (e: unknown) {
+      const error = e as { status?: number; errorDetails?: { status?: number }; message?: string }
       // console.error("Error fetching poll results:", error)
       
       if (error.status === 403 || error.errorDetails?.status === 403) {
@@ -150,6 +151,12 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
     }
   }
 
+  // Quote cells and neutralise spreadsheet formulas (=, +, -, @, tab, CR).
+  const csvCell = (v: string) => {
+    const t = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
+    return `"${t.replace(/"/g, '""')}"`
+  }
+
   const handleExport = () => {
     if (!poll || !results.length) return
 
@@ -160,7 +167,7 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
         result.votes.toString(),
         `${result.percentage}%`
       ])
-    ].map(row => row.join(',')).join('\n')
+    ].map(row => row.map(csvCell).join(',')).join('\n')
 
   const blob = new Blob([csvContent], { type: 'text/csv' })
   const filename = `poll-results-${poll._id}.csv`
@@ -255,7 +262,7 @@ export function PollResultsModal({ pollId, isOpen, onClose, refreshTrigger }: Po
             {poll.endDate && (
               <div className="flex items-center gap-1">
                 <Clock className="w-4 h-4" />
-                <span>Ended {formatDate(poll.endDate)}</span>
+                <span>{new Date(poll.endDate) < new Date() ? 'Ended' : 'Ends'} {formatDate(poll.endDate)}</span>
               </div>
             )}
           </div>

@@ -1,5 +1,7 @@
 "use client"
 
+import { useEffect } from "react"
+
 import {
   Select,
   SelectContent,
@@ -29,6 +31,11 @@ export function CountryCodeSelect({
   className,
 }: CountryCodeSelectProps) {
   const resolved = (COUNTRY_DIAL_CODES as readonly string[]).includes(value) ? value : "+91"
+
+  // Keep parent state in sync with what the select displays.
+  useEffect(() => {
+    if (resolved !== value) onValueChange(resolved)
+  }, [resolved, value, onValueChange])
 
   return (
     <Select value={resolved} onValueChange={onValueChange} disabled={disabled}>

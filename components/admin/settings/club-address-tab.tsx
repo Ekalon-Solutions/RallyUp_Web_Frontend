@@ -85,8 +85,8 @@ export function ClubAddressTab() {
     }
   }, [clubId])
 
-  const unwrap = <T,>(response: { data?: any }): T =>
-    (response.data as any)?.data ?? response.data
+  const unwrap = <T,>(response: { data?: unknown }): T =>
+    ((response.data as { data?: unknown } | undefined)?.data ?? response.data) as T
 
   const loadAll = async () => {
     if (!clubId) return
@@ -213,6 +213,8 @@ export function ClubAddressTab() {
 
   const handleDelete = async (addressId: string) => {
     if (!clubId) return
+    const isDefault = addresses.find((a) => a._id === addressId)?.isDefault
+    if (!window.confirm(isDefault ? "This is the default pickup address. Remove it anyway?" : "Remove this pickup address?")) return
     try {
       const response = await apiClient.deleteClubPickupAddress(clubId, addressId)
       if (!response.success) {

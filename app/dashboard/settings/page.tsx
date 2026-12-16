@@ -16,6 +16,7 @@ import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
 
+import type { CaughtError, LooseUser, LooseClub, LooseMembership } from '@/lib/caught-error'
 export default function SettingsPage() {
   const { user, updateProfile, checkAuth, activeClubId } = useAuth()
   const [loading, setLoading] = useState(false)
@@ -23,19 +24,19 @@ export default function SettingsPage() {
   // Derive current club from activeClubId so it updates when user switches clubs
   const currentClub = useMemo(() => {
     if (!user || user.role === "system_owner") return null
-    const u = user as any
-    const normalizeId = (c: any) => (c?._id?.toString?.() ?? (typeof c === "string" ? c : null))
+    const u = user as LooseUser
+    const normalizeId = (c: LooseClub | string | null | undefined) => (typeof c === "string" ? c : (c?._id?.toString?.() ?? null))
     if (activeClubId) {
-      const fromClubs = Array.isArray(u.clubs) && u.clubs.find((c: any) => normalizeId(c) === activeClubId)
+      const fromClubs = Array.isArray(u.clubs) && u.clubs.find((c) => normalizeId(c) === activeClubId)
       if (fromClubs) return typeof fromClubs === "object" ? fromClubs : null
       const fromMembership = u.memberships?.find(
-        (m: any) => m?.status === "active" && (normalizeId(m.club_id) === activeClubId || normalizeId(m.club) === activeClubId)
+        (m: LooseMembership) => m?.status === "active" && (normalizeId(m.club_id) === activeClubId || normalizeId(m.club) === activeClubId)
       )
       const clubRef = fromMembership?.club_id ?? fromMembership?.club
       if (clubRef) return typeof clubRef === "object" ? clubRef : null
     }
     if (u.club) return typeof u.club === "object" ? u.club : null
-    const firstMembership = u.memberships?.find((m: any) => m?.status === "active")
+    const firstMembership = u.memberships?.find((m: LooseMembership) => m?.status === "active")
     const ref = firstMembership?.club_id ?? firstMembership?.club
     if (ref) return typeof ref === "object" ? ref : null
     const firstAdminClub = Array.isArray(u.clubs) ? u.clubs[0] : null
@@ -56,7 +57,11 @@ export default function SettingsPage() {
   const [sessionInfo, setSessionInfo] = useState<string | null>(null)
   const otpRole: "user" | "admin" | "system_owner" =
     user?.role === "system_owner" ? "system_owner" : user?.role === "admin" || user?.role === "super_admin" ? "admin" : "user"
-  const otpCountryCode = () => (profileForm.countryCode.startsWith('+') ? profileForm.countryCode : '+' + profileForm.countryCode)
+  // OTP must target the SAVED number, never unsaved form edits
+  const savedPhone = user?.phoneNumber || ""
+  const savedCountry = user?.countryCode || "+91"
+  const otpCountryCode = () => (savedCountry.startsWith('+') ? savedCountry : '+' + savedCountry)
+  const phoneDirty = profileForm.phoneNumber !== savedPhone || profileForm.countryCode !== savedCountry
 
   useEffect(() => {
     if (user) {
@@ -70,21 +75,26 @@ export default function SettingsPage() {
   }, [user])
 
   const handleSendOTP = async () => {
-    if (!profileForm.phoneNumber) {
-      toast.error("Please provide a phone number first")
+    if (!savedPhone) {
+      toast.error("Please save a phone number first")
+      return
+    }
+    if (phoneDirty) {
+      toast.error("Save your profile changes before verifying your phone number")
       return
     }
 
     try {
       setLoading(true)
       // Backend OTP (WhatsApp/SMS) so /otp/verify returns the otpProof that /phone/verify requires
-      const res = await apiClient.sendOtp({ phoneNumber: profileForm.phoneNumber, countryCode: otpCountryCode(), role: otpRole })
-      if (!res.success) throw new Error((res as any).errorDetails?.details?.message || res.error || "Failed to send OTP")
+      const res = await apiClient.sendOtp({ phoneNumber: savedPhone, countryCode: otpCountryCode(), role: otpRole })
+      if (!res.success) throw new Error((res as { errorDetails?: { details?: { message?: string } } }).errorDetails?.details?.message || res.error || "Failed to send OTP")
       setSessionInfo(res.data?.sessionInfo ?? null)
       setOtpSent(true)
       setShowOtpInput(true)
       toast.success("OTP sent to your phone number")
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       console.error("Error sending OTP:", error)
       toast.error(error.message || "Failed to send OTP. Please check the phone number.")
     } finally {
@@ -107,7 +117,7 @@ export default function SettingsPage() {
       }
 
       const verifyRes = await apiClient.verifyOTP({
-        phoneNumber: profileForm.phoneNumber,
+        phoneNumber: savedPhone,
         countryCode: otpCountryCode(),
         otp,
         sessionInfo,
@@ -370,14 +380,18 @@ export default function SettingsPage() {
                       <Label className="text-sm font-medium">Website</Label>
                       <div className="flex items-center gap-2">
                         <Globe className="w-4 h-4 text-muted-foreground" />
-                        <a 
-                          href={currentClub.website} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-sm text-blue-600 hover:underline"
-                        >
-                          {currentClub.website}
-                        </a>
+                        {/^https?:\/\//i.test(String(currentClub.website).trim()) ? (
+                          <a 
+                            href={String(currentClub.website).trim()} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-sm text-blue-600 hover:underline"
+                          >
+                            {currentClub.website}
+                          </a>
+                        ) : (
+                          <span className="text-sm">{currentClub.website}</span>
+                        )}
                       </div>
                     </div>
                   )}

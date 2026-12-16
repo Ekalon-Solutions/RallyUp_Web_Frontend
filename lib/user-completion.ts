@@ -4,7 +4,7 @@ export interface UserProfileData {
   phoneNumber?: string;
   countryCode?: string;
   isPhoneVerified?: boolean;
-  club?: any;
+  club?: unknown;
   volunteering?: {
     isVolunteer?: boolean;
     skills?: string[];
@@ -16,7 +16,7 @@ export interface UserProfileData {
     };
     notes?: string;
   };
-  memberships?: any[];
+  memberships?: unknown[];
 }
 
 

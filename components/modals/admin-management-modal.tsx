@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from 'react'
-import { apiClient, Admin, User } from '@/lib/api'
+import { apiClient, Admin, Club, User } from '@/lib/api'
 import { formatDisplayDate } from '@/lib/utils'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -217,10 +217,7 @@ export function AdminManagementModal({ clubId, clubName, trigger }: AdminManagem
     try {
       setAssigning(true)
       
-      const response = await apiClient.updateStaffForClub(clubId, admin._id, {
-        ...admin,
-        role: newRole
-      })
+      const response = await apiClient.updateStaffForClub(clubId, admin._id, { role: newRole })
       
       if (response.success) {
         toast.success(`${admin.name} has been assigned to this club!`)
@@ -349,7 +346,7 @@ export function AdminManagementModal({ clubId, clubName, trigger }: AdminManagem
                       <Label>Available Admins</Label>
                       <div className="max-h-60 overflow-y-auto border rounded-lg">
                                                  {searchResults.map((admin) => {
-                           const adminClubIds = (admin.clubs || []).map((c: any) => c?._id ?? c);
+                           const adminClubIds = (admin.clubs || []).map((c: Club | string) => (typeof c === "string" ? c : c?._id));
                            const isAlreadyInClub = adminClubIds.includes(clubId)
                            const isCurrentClubAdmin = admins.find(existingAdmin => existingAdmin._id === admin._id)
                           
@@ -368,9 +365,9 @@ export function AdminManagementModal({ clubId, clubName, trigger }: AdminManagem
                                       <Shield className="w-3 h-3 mr-1" />
                                       {admin.role === 'super_admin' ? 'Super Admin' : 'Admin'}
                                     </Badge>
-                                                                         {(admin.clubs || []).map((c: any) => (
-                                       <Badge key={String((c?._id ?? c) ?? '')} variant="outline" className="text-xs">
-                                         {typeof c === 'object' && c?.name ? c.name : c}
+                                                                         {(admin.clubs || []).map((c: Club | string) => (
+                                       <Badge key={typeof c === 'string' ? c : (c?._id ?? '')} variant="outline" className="text-xs">
+                                         {typeof c === 'string' ? c : c?.name}
                                        </Badge>
                                      ))}
                                   </div>

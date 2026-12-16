@@ -93,11 +93,10 @@ export function clubFeatureFlags(
 export function normalizeResolvedClubFeatures(
   raw: Partial<ResolvedClubFeatures> | null | undefined
 ): ResolvedClubFeatures | null {
-  const payload = (raw as any)?.data && !(raw as any).clubId
-    ? (raw as any).data
-    : raw
+  const wrapped = raw as { data?: Partial<ResolvedClubFeatures>; clubId?: string } | null | undefined
+  const payload = wrapped?.data && !wrapped.clubId ? wrapped.data : raw
   if (!payload || !payload.clubId) return null;
-  const target = payload as any;
+  const target = payload;
   return {
     clubId: String(target.clubId),
     features_schema_version: target.features_schema_version ?? 0,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ProtectedRoute } from '@/components/protected-route';
@@ -20,7 +20,7 @@ import {
   Plus, 
   Search, 
   FileText, 
-  Image, 
+  Image as ImageIcon, 
   Music, 
   Download, 
   Edit, 
@@ -51,7 +51,7 @@ interface ChantFormData {
 }
 
 export default function ChantsManagementPage() {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [chants, setChants] = useState<Chant[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -62,7 +62,9 @@ export default function ChantsManagementPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingChant, setEditingChant] = useState<Chant | null>(null);
   const [showStats, setShowStats] = useState(false);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<NonNullable<Awaited<ReturnType<typeof apiClient.getChantStats>>['data']> | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const fetchSeq = useRef(0);
   const [formData, setFormData] = useState<ChantFormData>({
     title: '',
     description: '',
@@ -78,6 +80,11 @@ export default function ChantsManagementPage() {
   const clubId = useRequiredClubId();
   const { config: clubFeatureConfig } = useClubFeatures(clubId ?? null);
 
+  // new filter => back to page 1 (otherwise an empty later page can be requested)
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedFileType, searchTerm]);
+
   useEffect(() => {
     if (clubId) {
       fetchChants();
@@ -87,16 +94,17 @@ export default function ChantsManagementPage() {
 
   const fetchChants = async () => {
     if (!clubId) return;
+    const seq = ++fetchSeq.current;
     
     try {
       setLoading(true);
-      const params: any = {
+      const params: NonNullable<Parameters<typeof apiClient.getChants>[1]> = {
         page: currentPage,
         limit: 10
       };
       
       if (selectedFileType !== 'all') {
-        params.fileType = selectedFileType;
+        params.fileType = selectedFileType as typeof params.fileType;
       }
       
       if (searchTerm) {
@@ -104,6 +112,7 @@ export default function ChantsManagementPage() {
       }
       
       const response = await apiClient.getChants(clubId, params);
+      if (seq !== fetchSeq.current) return; // a newer request superseded this one
       if (response.success && response.data && 'chants' in response.data && 'pagination' in response.data) {
         setChants(response.data.chants);
         setTotalPages(response.data.pagination.pages);
@@ -112,9 +121,9 @@ export default function ChantsManagementPage() {
       }
     } catch (error) {
       // // console.error('Error fetching chants:', error);
-      toast.error("Failed to fetch chants");
+      if (seq === fetchSeq.current) toast.error("Failed to fetch chants");
     } finally {
-      setLoading(false);
+      if (seq === fetchSeq.current) setLoading(false);
     }
   };
 
@@ -124,7 +133,7 @@ export default function ChantsManagementPage() {
     try {
       const response = await apiClient.getChantStats(clubId);
       if (response.success) {
-        setStats(response.data);
+        setStats(response.data ?? null);
       }
     } catch (error) {
       // // console.error('Error fetching stats:', error);
@@ -158,8 +167,8 @@ export default function ChantsManagementPage() {
       }
     }
     
-    // // console.log('🎵 Creating chant for club ID:', clubId);
-    
+    if (submitting) return;
+    setSubmitting(true);
     try {
       const tags = formData.tags ? formData.tags.split(',').map(tag => tag.trim()).filter(Boolean) : [];
       
@@ -187,6 +196,8 @@ export default function ChantsManagementPage() {
     } catch (error) {
       // // console.error('Error creating chant:', error);
       toast.error("Failed to create chant. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -205,6 +216,8 @@ export default function ChantsManagementPage() {
       }
     }
     
+    if (submitting) return;
+    setSubmitting(true);
     try {
       const tags = formData.tags ? formData.tags.split(',').map(tag => tag.trim()).filter(Boolean) : [];
       
@@ -232,6 +245,8 @@ export default function ChantsManagementPage() {
     } catch (error) {
       // // console.error('Error updating chant:', error);
       toast.error("Failed to save chant changes. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -286,7 +301,7 @@ export default function ChantsManagementPage() {
   const getFileTypeIcon = (fileType: string) => {
     switch (fileType) {
       case 'text': return <FileText className="w-4 h-4" />;
-      case 'image': return <Image className="w-4 h-4" />;
+      case 'image': return <ImageIcon className="w-4 h-4" />;
       case 'audio': return <Music className="w-4 h-4" />;
       case 'iframe': return <Globe className="w-4 h-4" />;
       default: return <FileText className="w-4 h-4" />;
@@ -301,7 +316,7 @@ export default function ChantsManagementPage() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
-  if (user?.role !== 'admin' && user?.role !== 'super_admin') {
+  if (!authLoading && user?.role !== 'admin' && user?.role !== 'super_admin') {
     return (
       <ProtectedRoute>
         <DashboardLayout>
@@ -472,6 +487,7 @@ export default function ChantsManagementPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditModal(chant)}
+                          aria-label={`Edit ${chant.title}`}
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
@@ -479,6 +495,7 @@ export default function ChantsManagementPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteChant(chant._id)}
+                          aria-label={`Delete ${chant.title}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
@@ -514,7 +531,7 @@ export default function ChantsManagementPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => window.open(chant.iframeUrl, '_blank')}
+                            onClick={() => validateUrl(chant.iframeUrl!) && window.open(chant.iframeUrl, '_blank', 'noopener,noreferrer')}
                           >
                             <Globe className="w-4 h-4 mr-2" />
                             Open in new tab
@@ -758,7 +775,7 @@ export default function ChantsManagementPage() {
                   <Button variant="outline" onClick={() => setShowCreateModal(false)}>
                     Cancel
                   </Button>
-                  <Button onClick={handleCreateChant} disabled={!formData.title}>
+                  <Button onClick={handleCreateChant} disabled={!formData.title.trim() || submitting}>
                     <Upload className="w-4 h-4 mr-2" />
                     Upload Chant
                   </Button>
@@ -768,7 +785,16 @@ export default function ChantsManagementPage() {
           </Dialog>
 
           {/* Edit Chant Modal */}
-          <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+          <Dialog
+            open={showEditModal}
+            onOpenChange={(open) => {
+              setShowEditModal(open);
+              if (!open) {
+                setEditingChant(null);
+                resetForm();
+              }
+            }}
+          >
             <DialogContent className="max-w-2xl">
               <DialogHeader>
                 <DialogTitle>Edit Chant</DialogTitle>

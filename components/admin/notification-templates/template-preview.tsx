@@ -1,5 +1,6 @@
 "use client";
 
+import QRCode from "react-qr-code";
 import React, { useDeferredValue, useMemo } from "react";
 import {
   CHANNEL_CHAR_LIMITS,
@@ -45,10 +46,8 @@ function highlightInvalidTokens(text: string): { text: string; tone: TextTone }[
 
 function HighlightedText({
   parts,
-  overflow,
 }: {
   parts: { text: string; tone: TextTone }[];
-  overflow?: string;
 }) {
   return (
     <>
@@ -68,11 +67,6 @@ function HighlightedText({
           {p.text}
         </span>
       ))}
-      {overflow && (
-        <span className="rounded-sm bg-red-500/30 ring-1 ring-inset ring-red-400/40">
-          {overflow}
-        </span>
-      )}
     </>
   );
 }
@@ -99,13 +93,7 @@ export function NotificationTemplatePreview({
   const subjectParts = highlightInvalidTokens(mappedSubject);
   const bodyParts = highlightInvalidTokens(mappedBody);
 
-  const subjectOverflow =
-    mappedSubject.length > subjectLimit
-      ? mappedSubject.slice(subjectLimit)
-      : "";
-  const bodyOverflow =
-    mappedBody.length > bodyLimit ? mappedBody.slice(bodyLimit) : "";
-
+  // parts already contain the full text; the over-limit banner below flags overflow
   const hasOverflow =
     mappedBody.length > bodyLimit ||
     (!!limits.subject && mappedSubject.length > subjectLimit);
@@ -237,10 +225,7 @@ export function NotificationTemplatePreview({
                     dark ? "text-zinc-100" : "text-zinc-900"
                   }`}
                 >
-                  <HighlightedText
-                    parts={subjectParts}
-                    overflow={subjectOverflow}
-                  />
+                  <HighlightedText parts={subjectParts} />
                 </p>
                 {/* Body — split on QR sentinel to render inline QR image */}
                 <div className={`text-[11px] leading-relaxed ${dark ? "text-zinc-400" : "text-zinc-600"}`}>
@@ -248,13 +233,9 @@ export function NotificationTemplatePreview({
                     <React.Fragment key={idx}>
                       {idx > 0 && (
                         <div className="my-2 flex flex-col items-center gap-0.5">
-                          <img
-                            src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=TKT-48291"
-                            alt="QR Code"
-                            width={64}
-                            height={64}
-                            className="rounded"
-                          />
+                          <div className="rounded bg-white p-1" role="img" aria-label="QR Code">
+                            <QRCode value="TKT-48291" size={56} />
+                          </div>
                           <span className={`text-[8px] ${dark ? "text-zinc-600" : "text-zinc-400"}`}>
                             Scan at venue entrance
                           </span>
@@ -262,10 +243,7 @@ export function NotificationTemplatePreview({
                       )}
                       {seg && (
                         <p className="whitespace-pre-wrap m-0">
-                          <HighlightedText
-                            parts={highlightInvalidTokens(seg)}
-                            overflow={idx === arr.length - 1 ? bodyOverflow : ""}
-                          />
+                          <HighlightedText parts={highlightInvalidTokens(seg)} />
                         </p>
                       )}
                     </React.Fragment>
@@ -345,7 +323,7 @@ export function NotificationTemplatePreview({
                     dark ? "text-zinc-400" : "text-zinc-600"
                   }`}
                 >
-                  <HighlightedText parts={bodyParts} overflow={bodyOverflow} />
+                  <HighlightedText parts={bodyParts} />
                 </p>
               </div>
             </div>

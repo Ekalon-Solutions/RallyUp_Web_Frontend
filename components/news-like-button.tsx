@@ -38,6 +38,7 @@ export function NewsLikeButton({
         setIsLiked(Boolean(response.data.isLiked ?? response.data.liked))
       }
     } catch (error) {
+      console.error("Failed to check like status", error)
     }
   }, [newsId])
 

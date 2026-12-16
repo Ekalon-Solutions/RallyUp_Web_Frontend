@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ShieldCheck, ShieldAlert, AlertTriangle, UserCheck } from "lucide-react"
 import { toast } from "sonner"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
@@ -37,8 +37,9 @@ function renderRiskBadge(riskLevel: string) {
     case "medium":
       return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-0 font-medium">Medium</Badge>
     case "low":
-    default:
       return <Badge variant="outline" className="text-muted-foreground font-normal">Low</Badge>
+    default:
+      return <Badge variant="outline" className="text-muted-foreground font-normal">Unknown</Badge>
   }
 }
 
@@ -103,8 +104,11 @@ export default function AdminAuditLogReportPage() {
 
   // ── Fetch Report Data ───────────────────────────────────────────────────────
 
+  const requestSeq = useRef(0)
+
   const fetchReport = useCallback(async () => {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
+    const seq = ++requestSeq.current
     setLoading(true)
     try {
       const queryParams = buildReportQueryParams({
@@ -127,6 +131,7 @@ export default function AdminAuditLogReportPage() {
       }
 
       const res = await apiClient.getAdminAuditLogReport(queryParams)
+      if (seq !== requestSeq.current) return
       if (res.success && res.data) {
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
         setData(rawRows)
@@ -156,10 +161,11 @@ export default function AdminAuditLogReportPage() {
         setData([])
       }
     } catch {
+      if (seq !== requestSeq.current) return
       toast.error("Error loading admin audit log report")
       setData([])
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }, [clubId, selectedClubId, isSystemOwner, page, sort, filters, auth.authorized])
 
@@ -234,7 +240,7 @@ export default function AdminAuditLogReportPage() {
       header: "Timestamp",
       accessor: (row) => (
         <span className="font-mono text-xs">
-          {row.timestamp ? row.timestamp.replace("T", " ").slice(0, 19) : "—"}
+          {row.timestamp ? row.timestamp.replace("T", " ").slice(0, 19) + " UTC" : "—"}
         </span>
       ),
       sortable: true,
@@ -375,12 +381,13 @@ export default function AdminAuditLogReportPage() {
               <Label className="text-xs text-muted-foreground">Actor Type</Label>
               <Select
                 value={filters.extras?.actorType || "all"}
-                onValueChange={(val) =>
+                onValueChange={(val) => {
+                  setPage(1)
                   setFilters((prev) => ({
                     ...prev,
                     extras: { ...prev.extras, actorType: val },
                   }))
-                }
+                }}
               >
                 <SelectTrigger className="w-36">
                   <SelectValue placeholder="All Actors" />
@@ -401,12 +408,13 @@ export default function AdminAuditLogReportPage() {
               <Label className="text-xs text-muted-foreground">Risk Level</Label>
               <Select
                 value={filters.extras?.riskLevel || "all"}
-                onValueChange={(val) =>
+                onValueChange={(val) => {
+                  setPage(1)
                   setFilters((prev) => ({
                     ...prev,
                     extras: { ...prev.extras, riskLevel: val },
                   }))
-                }
+                }}
               >
                 <SelectTrigger className="w-36">
                   <SelectValue placeholder="All Risk Levels" />
@@ -428,12 +436,13 @@ export default function AdminAuditLogReportPage() {
                 <Label className="text-xs text-muted-foreground">Action Type</Label>
                 <Select
                   value={filters.extras?.action || "all"}
-                  onValueChange={(val) =>
+                  onValueChange={(val) => {
+                    setPage(1)
                     setFilters((prev) => ({
                       ...prev,
                       extras: { ...prev.extras, action: val },
                     }))
-                  }
+                  }}
                 >
                   <SelectTrigger className="w-full sm:w-44">
                     <SelectValue placeholder="All Actions" />

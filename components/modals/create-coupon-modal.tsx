@@ -82,8 +82,8 @@ export function CreateCouponModal({ isOpen, onClose, onSuccess, editCoupon, club
           discountType: editCoupon.discountType,
           discountValue: editCoupon.discountValue.toString(),
           maxUsage: editCoupon.maxUsage.toString(),
-          startTime: editCoupon.startTime.slice(0, 16),
-          endTime: editCoupon.endTime.slice(0, 16),
+          startTime: toDatetimeLocalString(new Date(editCoupon.startTime)),
+          endTime: toDatetimeLocalString(new Date(editCoupon.endTime)),
           eligibility: editCoupon.eligibility,
           membershipPlanId: typeof editCoupon.membershipPlan === "string"
             ? editCoupon.membershipPlan
@@ -124,10 +124,11 @@ export function CreateCouponModal({ isOpen, onClose, onSuccess, editCoupon, club
       return
     }
     let cancelled = false
-    apiClient.getMembershipPlans(clubId).then((res: any) => {
+    apiClient.getMembershipPlans(clubId).then((resp) => {
+      const res = resp as { data?: { _id: string; name: string; isActive?: boolean }[] | { data?: { _id: string; name: string; isActive?: boolean }[] } }
       if (cancelled) return
-      const list = Array.isArray(res?.data) ? res.data : (res?.data?.data || [])
-      setPlans(list.filter((plan: { isActive?: boolean }) => plan.isActive !== false))
+      const list = (Array.isArray(res?.data) ? res.data : (res?.data?.data || [])) as { _id: string; name: string; isActive?: boolean }[]
+      setPlans(list.filter((plan) => plan.isActive !== false))
     }).catch(() => {
       if (!cancelled) setPlans([])
     })
@@ -200,7 +201,7 @@ export function CreateCouponModal({ isOpen, onClose, onSuccess, editCoupon, club
     }
 
     // Max usage validation
-    if (!formData.maxUsage || parseInt(formData.maxUsage) < 1) {
+    if (!formData.maxUsage || parseInt(formData.maxUsage, 10) < 1) {
       newErrors.maxUsage = "Max usage must be at least 1"
     }
 
@@ -247,7 +248,7 @@ export function CreateCouponModal({ isOpen, onClose, onSuccess, editCoupon, club
         code: formData.code.toUpperCase().trim(),
         discountType: formData.discountType,
         discountValue: parseFloat(formData.discountValue),
-        maxUsage: parseInt(formData.maxUsage),
+        maxUsage: parseInt(formData.maxUsage, 10),
         startTime: new Date(formData.startTime).toISOString(),
         endTime: new Date(formData.endTime).toISOString(),
         eligibility: formData.eligibility,

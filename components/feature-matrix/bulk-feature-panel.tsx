@@ -50,7 +50,7 @@ export function BulkFeaturePanel({
         )
         onApplied()
       } else {
-        toast.error((res as any).message || "Bulk tier update failed")
+        toast.error((res as { message?: string }).message || "Bulk tier update failed")
       }
     } catch {
       toast.error("Bulk tier update failed")
@@ -64,16 +64,22 @@ export function BulkFeaturePanel({
     setApplyingFeature(true)
     const targetEnabled = featureAction === "enable"
     try {
-      const results = await Promise.allSettled(
-        selectedIds.map((clubId) =>
-          apiClient.patchClubFeatures(clubId, {
-            updates: { [featureKey]: { enabled: targetEnabled } },
-            reasonCode: "bulk_feature_matrix",
-          })
+      // Small batches so hundreds of selected clubs don't fire hundreds of PATCHes at once.
+      const results: PromiseSettledResult<{ success?: boolean }>[] = []
+      for (let i = 0; i < selectedIds.length; i += 5) {
+        results.push(
+          ...(await Promise.allSettled(
+            selectedIds.slice(i, i + 5).map((clubId) =>
+              apiClient.patchClubFeatures(clubId, {
+                updates: { [featureKey]: { enabled: targetEnabled } },
+                reasonCode: "bulk_feature_matrix",
+              })
+            )
+          ))
         )
-      )
+      }
       const succeeded = results.filter(
-        (r) => r.status === "fulfilled" && (r as PromiseFulfilledResult<any>).value?.success
+        (r) => r.status === "fulfilled" && (r as PromiseFulfilledResult<{ success?: boolean }>).value?.success
       ).length
       const failed = results.length - succeeded
       if (succeeded > 0) {

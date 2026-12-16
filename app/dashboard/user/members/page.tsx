@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { apiClient } from '@/lib/api'
 import { formatDisplayDate } from '@/lib/utils'
@@ -62,12 +62,19 @@ export default function ClubMembersPage() {
     pages: 0
   })
   const [metadata, setMetadata] = useState({ total: 0, active: 0, verified: 0, thisMonth: 0 })
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const requestSeq = useRef(0)
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 300)
+    return () => clearTimeout(t)
+  }, [searchTerm])
 
   useEffect(() => {
     if (user) {
       fetchClubMembers()
     }
-  }, [currentPage, searchTerm, planFilter, user, clubId])
+  }, [currentPage, debouncedSearch, planFilter, user, clubId])
 
   useEffect(() => {
     if (!clubId) {
@@ -75,9 +82,9 @@ export default function ClubMembersPage() {
       setPlanFilter('all')
       return
     }
-    apiClient.getMembershipPlans(clubId).then((res: any) => {
+    apiClient.getMembershipPlans(clubId).then((res: { success?: boolean; data?: unknown }) => {
       const list = (res.success && res.data)
-        ? (Array.isArray(res.data) ? res.data : res.data?.data ?? [])
+        ? (Array.isArray(res.data) ? res.data : (res.data as { data?: unknown[] }).data ?? [])
         : []
       setFilterPlans((list as Array<{ _id: string; name: string; isActive?: boolean }>).filter((p) => p?._id && p?.name))
     }).catch(() => {
@@ -86,6 +93,7 @@ export default function ClubMembersPage() {
   }, [clubId])
 
   const fetchClubMembers = async () => {
+    const seq = ++requestSeq.current
     try {
       setLoading(true)
       if (!clubId) {
@@ -97,14 +105,14 @@ export default function ClubMembersPage() {
       }
 
       const response = await apiClient.getClubMemberDirectory({
-        search: searchTerm || undefined,
+        search: debouncedSearch || undefined,
         page: currentPage,
         limit: 20,
         membershipPlanId: planFilter === 'all' ? undefined : planFilter,
         clubId
       })
 
-      // console.log('API response:', response)
+      if (seq !== requestSeq.current) return // newer request superseded this one
       if (response.success && response.data) {
         const nextMembers = (response.data.members as ClubMember[]) || []
         const nextPagination = response.data.pagination
@@ -129,9 +137,9 @@ export default function ClubMembersPage() {
         toast.error(response.error || 'Failed to load club members')
       }
     } catch (error) {
-      toast.error('Error loading club members')
+      if (seq === requestSeq.current) toast.error('Error loading club members')
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }
 
@@ -214,10 +222,7 @@ export default function ClubMembersPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-purple-600">
-                  {members.filter(m => {
-                    if (!m.membershipExpiry) return false
-                    return new Date(m.membershipExpiry) > new Date()
-                  }).length}
+                  {metadata.active}
                 </div>
               </CardContent>
             </Card>

@@ -46,7 +46,7 @@ import { toast } from "sonner"
 import { getApiUrl, API_ENDPOINTS } from "@/lib/config"
 import { calculateTransactionFees } from "@/lib/transactionFees"
 import { PaymentSimulationModal } from "@/components/modals/payment-simulation-modal"
-import { JoinMembershipModal, extractClubTeamId, isClubMemberIdMandatory } from "@/components/modals/join-membership-modal"
+import { JoinMembershipModal } from "@/components/modals/join-membership-modal"
 import {
   inputPropsForFieldType,
   validateFieldValue,
@@ -127,10 +127,6 @@ interface AppliedMembershipCoupon {
   discount: number
 }
 
-const TSHIRT_FIELD_CLUB_NAME_MATCH = "arsenal hyderabad"
-const TSHIRT_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "3XL"]
-const TSHIRT_COLOR_OPTIONS = ["Red", "White"]
-
 const EMPTY_REGISTRATION = {
   username: "",
   first_name: "",
@@ -150,8 +146,6 @@ const EMPTY_REGISTRATION = {
   id_proof_type: "Aadhar",
   id_proof_number: "",
   name: "",
-  tshirtSize: "",
-  tshirtColor: "",
   club_member_id: "",
 }
 
@@ -160,7 +154,6 @@ function ClubsPageContent() {
   const [filteredClubs, setFilteredClubs] = useState<Club[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedClub, setSelectedClub] = useState<Club | null>(null)
-  const [clubTeamId, setClubTeamId] = useState<string>("")
   const [selectedPlan, setSelectedPlan] = useState<MembershipPlan | null>(null)
   const [showRegistrationDialog, setShowRegistrationDialog] = useState(false)
   const [showMembershipDialog, setShowMembershipDialog] = useState(false)
@@ -199,7 +192,6 @@ function ClubsPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, isAuthenticated } = useAuth()
-  const showTshirtFields = (selectedClub?.name ?? "").toLowerCase().includes(TSHIRT_FIELD_CLUB_NAME_MATCH)
 
   useEffect(() => {
     const initialSearch = searchParams?.get?.('search') || ''
@@ -215,7 +207,7 @@ function ClubsPageContent() {
     try {
       const raw = typeof window !== "undefined" ? sessionStorage.getItem("clubs_pending_join") : null
       if (raw) pending = JSON.parse(raw) as { clubId: string; membershipPlanId: string }
-    } catch (_) { }
+    } catch (e) { console.warn("Pending club join storage failed", e) }
     if (!token || !pending) return
 
     sessionStorage.removeItem("clubs_pending_join")
@@ -240,7 +232,8 @@ function ClubsPageContent() {
         } else {
           toast.error(data.message || "Failed to join club.")
         }
-      } catch (_) {
+      } catch (e) {
+        console.error("Club join failed", e)
         toast.error("Failed to complete club join.")
       }
     }
@@ -258,28 +251,6 @@ function ClubsPageContent() {
   useEffect(() => {
     filterClubs()
   }, [clubs, searchTerm, statusFilter, priceFilter])
-
-  useEffect(() => {
-    if (!selectedClub?._id) {
-      setClubTeamId("")
-      return
-    }
-    const fromClub = extractClubTeamId(selectedClub)
-    if (fromClub) {
-      setClubTeamId(fromClub)
-      return
-    }
-    let cancelled = false
-    apiClient.getClubSettings(selectedClub._id, true).then((res: any) => {
-      if (cancelled) return
-      setClubTeamId(extractClubTeamId(res?.data?.data || res?.data || res))
-    }).catch(() => {
-      if (!cancelled) setClubTeamId("")
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [selectedClub])
 
   useEffect(() => {
     const digits = referralPhone.replace(/\D/g, "")
@@ -579,12 +550,6 @@ function ClubsPageContent() {
   const handleRegistration = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedClub || !selectedPlan) return
-    const isMandatory = isClubMemberIdMandatory(clubTeamId)
-    if (isMandatory && !registrationData.club_member_id?.trim()) {
-      toast.error(`Club Membership ID is required for ${selectedClub?.name}`)
-      return
-    }
-
     const phoneError = validatePhoneNumber(registrationData.phoneNumber)
     setRegistrationErrors({ phoneNumber: phoneError })
     if (phoneError) {
@@ -628,7 +593,7 @@ function ClubsPageContent() {
               "clubs_pending_join",
               JSON.stringify({ clubId: selectedClub._id, membershipPlanId: selectedPlan._id })
             )
-          } catch (_) { }
+          } catch (e) { console.warn("Pending club join storage failed", e) }
           router.push("/?redirect=/clubs")
           return
         }
@@ -667,7 +632,7 @@ function ClubsPageContent() {
             selectedPlan._id,
             undefined,
             getValidReferralPhone(),
-            { tshirtSize: registrationData.tshirtSize, tshirtColor: registrationData.tshirtColor },
+            undefined,
             appliedCoupon?.code,
             registrationData.club_member_id?.trim() || undefined,
             customFieldValues,
@@ -748,7 +713,7 @@ function ClubsPageContent() {
                   "clubs_pending_join",
                   JSON.stringify({ clubId: selectedClub._id, membershipPlanId: selectedPlan._id })
                 )
-              } catch (_) { }
+              } catch (e) { console.warn("Pending club join storage failed", e) }
               router.push("/?redirect=/clubs")
             } else {
               toast.error(checkData.message || "This membership plan is no longer available for this club.")
@@ -884,6 +849,7 @@ function ClubsPageContent() {
   return (
     <div className="min-h-screen bg-white public-theme overflow-x-hidden">
       <SiteNavbar brandName="Wingman Pro" />
+      <main>
       <div className="relative overflow-hidden bg-primary py-14 sm:py-20 md:py-32">
         <div className="absolute inset-0 bg-black/10"></div>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(255,255,255,0.1),transparent_50%)]"></div>
@@ -916,7 +882,7 @@ function ClubsPageContent() {
 
             <div className="flex flex-wrap gap-3 sm:gap-4 w-full lg:w-auto">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
+                <SelectTrigger aria-label="Filter by status" className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
                   <Filter className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -928,7 +894,7 @@ function ClubsPageContent() {
               </Select>
 
               <Select value={priceFilter} onValueChange={setPriceFilter}>
-                <SelectTrigger className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
+                <SelectTrigger aria-label="Filter by price" className="w-full min-[420px]:flex-1 sm:flex-none sm:w-44 h-12 sm:h-14 border-2 rounded-2xl font-bold">
                   <Tag className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Price" />
                 </SelectTrigger>
@@ -1719,25 +1685,6 @@ function ClubsPageContent() {
                   />
                 </div>
 
-                {showTshirtFields && (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="tshirtSize">Choose T-Shirt Size</Label>
-                      <select id="tshirtSize" value={registrationData.tshirtSize} onChange={(e) => setRegistrationData({ ...registrationData, tshirtSize: e.target.value })} required className="w-full h-12 rounded-md border border-input bg-background px-3 text-foreground">
-                        <option value="">Select size</option>
-                        {TSHIRT_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
-                      </select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="tshirtColor">Choose T-Shirt Colour</Label>
-                      <select id="tshirtColor" value={registrationData.tshirtColor} onChange={(e) => setRegistrationData({ ...registrationData, tshirtColor: e.target.value })} required className="w-full h-12 rounded-md border border-input bg-background px-3 text-foreground">
-                        <option value="">Select colour</option>
-                        {TSHIRT_COLOR_OPTIONS.map((color) => <option key={color} value={color}>{color}</option>)}
-                      </select>
-                    </div>
-                  </>
-                )}
-
                 <div className="sm:col-span-2 grid grid-cols-1 min-[420px]:grid-cols-[7rem_1fr] gap-3">
                   <div className="space-y-2">
                     <Label htmlFor="countryCode">Country Code</Label>
@@ -1871,14 +1818,13 @@ function ClubsPageContent() {
 
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="page_club_member_id">
-                    Club Membership ID{isClubMemberIdMandatory(clubTeamId) ? " *" : <span className="text-muted-foreground text-xs ml-1">(Optional)</span>}
+                    Club Membership ID<span className="text-muted-foreground text-xs ml-1">(Optional)</span>
                   </Label>
                   <Input
                     id="page_club_member_id"
                     value={registrationData.club_member_id}
                     onChange={(e) => setRegistrationData({ ...registrationData, club_member_id: e.target.value })}
-                    placeholder={isClubMemberIdMandatory(clubTeamId) ? "Arsenal Membership No. (Digital or Red)" : "Optional — as registered on official site"}
-                    required={isClubMemberIdMandatory(clubTeamId)}
+                    placeholder="Optional — as registered on official site"
                     className="h-12"
                   />
                 </div>
@@ -2107,7 +2053,7 @@ function ClubsPageContent() {
                 selectedPlan?._id || "",
                 razorpayOrderId,
                 pendingReferralPhone,
-                { tshirtSize: pendingRegistrationData?.tshirtSize, tshirtColor: pendingRegistrationData?.tshirtColor },
+                undefined,
                 pendingOrder.couponCode,
                 pendingRegistrationData?.club_member_id?.trim() || undefined,
               )
@@ -2118,6 +2064,7 @@ function ClubsPageContent() {
         )
       })()}
 
+      </main>
       <SiteFooter brandName="Wingman Pro" />
     </div>
   )

@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { ProtectedRoute } from "@/components/protected-route"
 import { Building2, Loader2 } from "lucide-react"
 import { apiClient } from "@/lib/api"
+import { asLooseUser, type LooseClub } from "@/lib/loose-user"
 
 interface Club {
   _id: string
@@ -31,7 +32,7 @@ export default function SplashPage() {
     const loadClubs = async () => {
       try {
         setIsLoading(true)
-        const userAny = user as any
+        const userAny = asLooseUser(user)
         let memberships = userAny.memberships || []
         const isAdmin = userAny.role === 'admin' || userAny.role === 'super_admin'
         const isVendor = userAny.role === 'vendor' || userAny.isVendor
@@ -54,14 +55,14 @@ export default function SplashPage() {
         if (isAdmin) {
           const profileRes = await apiClient.adminProfile()
           if (profileRes?.success && profileRes?.data) {
-            const profile = profileRes.data as any
+            const profile = profileRes.data as { clubs?: (LooseClub | string)[] }
             const profileClubs = Array.isArray(profile.clubs) ? profile.clubs : []
             const uniqueClubIds = new Set<string>()
             const clubsList: Club[] = []
 
-            profileClubs.forEach((clubRef: any) => {
-              const club = typeof clubRef === 'object' ? clubRef : { _id: clubRef }
-              const clubId = (club._id || club)?.toString?.() || (club._id || club)
+            profileClubs.forEach((clubRef) => {
+              const club: LooseClub = typeof clubRef === 'object' ? clubRef : { _id: clubRef }
+              const clubId = String(club._id ?? '')
               if (clubId && !uniqueClubIds.has(clubId)) {
                 uniqueClubIds.add(clubId)
                 clubsList.push({
@@ -87,6 +88,7 @@ export default function SplashPage() {
                       }
                     }
                   } catch (error) {
+                    console.warn('Failed to load club settings logo', error)
                   }
                   return club
                 })
@@ -106,19 +108,21 @@ export default function SplashPage() {
           }
         }
 
-        const activeMemberships = memberships.filter((m: any) => m.status === 'active')
+        const activeMemberships = memberships.filter((m) => m.status === 'active')
         const uniqueClubIds = new Set<string>()
         const clubsList: Club[] = []
 
-        activeMemberships.forEach((membership: any) => {
-          const clubId = membership.club_id?._id || membership.club_id
+        activeMemberships.forEach((membership) => {
+          const ref = membership.club_id
+          const club: LooseClub = typeof ref === 'object' && ref ? ref : { _id: ref }
+          const clubId = club._id
           if (clubId && !uniqueClubIds.has(clubId)) {
             uniqueClubIds.add(clubId)
             clubsList.push({
               _id: clubId,
-              name: membership.club_id?.name || 'Unknown Club',
-              logo: membership.club_id?.logo,
-              description: membership.club_id?.description,
+              name: club.name || 'Unknown Club',
+              logo: club.logo,
+              description: club.description,
               settingsLogo: undefined
             })
           }
@@ -126,9 +130,9 @@ export default function SplashPage() {
 
         if (isAdmin) {
           const adminClubs = Array.isArray(userAny.clubs) ? userAny.clubs : (userAny.club ? [userAny.club] : [])
-          adminClubs.forEach((clubRef: any) => {
-            const club = typeof clubRef === 'object' ? clubRef : { _id: clubRef }
-            const clubId = (club._id || club)?.toString?.() || (club._id || club)
+          adminClubs.forEach((clubRef) => {
+            const club: LooseClub = typeof clubRef === 'object' ? clubRef : { _id: clubRef }
+            const clubId = String(club._id ?? '')
             if (clubId && !uniqueClubIds.has(clubId)) {
               uniqueClubIds.add(clubId)
               clubsList.push({
@@ -154,6 +158,7 @@ export default function SplashPage() {
                 }
               }
             } catch (error) {
+              console.warn('Failed to load club settings logo', error)
             }
             return club
           })
@@ -166,7 +171,7 @@ export default function SplashPage() {
           return
         }
 
-        if (clubsList.length === 1 && !activeClubId && !isAdmin) {
+        if (clubsList.length === 1 && !isAdmin && !clubsList.some(c => c._id === activeClubId)) {
           setActiveClubId(clubsList[0]._id)
           router.push('/dashboard')
           return

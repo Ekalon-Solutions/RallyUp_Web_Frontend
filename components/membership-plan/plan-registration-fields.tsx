@@ -15,7 +15,6 @@ import {
   type PlanAttributeKey,
   type PlanAttributes,
 } from "@/lib/membershipPlanConfig"
-const CLUB_MEMBER_ID_MANDATORY_TEAM_ID = "133604"
 
 export type RegistrationFieldValues = {
   username: string
@@ -43,7 +42,6 @@ type Props = {
   onChange: (patch: Partial<RegistrationFieldValues>) => void
   customFieldValues: Record<string, string>
   onCustomChange: (label: string, value: string) => void
-  clubTeamId?: string
   phoneError?: string
   isDashboard?: boolean
   variant?: "themed" | "plain"
@@ -63,7 +61,6 @@ export function PlanRegistrationFields({
   onChange,
   customFieldValues,
   onCustomChange,
-  clubTeamId,
   phoneError,
   isDashboard = false,
   variant = "themed",
@@ -71,11 +68,7 @@ export function PlanRegistrationFields({
   profile = null,
 }: Props) {
   const attrs = hydratePlanAttributes(attributes)
-  const clubMandates = String(clubTeamId ?? "").trim() === CLUB_MEMBER_ID_MANDATORY_TEAM_ID
-  const show = (key: PlanAttributeKey) =>
-    key === "club_member_id" && clubMandates
-      ? true
-      : attributeVisibleForCheckout(attrs, key, profile, existingMember)
+  const show = (key: PlanAttributeKey) => attributeVisibleForCheckout(attrs, key, profile, existingMember)
   const required = (key: PlanAttributeKey) => isAttributeMandatory(attrs, key)
   const idProofTypes = attrs.idProofTypes
   const selectedIdProof = idProofTypes.find((t) => idProofLabelsMatch(t.label, values.id_proof_type))
@@ -159,12 +152,13 @@ export function PlanRegistrationFields({
       return textField("date_of_birth", label, { required: req, type: "date" })
     }
 
+    // TEMPORARY BYPASS: ID proof optional, unvalidated.
     if (key === "id_proof") {
       return (
         <div key="id_proof" className="contents">
           <div className="space-y-2">
             <Label htmlFor="id_proof_type" className={labelCls}>
-              ID Proof Type{star(req)}
+              ID Proof Type{star(false)}
             </Label>
             <select
               id="id_proof_type"
@@ -174,7 +168,7 @@ export function PlanRegistrationFields({
                   : idProofTypes[0]?.label ?? ""
               }
               onChange={(e) => onChange({ id_proof_type: e.target.value })}
-              required={req}
+              required={false}
               className={cn(
                 "w-full h-12 px-3",
                 plain
@@ -194,19 +188,14 @@ export function PlanRegistrationFields({
           </div>
           <div className="space-y-2">
             <Label htmlFor="id_proof_number" className={labelCls}>
-              ID Proof Number{star(req)}
+              ID Proof Number{star(false)}
             </Label>
             <Input
               id="id_proof_number"
-              {...(selectedIdProof ? inputPropsForFieldType(selectedIdProof.format) : { type: "text" as const })}
-              maxLength={
-                selectedIdProof && !isDateFieldType(selectedIdProof.format)
-                  ? selectedIdProof.maxLength
-                  : undefined
-              }
-              value={values.id_proof_number}
+              type="text"
+                            value={values.id_proof_number}
               onChange={(e) => onChange({ id_proof_number: e.target.value })}
-              required={req}
+              required={false}
               className={inputCls}
             />
           </div>
@@ -215,8 +204,8 @@ export function PlanRegistrationFields({
     }
 
     if (key === "club_member_id") {
-      if (!show("club_member_id") && !clubMandates) return null
-      const isMandatory = clubMandates || req
+      if (!show("club_member_id")) return null
+      const isMandatory = req
       return (
         <div key={key} className="space-y-2 sm:col-span-2">
           <Label htmlFor="club_member_id" className={labelCls}>
@@ -228,11 +217,7 @@ export function PlanRegistrationFields({
             value={values.club_member_id}
             onChange={(e) => onChange({ club_member_id: e.target.value })}
             required={isMandatory}
-            placeholder={
-              clubMandates
-                ? "Arsenal Membership No. (Digital or Red)"
-                : "Optional — as registered on official site"
-            }
+            placeholder="Optional — as registered on official site"
             className={inputCls}
           />
         </div>

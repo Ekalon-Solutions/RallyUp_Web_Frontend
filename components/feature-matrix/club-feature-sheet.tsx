@@ -242,7 +242,8 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
         ...(state.billing_status !== club.billing_status && { billing_status: state.billing_status }),
         ...((state.platformFeePercent ?? 5) !== (club.platformFeePercent ?? 5) && { platformFeePercent: state.platformFeePercent }),
         ...((state.maxMembers ?? 1000) !== (club.maxMembers ?? 1000) && { maxMembers: state.maxMembers }),
-        feature_constraints: state.constraints,
+        // Only send limits that actually changed, so a save never rewrites them as a side effect.
+        ...(diff.constraints && { feature_constraints: state.constraints }),
         reasonCode: "service_matrix_edit",
       })
 
@@ -250,7 +251,7 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
         toast.success(`Saved changes for ${club.name}`)
         onSaved()
       } else {
-        toast.error((res as any).message || "Save failed")
+        toast.error((res as { message?: string }).message || "Save failed")
       }
     } catch (e: unknown) {
       toast.error("Failed to save club feature settings. Please try again.")
@@ -308,7 +309,7 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
               </div>
               <div className="text-right shrink-0 pl-2">
                 <p className="text-sm font-mono font-semibold leading-none">
-                  ₹{club?.estimated_monthly_usd ?? 0}
+                  ${club?.estimated_monthly_usd ?? 0}
                   <span className="text-[10px] text-muted-foreground font-normal">/mo</span>
                 </p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -384,7 +385,7 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
                             value={state.platformFeePercent}
                             onChange={(e) => {
                               const v = parseFloat(e.target.value)
-                              setState((s) => s ? { ...s, platformFeePercent: isNaN(v) ? 0 : Math.round(v * 100) / 100 } : s)
+                              setState((s) => s ? { ...s, platformFeePercent: isNaN(v) ? 0 : Math.min(100, Math.max(0, Math.round(v * 100) / 100)) } : s)
                             }}
                           />
                           <span className="text-xs text-muted-foreground">%</span>

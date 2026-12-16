@@ -107,7 +107,7 @@ export function DesignSettingsTab() {
       
       if (response.success && response.data) {
         const actualData = response.data.data || response.data
-        const designSettings = actualData.designSettings || {
+        const defaults: DesignSettings = {
           primaryColor: "#3b82f6",
           secondaryColor: "#8b5cf6",
           fontFamily: "Inter",
@@ -121,7 +121,9 @@ export function DesignSettingsTab() {
             youtube: ""
           }
         }
-        setSettings(designSettings)
+        const stored = actualData.designSettings || {}
+        // Merge over defaults so documents missing socialMedia/motto don't crash rendering.
+        setSettings({ ...defaults, ...stored, socialMedia: { ...defaults.socialMedia, ...(stored.socialMedia || {}) } })
       }
     } catch (error) {
       toast.error("Failed to load design settings")
@@ -133,7 +135,7 @@ export function DesignSettingsTab() {
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      if (!file.type.startsWith('image/')) {
+      if (!['image/png', 'image/jpeg'].includes(file.type)) {
         toast.error("Please upload an image file (JPG, PNG)")
         return
       }
@@ -157,6 +159,14 @@ export function DesignSettingsTab() {
   const handleSave = async () => {
     if (!clubId) {
       toast.error("Club ID not found")
+      return
+    }
+
+    const badLink = Object.values(settings.socialMedia).find(
+      (v) => v && !/^https?:\/\//i.test(v.trim())
+    )
+    if (badLink) {
+      toast.error("Social media links must start with http:// or https://")
       return
     }
 
@@ -267,7 +277,7 @@ export function DesignSettingsTab() {
           <div className="space-y-2">
             <Label htmlFor="fontFamily">Font Family</Label>
             <Select
-              value={FONT_OPTIONS.includes(settings.fontFamily as any) ? settings.fontFamily : "Inter"}
+              value={(FONT_OPTIONS as readonly string[]).includes(settings.fontFamily) ? settings.fontFamily : "Inter"}
               onValueChange={(value) => setSettings({ ...settings, fontFamily: value })}
             >
               <SelectTrigger id="fontFamily" className="font-medium">

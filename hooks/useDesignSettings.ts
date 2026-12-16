@@ -56,7 +56,7 @@ function getContrastingForeground(lightness: number): string {
   return lightness > 50 ? '0 0% 9%' : '0 0% 98%'
 }
 
-export function useDesignSettings(clubId?: string, providedSettings?: any) {
+export function useDesignSettings(clubId?: string, providedSettings?: unknown) {
   const { settings: fetchedSettings } = useClubSettings(providedSettings === undefined ? clubId : undefined)
   const settings = providedSettings === undefined ? fetchedSettings : providedSettings
 
@@ -64,7 +64,7 @@ export function useDesignSettings(clubId?: string, providedSettings?: any) {
     if (typeof document === 'undefined') return
 
     if (settings) {
-      const actualData = (settings as any).data || settings
+      const actualData = (settings as { data?: Record<string, any> }).data || (settings as Record<string, any>)
       const designSettings = actualData.designSettings
 
       if (designSettings) {

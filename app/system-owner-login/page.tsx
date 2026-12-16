@@ -226,16 +226,16 @@ export default function SystemOwnerLoginPage() {
                   </div>
                 )}
 
-                <Link href="/" className="block">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full border-slate-700 bg-slate-800 text-white hover:bg-slate-700"
-                  >
+                <Button
+                  asChild
+                  variant="outline"
+                  className="w-full border-slate-700 bg-slate-800 text-white hover:bg-slate-700"
+                >
+                  <Link href="/">
                     <ArrowLeft className="mr-2 w-4 h-4" />
                     Back to home
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           </div>

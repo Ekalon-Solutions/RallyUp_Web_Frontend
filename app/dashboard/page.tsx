@@ -14,6 +14,8 @@ import { LatestNewsWidget } from "@/components/latest-news-widget"
 import { apiClient } from "@/lib/api"
 import { useClubSettings } from "@/hooks/useClubSettings"
 
+import { idOf } from '@/lib/caught-error'
+import type { LooseUser, LooseMembership } from '@/lib/caught-error'
 interface DashboardStats {
   totalMembers: number
   activeMembers: number
@@ -31,7 +33,7 @@ export default function DashboardPage() {
   const [cronLoading, setCronLoading] = useState(false)
 
   useEffect(() => {
-    if ((user as any)?.role === 'guest') {
+    if ((user as LooseUser)?.role === 'guest') {
       window.location.href = "/clubs"
       return
     }
@@ -70,15 +72,15 @@ export default function DashboardPage() {
 
     const resolveClubId = () => {
       if (!user || user.role === 'system_owner') return undefined
-      const userAny = user as any
+      const userAny = user as LooseUser
 
       if (activeClubId) return activeClubId
 
       if (userAny?.club?._id) return userAny.club._id
       if (userAny?.club && typeof userAny.club === 'string') return userAny.club
 
-      const firstMembership = userAny?.memberships?.find((m: any) => m.status === 'active')
-      return firstMembership?.club_id?._id || firstMembership?.club_id
+      const firstMembership = userAny?.memberships?.find((m: LooseMembership) => m.status === 'active')
+      return idOf(firstMembership?.club_id)
     }
 
     const fetchDashboardStats = async () => {
@@ -122,7 +124,7 @@ export default function DashboardPage() {
               if (event.registrations && Array.isArray(event.registrations)) {
                 event.registrations.forEach((reg: any) => {
                   if (reg.status === 'confirmed' && (!reg.paymentStatus || reg.paymentStatus === 'paid')) {
-                    eventsRevenue += reg.amountPaid || event.ticketPrice || 0
+                    eventsRevenue += reg.amountPaid ?? event.ticketPrice ?? 0
                   }
                 })
               }
@@ -160,13 +162,13 @@ export default function DashboardPage() {
   }, [user, authLoading, activeClubId])
 
   const getClubInfo = () => {
-    const userAny = user as any
+    const userAny = user as LooseUser
     let clubLogo: string | undefined
     let clubName: string | undefined
 
     if (activeClubId) {
       const activeMembership = userAny?.memberships?.find(
-        (m: any) => (m.club_id?._id || m.club_id) === activeClubId && m.status === 'active'
+        (m: LooseMembership) => (m.club_id?._id || m.club_id) === activeClubId && m.status === 'active'
       )
       if (activeMembership?.club_id) {
         clubLogo = activeMembership.club_id.logo
@@ -180,7 +182,7 @@ export default function DashboardPage() {
     }
 
     if (!clubName) {
-      const firstMembership = userAny?.memberships?.find((m: any) => m.status === 'active')
+      const firstMembership = userAny?.memberships?.find((m: LooseMembership) => m.status === 'active')
       clubLogo = firstMembership?.club_id?.logo
       clubName = firstMembership?.club_id?.name
     }
@@ -192,7 +194,7 @@ export default function DashboardPage() {
 
   const getUserClubId = () => {
     if (!user || user.role === 'system_owner') return undefined
-    const userAny = user as any
+    const userAny = user as LooseUser
 
     if (user.role === 'admin') {
       const adminClubs = user.clubs || [];
@@ -201,7 +203,7 @@ export default function DashboardPage() {
       if (userAny?.club?._id) return userAny.club._id
       if (Array.isArray(userAny?.clubs) && userAny.clubs.length) {
         const firstClub = userAny.clubs[0]
-        return firstClub?._id || firstClub
+        return idOf(firstClub)
       }
     }
 
@@ -213,14 +215,14 @@ export default function DashboardPage() {
       return userAny.club._id
     }
 
-    const firstMembership = userAny?.memberships?.find((m: any) => m.status === 'active')
-    return firstMembership?.club_id?._id || firstMembership?.club_id
+    const firstMembership = userAny?.memberships?.find((m: LooseMembership) => m.status === 'active')
+    return idOf(firstMembership?.club_id)
   }
 
   const clubId = getUserClubId()
   const { settings: clubSettings } = useClubSettings(clubId)
 
-  const settingsLogo = clubSettings ? ((clubSettings as any).designSettings?.logo) : undefined
+  const settingsLogo = clubSettings ? ((clubSettings as { designSettings?: { logo?: string } }).designSettings?.logo) : undefined
   const displayLogo = settingsLogo || clubLogo
 
   return (

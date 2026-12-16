@@ -48,7 +48,6 @@ import {
   type PlanCustomField,
   type PublicPlanConfig,
 } from "@/lib/membershipPlanConfig"
-import { extractClubTeamId, isClubMemberIdMandatory } from "@/components/modals/join-membership-modal"
 
 const FEATURE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   matchday_tickets: Ticket,
@@ -223,7 +222,7 @@ function CheckoutContent() {
     return () => {
       try {
         document.body.removeChild(script)
-      } catch (_) {}
+      } catch (e) { console.warn("Razorpay script cleanup failed", e) }
     }
   }, [])
 
@@ -324,9 +323,6 @@ function CheckoutContent() {
   const fieldRequired = (key: PlanAttributeKey) => isAttributeMandatory(planAttributes, key)
   const idProofTypes = planAttributes.idProofTypes
   const planCustomFields: PlanCustomField[] = planAttributes.customFields
-
-  const clubTeamId = extractClubTeamId(club)
-  const clubMandatesMemberId = isClubMemberIdMandatory(clubTeamId)
 
   const selectedIdProof = useMemo(
     () => idProofTypes.find((t) => idProofLabelsMatch(t.label, formData.id_proof_type)) || idProofTypes[0] || null,
@@ -581,11 +577,6 @@ function CheckoutContent() {
       return
     }
 
-    if (clubMandatesMemberId && !formData.club_member_id.trim()) {
-      toast.error("Club Membership ID is required")
-      return
-    }
-
     const clubMemberId = formData.club_member_id.trim() || undefined
     const profileFields = Object.fromEntries(
       Object.entries(checkoutFieldValues(formData)).filter(([key]) => {
@@ -826,7 +817,7 @@ function CheckoutContent() {
     showField("zip_code") ||
     showField("country")
   const showPersonalExtras = (["username", "date_of_birth", "gender"] as PlanAttributeKey[]).some(showField)
-  const showMemberId = showField("club_member_id") || clubMandatesMemberId
+  const showMemberId = showField("club_member_id")
   const showPersonal = !existingMember || showPersonalExtras || showMemberId
   const showContact = !existingMember || hasAddressFields
   let step = 1
@@ -1172,6 +1163,7 @@ function CheckoutContent() {
                   </label>
                   <div className="relative">
                     <select
+                      aria-label="Gender"
                       value={formData.gender}
                       onChange={(e) => updateField("gender", e.target.value)}
                       required={fieldRequired("gender")}
@@ -1187,11 +1179,11 @@ function CheckoutContent() {
                 </div>
               )}
 
-              {(showField("club_member_id") || clubMandatesMemberId) && (
+              {showField("club_member_id") && (
                 <div className="space-y-1.5 sm:col-span-2">
                   <label className="text-xs font-medium text-foreground/90">
                     Club Membership ID{" "}
-                    {fieldRequired("club_member_id") || clubMandatesMemberId ? (
+                    {fieldRequired("club_member_id") ? (
                       <span className="font-semibold" style={{ color: primaryColor }}>
                         *
                       </span>
@@ -1203,12 +1195,8 @@ function CheckoutContent() {
                     type="text"
                     value={formData.club_member_id}
                     onChange={(e) => updateField("club_member_id", e.target.value)}
-                    required={fieldRequired("club_member_id") || clubMandatesMemberId}
-                    placeholder={
-                      clubMandatesMemberId
-                        ? "Arsenal Membership No. (Digital or Red)"
-                        : "Optional — as registered on official site"
-                    }
+                    required={fieldRequired("club_member_id")}
+                    placeholder="Optional — as registered on official site"
                     className="h-10 rounded-lg border-input bg-background px-3 text-sm text-foreground focus-visible:ring-1 focus-visible:ring-offset-0 transition-colors"
                   />
                 </div>
@@ -1246,6 +1234,7 @@ function CheckoutContent() {
                 <div className="flex gap-2">
                   <div className="relative w-[88px] shrink-0">
                     <select
+                      aria-label="Country code"
                       value={formData.countryCode}
                       onChange={(e) => updateField("countryCode", e.target.value)}
                       className="w-full h-10 appearance-none rounded-lg border border-input bg-background pl-3 pr-7 text-sm font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -1436,6 +1425,7 @@ function CheckoutContent() {
                       {field.type === "dropdown" ? (
                         <div className="relative">
                           <select
+                            aria-label={field.label}
                             value={customFieldValues[field.label] ?? ""}
                             onChange={(e) => updateCustomField(field.label, e.target.value)}
                             required={field.mandatory}
@@ -1506,6 +1496,7 @@ function CheckoutContent() {
                   </label>
                   <div className="relative">
                     <select
+                      aria-label="ID proof type"
                       value={formData.id_proof_type}
                       onChange={(e) => updateField("id_proof_type", e.target.value)}
                       required={fieldRequired("id_proof")}

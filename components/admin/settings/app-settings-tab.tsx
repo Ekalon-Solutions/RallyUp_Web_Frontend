@@ -72,10 +72,10 @@ export function AppSettingsTab() {
   }, [clubId])
 
   useEffect(() => {
-    if (clubId && (user as any)?.role === 'super_admin') {
+    if (clubId && (user as { role?: string } | null)?.role === 'super_admin') {
       loadClubDetails()
     }
-  }, [clubId, (user as any)?.role])
+  }, [clubId, (user as { role?: string } | null)?.role])
 
   const loadSettings = async () => {
     if (!clubId) return
@@ -100,13 +100,14 @@ export function AppSettingsTab() {
           },
           appRules: ""
         }
-        setSettings({
-          notifications: appSettings.notifications,
-          appRules: appSettings.appRules,
+        // Merge over defaults so older documents missing keys don't crash rendering.
+        setSettings((prev) => ({
+          notifications: { ...prev.notifications, ...(appSettings.notifications || {}) },
+          appRules: appSettings.appRules ?? "",
           maintenanceMode: appSettings.maintenanceMode ?? false,
           openRegistration: appSettings.openRegistration ?? true,
           publicEvents: appSettings.publicEvents ?? false
-        })
+        }))
       }
     } catch (error) {
       // console.error("Error loading app settings:", error)
@@ -126,6 +127,9 @@ export function AppSettingsTab() {
       } else {
         setClubDetails(null)
       }
+    } catch {
+      setClubDetails(null)
+      toast.error("Failed to load club details")
     } finally {
       setClubDetailsLoading(false)
     }
@@ -152,6 +156,8 @@ export function AppSettingsTab() {
       setOtpToken(resp.data.otpToken)
       setOtpDialogOpen(true)
       toast.success(resp.data.message || "OTP sent")
+    } catch {
+      toast.error("Failed to send OTP")
     } finally {
       setOtpSending(false)
     }
@@ -181,7 +187,9 @@ export function AppSettingsTab() {
       setOtp("")
       setOtpToken(null)
       await loadClubDetails()
-      try { await checkAuth() } catch { }
+      try { await checkAuth() } catch (e) { console.error("checkAuth after club action failed", e) }
+    } catch {
+      toast.error("Request failed")
     } finally {
       setOtpSubmitting(false)
     }
@@ -229,7 +237,7 @@ export function AppSettingsTab() {
     )
   }
 
-  const canUseDangerZone = (user as any)?.role === 'super_admin' && !!clubId
+  const canUseDangerZone = (user as { role?: string } | null)?.role === 'super_admin' && !!clubId
   const isClubDeleted = !!clubDetails?.is_deleted
 
   return (

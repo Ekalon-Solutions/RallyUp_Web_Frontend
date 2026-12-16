@@ -48,6 +48,7 @@ import { EventImageUploader } from "@/components/events/event-image-uploader"
 import { useCanManageFees } from "@/hooks/useCanManageFees"
 import type { FeeHandlingType } from "@/lib/transactionFees"
 
+import type { CaughtError, LooseResponse } from '@/lib/caught-error'
 const WIZARD_STEPS = [
   { id: "details", label: "Event Details" },
   { id: "pricing", label: "Pricing & Logistics" },
@@ -436,7 +437,7 @@ function CreateEventForm() {
           initialRefundAllowedRef.current = ev.isRefundAllowed !== false && ev.is_refund_allowed !== false
         }
         if (Array.isArray(ev.refundTiers) && ev.refundTiers.length > 0) {
-          setRefundTiers(ev.refundTiers.map((t: any) => {
+          setRefundTiers(ev.refundTiers.map((t: { hoursBefore?: number; daysBefore?: number; unit?: string; refundPercentage?: number }) => {
             const hoursBefore = t.hoursBefore != null ? Number(t.hoursBefore) : Number(t.daysBefore || 0) * 24
             const unit: 'days' | 'hours' = t.unit === 'hours' ? 'hours' : t.unit === 'days' ? 'days' : (hoursBefore % 24 === 0 ? 'days' : 'hours')
             return { hoursBefore, unit, daysBefore: Math.floor(hoursBefore / 24), refundPercentage: Number(t.refundPercentage) }
@@ -599,10 +600,10 @@ function CreateEventForm() {
       if (isEditMode && editId) {
         const res = await apiClient.updateEvent(editId, payload)
         if (!res.success) {
-          const msg = (res as any).message ?? res.error ?? "Failed to update event"
+          const msg = (res as LooseResponse).message ?? res.error ?? "Failed to update event"
           if (String(msg).includes("Cannot Modify Historical Policies")) {
             toast.error("Cannot Modify Historical Policies")
-          } else if ((res as any).code === "LIVE_POLICY_CHANGE_REQUIRES_ACK") {
+          } else if ((res as LooseResponse).code === "LIVE_POLICY_CHANGE_REQUIRES_ACK") {
             setShowPolicyImpactDialog(true)
           } else {
             toast.error(msg)
@@ -623,7 +624,7 @@ function CreateEventForm() {
       } else {
         const res = await apiClient.createEvent({ ...payload, publishStatus: saveModeRef.current === "draft" ? "draft" : "published" } as any)
         if (!res.success) {
-          toast.error((res as any).message ?? res.error ?? "Failed to create event")
+          toast.error((res as LooseResponse).message ?? res.error ?? "Failed to create event")
           return
         }
         targetEventId = res.data?.event?._id ?? null
@@ -638,13 +639,14 @@ function CreateEventForm() {
           full1080: imageFile1080,
         })
         if (!imgRes.success) {
-          toast.error((imgRes as any).message ?? imgRes.error ?? "Event saved, but the poster failed to upload — try saving again")
+          toast.error((imgRes as LooseResponse).message ?? imgRes.error ?? "Event saved, but the poster failed to upload — try saving again")
           return
         }
       }
 
       router.push("/dashboard/events")
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       toast.error(err?.message ?? "Error saving event")
     } finally {
       setLoading(false)

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { apiClient } from "@/lib/api"
@@ -219,7 +219,9 @@ export default function BillingAuditorPage() {
 
   // ── Data loading ───────────────────────────────────────────────────────
 
+  const loadSeq = useRef(0)
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current
     setLoading(true)
     setSelectedIds(new Set())
     try {
@@ -227,14 +229,15 @@ export default function BillingAuditorPage() {
         resolved: showResolved,
         limit: 200,
       })
+      if (seq !== loadSeq.current) return // superseded by a newer load (open/resolved toggle)
       if (res.success && res.data) {
         setAllAlerts(res.data as BillingAlert[])
         setLastRefreshed(new Date())
       }
     } catch {
-      toast.error("Failed to load billing alerts")
+      if (seq === loadSeq.current) toast.error("Failed to load billing alerts")
     } finally {
-      setLoading(false)
+      if (seq === loadSeq.current) setLoading(false)
     }
   }, [showResolved])
 
@@ -306,15 +309,17 @@ export default function BillingAuditorPage() {
       const results = await Promise.allSettled(
         ids.map((id) => apiClient.resolveBillingAlert(id))
       )
-      const succeeded = results.filter(
-        (r) => r.status === "fulfilled" && (r as PromiseFulfilledResult<any>).value?.success
-      ).length
+      const okIds = ids.filter((_, i) => {
+        const r = results[i]
+        return r.status === "fulfilled" && r.value?.success
+      })
+      const succeeded = okIds.length
       const failed = results.length - succeeded
 
       if (succeeded > 0) {
         toast.success(`Resolved ${succeeded} alert${succeeded !== 1 ? "s" : ""}`)
-        setAllAlerts((prev) => prev.filter((a) => !ids.includes(a._id)))
-        setSelectedIds(new Set())
+        setAllAlerts((prev) => prev.filter((a) => !okIds.includes(a._id)))
+        setSelectedIds((prev) => new Set([...prev].filter((id) => !okIds.includes(id))))
       }
       if (failed > 0) toast.error(`${failed} failed to resolve`)
     } catch {
@@ -339,7 +344,8 @@ export default function BillingAuditorPage() {
   }
 
   const hasActiveFilters = severityFilter !== "all" || typeFilter !== "all"
-  const selectedArr = Array.from(selectedIds)
+  // only act on selected alerts that are still visible under the current filters
+  const selectedArr = alerts.map((a) => a._id).filter((id) => selectedIds.has(id))
 
   // ── Render ─────────────────────────────────────────────────────────────
 
@@ -475,7 +481,9 @@ export default function BillingAuditorPage() {
                   size="sm"
                   className="h-8 text-xs w-full sm:w-auto sm:ml-auto gap-1.5"
                   disabled={bulkResolving}
-                  onClick={() => handleBulkResolve(alerts.map((a) => a._id))}
+                  onClick={() => {
+                    if (window.confirm(`Resolve all ${alerts.length} visible alerts?`)) handleBulkResolve(alerts.map((a) => a._id))
+                  }}
                 >
                   {bulkResolving
                     ? <Loader2 className="h-3 w-3 animate-spin" />

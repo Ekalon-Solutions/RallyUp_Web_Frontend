@@ -60,18 +60,25 @@ export function WhatsAppStatusCard({ clubId }: Props) {
   const [loading, setLoading] = useState(true)
   const [faqOpen, setFaqOpen] = useState(false)
 
-  const isVendor = (user as any)?.role === "vendor" || (user as any)?.isVendor === true
+  const vendorUser = user as { role?: string; isVendor?: boolean } | null
+  const isVendor = vendorUser?.role === "vendor" || vendorUser?.isVendor === true
   // Awaiting a definitive answer from the feature-flag config (not yet loaded) is
   // treated as "unknown", never as enabled — avoids briefly fetching/flashing the
   // card before we know the club actually has the wa_marketing entitlement.
   const waMarketingUnknown = Boolean(clubFeatures?.isLoading && !clubFeatures.config)
-  const waMarketingEnabled = clubFeatures ? clubFeatures.isEnabled("wa_marketing") : true
+  const waMarketingEnabled = clubFeatures ? clubFeatures.isEnabled("wa_marketing") : false
 
   const load = useCallback(async () => {
     if (!clubId) return
-    const res = await apiClient.getWhatsAppStatusCard(clubId)
-    if (res.success && res.data) setCard(res.data.card)
-    setLoading(false)
+    setCard(null)
+    try {
+      const res = await apiClient.getWhatsAppStatusCard(clubId)
+      if (res.success && res.data) setCard(res.data.card)
+    } catch {
+      // card stays hidden on failure
+    } finally {
+      setLoading(false)
+    }
   }, [clubId])
 
   useEffect(() => {

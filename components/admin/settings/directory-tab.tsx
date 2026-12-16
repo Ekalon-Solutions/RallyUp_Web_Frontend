@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -27,6 +27,9 @@ export function DirectoryTab() {
     contactInfo: ""
   })
 
+  // Full stored listings, so saves only overwrite name/description/contactInfo.
+  const existingListings = useRef<Record<string, unknown>[]>([])
+
   useEffect(() => {
     if (clubId) {
       loadClubInfo()
@@ -45,6 +48,7 @@ export function DirectoryTab() {
       if (response.success && response.data) {
         const actualData = response.data.data || response.data
         const groupListings = actualData.groupListings || []
+        existingListings.current = groupListings
         
         // console.log('📋 Group listings:', groupListings)
         
@@ -81,17 +85,19 @@ export function DirectoryTab() {
       setSaving(true)
       
       // 1. Update ClubSettings (for directory listing)
+      const [first, ...rest] = existingListings.current
       const listings = [{
+        members: [],
+        memberCount: 0,
+        isVisible: true,
+        ...(first || {}),
         name: clubInfo.name,
         description: clubInfo.description,
         contactInfo: clubInfo.contactInfo,
-        members: [],
-        memberCount: 0,
-        isVisible: true
-      }]
+      }, ...rest]
       
       // console.log('💾 Saving club settings:', listings)
-      const settingsResponse = await apiClient.updateGroupListings(clubId, listings)
+      const settingsResponse = await apiClient.updateGroupListings(clubId, listings as Parameters<typeof apiClient.updateGroupListings>[1])
       // console.log('📥 Settings response:', settingsResponse)
       
       // 2. Update the actual Club model (so name appears everywhere)
@@ -110,7 +116,13 @@ export function DirectoryTab() {
         // Refresh the page to show updated club name everywhere
         window.location.reload()
       } else {
-        toast.error("Failed to save some information")
+        toast.error(
+          !settingsResponse.success && !clubResponse.success
+            ? "Failed to save club information"
+            : settingsResponse.success
+              ? "Directory listing saved, but the club record failed to update. Please retry."
+              : "Club record saved, but the directory listing failed to update. Please retry."
+        )
       }
     } catch (error) {
       // console.error("Error saving club info:", error)

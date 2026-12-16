@@ -8,7 +8,10 @@ import { ChevronDown, ChevronUp, Loader2, Users, UserPlus } from 'lucide-react';
 const POLL_MS = 30_000;
 
 type DashboardData = {
+  /** Event-wide check-ins when scope is 'event'; the vendor's own otherwise. */
   myTotalScans: number;
+  ownScans?: number;
+  scope?: 'event' | 'own';
   memberCheckIns: number;
   guestWalkIns: number;
   zoneTurnout: number;
@@ -90,7 +93,11 @@ export function VendorAttendancePanel({
             Attendance Log
           </p>
           <p className="text-sm text-zinc-300">
-            {loading && !data ? 'Syncing…' : `${data?.myTotalScans ?? 0} scans by you`}
+            {loading && !data
+              ? 'Syncing…'
+              : data?.scope === 'event'
+                ? `${data.myTotalScans} scans at this event · ${data.ownScans ?? 0} by you`
+                : `${data?.myTotalScans ?? 0} scans by you`}
           </p>
         </div>
         {expanded ? (

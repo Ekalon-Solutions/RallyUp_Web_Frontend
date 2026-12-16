@@ -14,9 +14,10 @@ interface FeatureGateProps {
 }
 
 export function FeatureGate({ feature, clubId, children, fallback, label }: FeatureGateProps) {
-  const { isEnabled, loading } = useClubFeatures(clubId)
+  const { isEnabled, loading, config } = useClubFeatures(clubId)
 
-  if (loading) return <>{children}</>
+  // No resolved flags yet: render nothing rather than flash locked UI. Reloads keep the cached config.
+  if (loading && !config) return null
 
   if (!isEnabled(feature)) {
     if (fallback === null) return null

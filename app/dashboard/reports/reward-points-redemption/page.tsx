@@ -25,10 +25,10 @@ import {
   SystemOwnerClubFilter,
 } from "@/components/reports"
 
-function formatCurrency(amount: number) {
+function formatCurrency(amount: number, currency: string = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: currency || "INR",
     maximumFractionDigits: 2,
   }).format(amount)
 }
@@ -174,7 +174,7 @@ export default function RewardPointsRedemptionReportPage() {
       accessor: (row) => (
         <div>
           <div className="font-medium text-xs">{row.memberName}</div>
-          <div className="text-[10px] text-muted-foreground font-mono">{row.memberId.slice(0, 12)}...</div>
+          <div className="text-[10px] text-muted-foreground font-mono">{(row.memberId ?? "").slice(0, 12)}...</div>
         </div>
       ),
       width: "w-40",

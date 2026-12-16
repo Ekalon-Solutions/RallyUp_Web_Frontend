@@ -33,7 +33,7 @@ const useForumState = (clubId: string) => {
   useEffect(() => { void refresh() }, [refresh])
 
   // Runs a mutation, toasts on failure, refreshes lists on success. Returns success.
-  const run = useCallback(async (p: Promise<ApiResponse<any>>) => {
+  const run = useCallback(async (p: Promise<ApiResponse<unknown>>) => {
     const res = await p
     if (!res.success) { toast({ title: "Action failed", description: res.error || res.message, variant: "destructive" }); return false }
     await refresh()

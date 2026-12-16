@@ -24,9 +24,7 @@ function isLiveEventWithTicketHolders(event: Event): boolean {
   if (event.isActive === false) return false;
   const now = Date.now();
   const end = event.endTime ? new Date(event.endTime).getTime() : null;
-  const start = event.startTime ? new Date(event.startTime).getTime() : null;
   if (end != null && !Number.isNaN(end) && end < now) return false;
-  if (start != null && !Number.isNaN(start) && start < now && (end == null || Number.isNaN(end))) return false;
   const regs = event.registrations;
   if (!Array.isArray(regs) || regs.length === 0) return false;
   return regs.some((r) => r?.status === "confirmed");
@@ -88,13 +86,13 @@ export function RefundPolicyToggle({
         return;
       }
 
-      const code = (res as any).data?.code;
+      const code = (res as { data?: { code?: string } }).data?.code;
       if (code === CANNOT_MODIFY_HISTORICAL_POLICIES_CODE) {
         toast.error("Cannot Modify Historical Policies", {
           description: "This event has already completed. Refund policy cannot be changed.",
         });
       } else {
-        toast.error((res as any).error || "Failed to update refund policy");
+        toast.error((res as { error?: string }).error || "Failed to update refund policy");
       }
     } catch {
       toast.error("Failed to update refund policy");

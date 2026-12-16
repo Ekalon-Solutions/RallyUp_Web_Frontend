@@ -59,7 +59,7 @@ export function VolunteerDetailsModal({ volunteer, isOpen, onClose }: VolunteerD
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <User className="w-5 h-5" />
-            Volunteer Profile - {volunteer.user.first_name} {volunteer.user.last_name}
+            Volunteer Profile - {volunteer.user?.first_name} {volunteer.user?.last_name}
           </DialogTitle>
           <DialogDescription>
             Detailed information about this volunteer's skills, availability, and preferences
@@ -73,15 +73,15 @@ export function VolunteerDetailsModal({ volunteer, isOpen, onClose }: VolunteerD
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-muted-foreground" />
-                  <span className="font-medium">{volunteer.user.first_name} {volunteer.user.last_name}</span>
+                  <span className="font-medium">{volunteer.user?.first_name} {volunteer.user?.last_name}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Mail className="w-4 h-4 text-muted-foreground" />
-                  <span>{volunteer.user.email}</span>
+                  <span>{volunteer.user?.email}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-muted-foreground" />
-                  <span>{volunteer.user.countryCode} {volunteer.user.phoneNumber}</span>
+                  <span>{volunteer.user?.countryCode} {volunteer.user?.phoneNumber}</span>
                 </div>
               </div>
             </div>
@@ -96,7 +96,7 @@ export function VolunteerDetailsModal({ volunteer, isOpen, onClose }: VolunteerD
                 </div>
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-muted-foreground" />
-                  <span>{volunteer.club.name}</span>
+                  <span>{volunteer.club?.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Target className="w-4 h-4 text-muted-foreground" />
@@ -149,20 +149,20 @@ export function VolunteerDetailsModal({ volunteer, isOpen, onClose }: VolunteerD
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <h4 className="font-medium mb-2">Level</h4>
-                <Badge className={getExperienceColor(volunteer.experience.level)}>
-                  {volunteer.experience.level}
+                <Badge className={getExperienceColor(volunteer.experience?.level)}>
+                  {volunteer.experience?.level}
                 </Badge>
               </div>
               <div>
                 <h4 className="font-medium mb-2">Years of Experience</h4>
-                <span>{volunteer.experience.yearsOfExperience} years</span>
+                <span>{volunteer.experience?.yearsOfExperience} years</span>
               </div>
             </div>
-            {volunteer.experience.previousRoles.length > 0 && (
+            {(volunteer.experience?.previousRoles?.length ?? 0) > 0 && (
               <div>
                 <h4 className="font-medium mb-2">Previous Roles</h4>
                 <div className="flex flex-wrap gap-2">
-                  {volunteer.experience.previousRoles.map((role) => (
+                  {volunteer.experience?.previousRoles?.map((role) => (
                     <Badge key={role} variant="outline">
                       {role}
                     </Badge>
@@ -203,20 +203,20 @@ export function VolunteerDetailsModal({ volunteer, isOpen, onClose }: VolunteerD
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <Clock className="w-4 h-4 text-muted-foreground" />
-                    <span>Max {volunteer.preferences.maxHoursPerWeek} hours/week</span>
+                    <span>Max {volunteer.preferences?.maxHoursPerWeek} hours/week</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-muted-foreground" />
-                    <span>{volunteer.preferences.locationPreference}</span>
+                    <span>{volunteer.preferences?.locationPreference}</span>
                   </div>
                 </div>
               </div>
             </div>
-            {volunteer.preferences.preferredEventTypes.length > 0 && (
+            {(volunteer.preferences?.preferredEventTypes?.length ?? 0) > 0 && (
               <div>
                 <h4 className="font-medium mb-2">Preferred Event Types</h4>
                 <div className="flex flex-wrap gap-2">
-                  {volunteer.preferences.preferredEventTypes.map((type) => (
+                  {volunteer.preferences?.preferredEventTypes?.map((type) => (
                     <Badge key={type} variant="outline">
                       {type}
                     </Badge>

@@ -66,7 +66,10 @@ export function VendorRoster({ onChanged }: VendorRosterProps) {
     setLoading(true)
     try {
       const res = await apiClient.listClubVendors(activeClubId)
-      if (res.success && res.data) setVendors(res.data as Vendor[])
+      if (res.success && Array.isArray(res.data)) setVendors(res.data as Vendor[])
+      else toast.error(res.error || "Failed to load vendors")
+    } catch {
+      toast.error("Failed to load vendors")
     } finally {
       setLoading(false)
     }
@@ -175,7 +178,7 @@ export function VendorRoster({ onChanged }: VendorRosterProps) {
   }
 
   const initials = (name: string) =>
-    name
+    String(name)
       .split(" ")
       .map((n) => n[0])
       .join("")

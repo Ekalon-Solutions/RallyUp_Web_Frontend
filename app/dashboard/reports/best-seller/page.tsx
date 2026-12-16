@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Trophy, CalendarDays, Package } from "lucide-react"
 import { toast } from "sonner"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
@@ -25,7 +25,11 @@ import {
 } from "@/components/reports"
 
 function formatCurrency(amount: number, currency: string = "INR") {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount)
+  try {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR", maximumFractionDigits: 2 }).format(amount)
+  } catch {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount)
+  }
 }
 
 interface BestSellerRow extends Record<string, unknown> {
@@ -50,8 +54,11 @@ export default function BestSellerReportPage() {
   const [sort, setSort] = useState<{ field: string; direction: "asc" | "desc" }>({ field: "unitsSold", direction: "desc" })
   const [page, setPage] = useState(1)
 
+  const requestSeq = useRef(0)
+
   const fetchReport = useCallback(async () => {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
+    const seq = ++requestSeq.current
     setLoading(true)
     try {
       const queryParams = buildReportQueryParams({
@@ -64,6 +71,7 @@ export default function BestSellerReportPage() {
       })
 
       const res = await apiClient.getBestSellerReport(queryParams)
+      if (seq !== requestSeq.current) return
       if (res.success && res.data) {
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
         setData(rawRows)
@@ -80,10 +88,11 @@ export default function BestSellerReportPage() {
         setData([])
       }
     } catch {
+      if (seq !== requestSeq.current) return
       toast.error("Error loading featured product sales report")
       setData([])
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }, [clubId, selectedClubId, isSystemOwner, page, sort, filters, auth.authorized])
 

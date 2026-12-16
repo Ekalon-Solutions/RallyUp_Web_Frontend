@@ -412,9 +412,12 @@ export default function MemberConnections({ currentUser, clubId }: { currentUser
     }
   };
 
+  const sendingRef = useRef(false);
+
   const sendMessage = async () => {
     const text = newMessage.trim();
-    if (!text || !selectedConversation) return;
+    if (!text || !selectedConversation || sendingRef.current) return;
+    sendingRef.current = true;
 
     setLoadingStates(prev => ({ ...prev, sendingMessage: true }));
     try {
@@ -430,6 +433,7 @@ export default function MemberConnections({ currentUser, clubId }: { currentUser
     } catch {
       toast.error('Network error occurred');
     } finally {
+      sendingRef.current = false;
       setLoadingStates(prev => ({ ...prev, sendingMessage: false }));
     }
   };
@@ -800,7 +804,15 @@ export default function MemberConnections({ currentUser, clubId }: { currentUser
                               ? 'bg-primary/10'
                               : 'hover:bg-muted/60'
                           }`}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => openConversation(connection._id)}
+                          onKeyDown={(e) => {
+                            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                              e.preventDefault();
+                              openConversation(connection._id);
+                            }
+                          }}
                         >
                           <div className="flex items-start space-x-3">
                             <Avatar className="w-12 h-12">
@@ -1017,6 +1029,7 @@ export default function MemberConnections({ currentUser, clubId }: { currentUser
                         <div className="flex items-center space-x-1">
                           <Button 
                             onClick={sendMessage} 
+                            aria-label="Send message"
                             disabled={!newMessage.trim() || loadingStates.sendingMessage}
                             className="h-10 w-10 p-0 bg-blue-500 hover:bg-blue-600 text-white disabled:bg-gray-300"
                           >

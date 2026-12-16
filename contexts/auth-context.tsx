@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiClient, User, Admin, SystemOwner, SESSION_EXPIRED_EVENT } from '../lib/api';
 import { buildAccessibleClubs, reconcileActiveClubId, isClubUsable } from '../lib/clubContext';
 import { clearAllFeatureCaches } from '../lib/featureCacheStore';
@@ -10,11 +10,33 @@ import {
   syncAuthSessionCookieFromStorage,
 } from '../lib/auth-session-cookie';
 import { analytics } from '../lib/analytics';
+import { clearVendorScanCache } from '../lib/vendorScanCache';
+import { asLooseUser, clubIdOf } from '../lib/loose-types';
+
+type AuthUserData = User | Admin | SystemOwner;
+type LoginResponse = { success?: boolean; data?: unknown; error?: string; message?: string; errorDetails?: { type?: string } };
+type AuthPayload = { token?: string; systemOwner?: SystemOwner; admin?: Admin; user?: User };
+type ClubRef = string | { _id?: string };
+/** Fields read while deriving the active club from an arbitrary user-like object. */
+interface ClubSource {
+  club?: ClubRef;
+  clubs?: ClubRef[];
+  memberships?: Array<{ status?: string; club_id?: ClubRef; club?: ClubRef }>;
+}
+/** Profile fields merged into the cached user after an update. */
+interface RawProfile {
+  role?: string; name?: string; email?: string; phoneNumber?: string; countryCode?: string;
+  profilePicture?: string; first_name?: string; last_name?: string; notificationPreferences?: unknown;
+  isPhoneVerified?: boolean; address_line1?: string; address_line2?: string; city?: string;
+  state_province?: string; zip_code?: string; country?: string; clubId?: string; club_member_id?: string;
+}
 
 interface AuthContextType {
   user: User | Admin | SystemOwner | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** Current access token; changes whenever the user object is (re)established (login, switchRole, reload). */
+  token: string | null;
   isAdmin: boolean;
   isVendor: boolean;
   isDashboardStaff: boolean;
@@ -24,9 +46,9 @@ interface AuthContextType {
   setActiveClubId: (clubId: string | null) => void;
   login: (email: string, phoneNumber: string, countryCode: string, isAdmin?: boolean, isSystemOwner?: boolean) => Promise<{ success: boolean; error?: string; navigated?: boolean }>;
   switchRole: (accountType: 'user' | 'admin' | 'system_owner', accountId: string, targetClubId?: string) => Promise<{ success: boolean; error?: string }>;
-  register: (userData: any, isSystemOwner?: boolean) => Promise<{ success: boolean; error?: string }>;
+  register: (userData: unknown, isSystemOwner?: boolean) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
-  updateProfile: (data: any) => Promise<{ success: boolean; error?: string }>;
+  updateProfile: (data: unknown) => Promise<{ success: boolean; error?: string }>;
   checkAuth: () => Promise<void>;
 }
 
@@ -122,7 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    if ((user as any).role === 'system_owner') {
+    if (asLooseUser(user).role === 'system_owner') {
       // System owners only get activeClubId from localStorage (explicit sidebar selection)
       const existingClubId = localStorage.getItem('activeClubId');
       if (existingClubId && !activeClubId) {
@@ -132,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const existingClubId = localStorage.getItem('activeClubId');
     if (existingClubId) return; // already set – don't override an explicit selection
-    const clubId = deriveActiveClubIdFromUser(user as any);
+    const clubId = deriveActiveClubIdFromUser(user);
     if (clubId) {
       setActiveClubId(clubId);
     }
@@ -140,10 +162,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (user) {
-      const uid = (user as any)._id || (user as any).id || (user as any).accountId;
+      const loose = asLooseUser(user);
+      const uid = loose._id || loose.id || loose.accountId;
       analytics.setUserProfile({
         id: uid ? String(uid) : undefined,
-        role: (user as any).role,
+        role: loose.role,
         clubId: activeClubId || undefined,
       });
     } else {
@@ -167,32 +190,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const deriveActiveClubIdFromUser = (u: any): string | null => {
-    if (!u) return null;
-    if (u?.club?._id) return u.club._id;
-    if (typeof u?.club === 'string') return u.club;
+  const deriveActiveClubIdFromUser = (src: unknown): string | null => {
+    if (!src) return null;
+    const u = src as ClubSource;
+    const directClubId = clubIdOf(u?.club);
+    if (directClubId) return directClubId;
     const clubs = Array.isArray(u?.clubs) ? u.clubs : [];
     if (clubs[0]) {
       const c = clubs[0];
-      return (typeof c === 'object' && c?._id ? c._id : c) ?? null;
+      return clubIdOf(c) ?? null;
     }
 
     // Only consider memberships whose club is still live. This used to take the
     // first membership with an active status regardless of the club's own state,
     // so a member whose newest membership was in a deactivated or deleted club
     // landed on that dead club and saw an empty member area.
-    const memberships = (Array.isArray(u?.memberships) ? u.memberships : []).filter((m: any) =>
+    const memberships = (Array.isArray(u?.memberships) ? u.memberships : []).filter((m) =>
       isClubUsable(m?.club_id ?? m?.club),
     );
-    const relevantMembership = memberships.find((m: any) => m?.status === 'active') || memberships.find((m: any) => m?.status === 'expired');
-    const clubId = relevantMembership?.club_id?._id || relevantMembership?.club_id;
-    return clubId || null;
+    const relevantMembership = memberships.find((m) => m?.status === 'active') || memberships.find((m) => m?.status === 'expired');
+    return clubIdOf(relevantMembership?.club_id) || null;
   };
 
   const hydrateUserProfile = async (opts: {
     isAdmin: boolean;
     isSystemOwner: boolean;
-    fallbackUserData: any;
+    fallbackUserData: unknown;
   }): Promise<User | Admin | SystemOwner> => {
     const { isAdmin, isSystemOwner, fallbackUserData } = opts;
 
@@ -211,16 +234,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (profileResponse?.success && profileResponse.data) {
-        const profile = profileResponse.data as any;
+        const profile = profileResponse.data as User | Admin | SystemOwner;
         const accessible = buildAccessibleClubs(profile);
         const storedClubId =
           typeof window !== 'undefined' ? localStorage.getItem('activeClubId') : null;
         const reconciled = reconcileActiveClubId(storedClubId, accessible);
         if (reconciled) {
           setActiveClubId(reconciled);
-        } else if (storedClubId && (isSystemOwner || isAdmin)) {
-          // Preserve a previously stored selection even when accessible clubs are
+        } else if (storedClubId && (isSystemOwner || (isAdmin && accessible.length === 0))) {
+          // Preserve a previously stored selection only when accessible clubs are
           // empty (e.g. system_owner whose user profile lacks a clubs field).
+          // Admins with a non-empty list never keep an inaccessible club.
           setActiveClubId(storedClubId);
         } else {
           const fallback = deriveActiveClubIdFromUser(profile);
@@ -228,21 +252,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         return profile;
       }
-    } catch {
+    } catch (err) {
+      console.warn('Failed to hydrate profile; using fallback user data:', err);
     }
 
     const clubId = deriveActiveClubIdFromUser(fallbackUserData);
     if (clubId && !activeClubId) {
       setActiveClubId(clubId);
     }
-    return fallbackUserData as any;
+    return fallbackUserData as User | Admin | SystemOwner;
   };
 
   const checkAuth = async () => {
     try {
       const token = localStorage.getItem('token');
       const userType = localStorage.getItem('userType');
-      // console.log('Checking auth with token:', token ? 'exists' : 'missing', 'UserType:', userType);
 
       if (!token) {
         clearAuthSessionCookie();
@@ -354,7 +378,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, phoneNumber: string, countryCode: string, isAdmin = false, isSystemOwner = false): Promise<{ success: boolean; error?: string; navigated?: boolean }> => {
     try {
-      const loginData: any = {};
+      const loginData: { email?: string; phoneNumber?: string; countryCode?: string; otpProof?: typeof window.otpProof } = {};
       if (email && email.trim()) {
         loginData.email = email.trim().toLowerCase();
       } else if (phoneNumber && phoneNumber.trim()) {
@@ -369,18 +393,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginData.otpProof = window.otpProof;
       }
 
-      let response: any = null;
+      let response: LoginResponse | null = null;
       let effectiveIsSystemOwner = isSystemOwner;
       let effectiveIsAdmin = isAdmin;
 
       if (isSystemOwner) {
-        response = await apiClient.systemOwnerLogin(loginData);
+        response = await apiClient.systemOwnerLogin(loginData) as LoginResponse;
       } else if (isAdmin) {
-        response = await apiClient.adminLogin(loginData);
+        response = await apiClient.adminLogin(loginData) as LoginResponse;
       } else {
         // Unified login discovery — try system_owner -> admin -> user
         try {
-          response = await apiClient.systemOwnerLogin(loginData);
+          response = await apiClient.systemOwnerLogin(loginData) as LoginResponse;
           if (response?.success && response?.data) {
             effectiveIsSystemOwner = true;
           }
@@ -388,7 +412,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!response?.success || !response?.data) {
           try {
-            response = await apiClient.adminLogin(loginData);
+            response = await apiClient.adminLogin(loginData) as LoginResponse;
             if (response?.success && response?.data) {
               effectiveIsAdmin = true;
             }
@@ -396,23 +420,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (!response?.success || !response?.data) {
-          response = await apiClient.userLogin(loginData);
+          response = await apiClient.userLogin(loginData) as LoginResponse;
         }
       }
 
       if (response && response.success && response.data) {
-        localStorage.setItem('token', (response.data as any).token);
+        const loginPayload = response.data as AuthPayload;
+        localStorage.setItem('token', loginPayload.token ?? '');
         setAuthSessionCookie();
-        let userData: any;
+        let userData: User | Admin | SystemOwner;
 
         if (effectiveIsSystemOwner) {
-          userData = (response.data as any).systemOwner || response.data;
+          userData = loginPayload.systemOwner || (response.data as unknown as SystemOwner);
           localStorage.setItem('userType', 'system_owner');
         } else if (effectiveIsAdmin) {
-          userData = (response.data as any).admin || response.data;
+          userData = loginPayload.admin || (response.data as Admin);
           localStorage.setItem('userType', userData.role || 'admin');
         } else {
-          userData = (response.data as any).user || response.data;
+          userData = loginPayload.user || (response.data as User);
           localStorage.setItem('userType', userData?.role || 'member');
         }
 
@@ -430,12 +455,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const rolesRes = await apiClient.getAvailableRoles();
           if (rolesRes.success && rolesRes.data?.accounts && rolesRes.data.accounts.length > 0) {
             const accounts = [...rolesRes.data.accounts];
-            accounts.sort((a: any, b: any) => getRoleRank(a.role) - getRoleRank(b.role));
+            accounts.sort((a, b) => getRoleRank(a.role) - getRoleRank(b.role));
             const highestAccount = accounts[0];
-            const currentRole = (hydrated as any)?.role || localStorage.getItem('userType') || 'member';
+            const currentRole = hydrated?.role || localStorage.getItem('userType') || 'member';
 
             if (getRoleRank(highestAccount.role) < getRoleRank(currentRole)) {
-              console.log(`Auto-switching login to highest role: ${highestAccount.role} (${highestAccount.accountId})`);
               const switchRes = await switchRole(highestAccount.accountType, highestAccount.accountId);
               if (switchRes.success) {
                 analytics.logLogin(email ? 'email' : 'phone', highestAccount.role);
@@ -445,7 +469,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         } catch (_) {}
 
-        analytics.logLogin(email ? 'email' : 'phone', (hydrated as any)?.role || 'member');
+        analytics.logLogin(email ? 'email' : 'phone', hydrated?.role || 'member');
         return { success: true };
       } else {
         const errorMessage = response?.error || response?.message ||
@@ -469,7 +493,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await apiClient.switchAccountRole({ accountType, accountId });
 
       if (response.success && response.data) {
-        const { token, accountType: switchedType, ...accountData } = response.data as any;
+        const { token, accountType: switchedType, ...accountData } = response.data;
         localStorage.setItem('token', token);
         setAuthSessionCookie();
 
@@ -522,27 +546,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (userData: any, isSystemOwner = false): Promise<{ success: boolean; error?: string }> => {
+  const register = async (userData: unknown, isSystemOwner = false): Promise<{ success: boolean; error?: string }> => {
     try {
       let response;
       if (isSystemOwner) {
-        response = await apiClient.systemOwnerRegister(userData);
+        response = await apiClient.systemOwnerRegister(userData as Parameters<typeof apiClient.systemOwnerRegister>[0]);
       } else {
-        response = await apiClient.userRegister(userData);
+        response = await apiClient.userRegister(userData as Parameters<typeof apiClient.userRegister>[0]);
       }
 
       if (response.success && response.data) {
-        localStorage.setItem('token', (response.data as any).token);
+        const regPayload = response.data as AuthPayload;
+        localStorage.setItem('token', regPayload.token ?? '');
         setAuthSessionCookie();
-        let createdUserData;
+        let createdUserData: User | Admin | SystemOwner;
 
         let userType: string;
 
         if (isSystemOwner) {
-          createdUserData = (response.data as any).systemOwner || response.data;
+          createdUserData = regPayload.systemOwner || (response.data as unknown as SystemOwner);
           userType = 'system_owner';
         } else {
-          createdUserData = (response.data as any).user || response.data;
+          createdUserData = regPayload.user || (response.data as unknown as User);
           userType = 'member';
         }
 
@@ -567,9 +592,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const logoutRef = useRef<() => void>(() => {});
   const logout = () => {
     analytics.logLogout();
-    const isVendorUser = user?.role === 'vendor' || (user as any)?.isVendor;
+    const isVendorUser = user?.role === 'vendor' || asLooseUser(user)?.isVendor;
     localStorage.removeItem('token');
     localStorage.removeItem('userType');
     localStorage.removeItem('activeClubId');
@@ -577,6 +603,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('hasSeenUserDashboardLogo');
     clearAuthSessionCookie();
     clearAllFeatureCaches();
+    void clearVendorScanCache();
     try {
       sessionStorage.removeItem('vendorScanSessionToken');
       sessionStorage.removeItem('vendorScanSessionMeta');
@@ -586,21 +613,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.location.href = isVendorUser ? '/vendor/login' : '/';
   };
 
+  logoutRef.current = logout;
+
   useEffect(() => {
-    const onSessionExpired = () => logout();
+    const onSessionExpired = () => logoutRef.current();
     window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
   }, []);
 
-  const updateProfile = async (data: any): Promise<{ success: boolean; error?: string }> => {
+  const updateProfile = async (data: unknown): Promise<{ success: boolean; error?: string }> => {
     try {
-      const response = await apiClient.updateUserProfile(data);
+      const response = await apiClient.updateUserProfile(data as Parameters<typeof apiClient.updateUserProfile>[0]);
       if (response.success && response.data) {
-        const raw = (response.data as any).user || response.data;
+        const raw = ((response.data as { user?: RawProfile }).user || response.data) as RawProfile;
 
         setUser(prevUser => {
           if (!prevUser) return prevUser;
-          const prev = prevUser as any;
+          const prev = prevUser as unknown as RawProfile & { memberships?: Array<Record<string, unknown> & { club_id?: ClubRef; club?: ClubRef }> };
           const name = raw.role === 'user'
             ? (raw.first_name != null && raw.last_name != null
               ? `${raw.first_name} ${raw.last_name}`.trim()
@@ -624,14 +653,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             zip_code: raw.zip_code ?? prev.zip_code,
             country: raw.country ?? prev.country,
             memberships: Array.isArray(prev.memberships) && raw.clubId
-              ? prev.memberships.map((m: any) => {
-                  const membershipClubId = m?.club_id?._id?.toString?.() ?? m?.club_id ?? m?.club?._id ?? m?.club
+              ? prev.memberships.map((m) => {
+                  const membershipClubId = clubIdOf(m?.club_id) ?? clubIdOf(m?.club)
                   return String(membershipClubId) === String(raw.clubId)
                     ? { ...m, club_member_id: raw.club_member_id ?? "" }
                     : m
                 })
               : prev.memberships,
-          } as any;
+          } as unknown as User;
         });
 
         return { success: true };
@@ -643,10 +672,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // localStorage token rotates exactly when `user` is re-set (login/switchRole/profile reload)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const token = useMemo(() => (user && typeof window !== 'undefined' ? localStorage.getItem('token') : null), [user]);
+
   const value: AuthContextType = {
     user,
     isLoading,
     isAuthenticated: !!user,
+    token,
     isAdmin: user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'system_owner',
     isVendor: user?.role === 'vendor' || (user as Admin)?.isVendor === true,
     isDashboardStaff:

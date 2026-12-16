@@ -55,8 +55,8 @@ export function useListingSave({ editId, wasDraft, returnTo }: { editId: string 
 
       toast.success(options.mode === "draft" ? "Saved as draft" : editId && !wasDraft ? "Changes saved" : "Published")
       router.push(returnTo)
-    } catch (err: any) {
-      toast.error(err?.message ?? "Failed to save")
+    } catch (err: unknown) {
+      toast.error((err as { message?: string } | null)?.message ?? "Failed to save")
     } finally {
       setLoading(false)
     }

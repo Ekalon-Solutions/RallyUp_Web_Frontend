@@ -35,19 +35,27 @@ const defaultPreferences: VolunteerProfile = {
   notes: '',
 };
 
+const withDefaults = (p: Partial<VolunteerProfile>): VolunteerProfile => ({
+  ...defaultPreferences,
+  ...p,
+  interests: p.interests ?? [],
+  skills: p.skills ?? [],
+  availability: { ...defaultPreferences.availability, ...p.availability },
+});
+
 export function VolunteerSignUpModal({
   open,
   onClose,
   onSubmit,
   initialPreferences = defaultPreferences,
 }: VolunteerSignUpModalProps) {
-  const [preferences, setPreferences] = React.useState<VolunteerProfile>(initialPreferences);
+  const [preferences, setPreferences] = React.useState<VolunteerProfile>(() => withDefaults(initialPreferences));
   const [newInterest, setNewInterest] = React.useState('');
   const [newSkill, setNewSkill] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   React.useEffect(() => {
-    setPreferences(initialPreferences);
+    setPreferences(withDefaults(initialPreferences));
   }, [initialPreferences]);
 
   const handleSubmit = async (e: React.FormEvent) => {

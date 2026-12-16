@@ -16,7 +16,7 @@ import { triggerBlobDownload, formatDisplayDate } from '@/lib/utils'
 import { CheckCircle, XCircle } from 'lucide-react'
 
 function ClubExternalTicketsPageInner() {
-  const params = useParams() as any
+  const params = useParams<{ clubId: string }>()
   const clubId = params.clubId
   const { user } = useAuth()
   const [requests, setRequests] = useState<ExternalTicketRequest[]>([])
@@ -29,29 +29,36 @@ function ClubExternalTicketsPageInner() {
 
   useEffect(() => {
     if (!clubId || !hasClubAccess) return
+    let ignore = false
     const load = async () => {
       setLoading(true)
-      const resp = await apiClient.listExternalTicketRequestsForClub(clubId, { limit: 200 })
-      // resp.data may either be the array or an object { success: true, data: [...] }
-      if (resp.success && resp.data) {
-        const payload: any = resp.data
-        const arr = Array.isArray(payload) ? payload : (payload.data || payload)
-        if (Array.isArray(arr)) setRequests(arr as any)
-        else toast.error('Failed to load requests')
-      } else {
-        toast.error('Failed to load requests')
+      try {
+        const resp = await apiClient.listExternalTicketRequestsForClub(clubId, { limit: 200 })
+        if (ignore) return
+        // resp.data may either be the array or an object { success: true, data: [...] }
+        if (resp.success && resp.data) {
+          const payload = resp.data as ExternalTicketRequest[] | { data?: ExternalTicketRequest[] }
+          const arr = Array.isArray(payload) ? payload : (payload.data || payload)
+          if (Array.isArray(arr)) setRequests(arr)
+          else toast.error('Failed to load requests')
+        } else {
+          toast.error('Failed to load requests')
+        }
+      } catch {
+        if (!ignore) toast.error('Failed to load requests')
+      } finally {
+        if (!ignore) setLoading(false)
       }
-      setLoading(false)
     }
     load()
+    return () => { ignore = true }
   }, [clubId, hasClubAccess])
 
   const updateStatus = async (id: string, status: string) => {
-    const resp = await apiClient.updateExternalTicketRequestStatus(id, status as any)
+    const resp = await apiClient.updateExternalTicketRequestStatus(id, status as ExternalTicketRequest['status'])
     if (resp.success) {
-      const updated = (resp.data as any)?.data || (resp.data as any)
-      setRequests((r) => r.map(req => req._id === id ? (updated as any) : req))
-      // console.log("setting requests", requests.map(req => req._id === id ? (updated as any) : req))
+      const updated = (resp.data as { data?: ExternalTicketRequest } | undefined)?.data || (resp.data as ExternalTicketRequest | undefined)
+      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status: status as ExternalTicketRequest['status'] }) } : req))
       toast.success('Status updated')
     } else {
       toast.error('Failed to update status')
@@ -72,7 +79,7 @@ function ClubExternalTicketsPageInner() {
       const filename = result.filename || `external_ticket_requests_${clubId}_${Date.now()}.xlsx`
       triggerBlobDownload(blob, filename)
       toast.success('Download started')
-    } catch (err: any) {
+    } catch (err: unknown) {
       // console.error('Export error', err)
       toast.error('Failed to export requests')
     } finally {
@@ -155,7 +162,9 @@ function ClubExternalTicketsPageInner() {
                           </TableCell>
                           <TableCell>
                             <Badge className={r.status === 'fulfilled' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}>
-                              {r.status === 'fulfilled' ? (
+                              {['rejected', 'on_hold', 'cancelled_by_member'].includes(r.status) ? (
+                                <>{r.status === 'on_hold' ? 'On Hold' : r.status === 'rejected' ? 'Rejected' : 'Cancelled by Member'}</>
+                              ) : r.status === 'fulfilled' ? (
                                 <>
                                   <CheckCircle className="w-3 h-3 mr-1" />
                                   Fulfilled
@@ -179,7 +188,7 @@ function ClubExternalTicketsPageInner() {
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            {r.status !== 'fulfilled' ? (
+                            {['rejected', 'on_hold', 'cancelled_by_member'].includes(r.status) ? null : r.status !== 'fulfilled' ? (
                               <Button variant="default" size="sm" onClick={() => updateStatus(r._id, 'fulfilled')}>
                                 Mark Fulfilled
                               </Button>

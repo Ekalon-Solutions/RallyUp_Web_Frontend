@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CreditCard, Edit, Eye, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { MembershipCard } from "@/components/membership-card"
 import { MembershipCardEditor, CardEditorResult } from "@/components/admin/membership-card-editor"
-import { apiClient, PublicMembershipCardDisplay, CreateMembershipCardRequest } from "@/lib/api"
+import { apiClient, MembershipPlan, PublicMembershipCardDisplay, CreateMembershipCardRequest } from "@/lib/api"
 import { toast } from "sonner"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -18,6 +18,7 @@ import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { isFeatureEnabled } from "@/lib/clubFeatures"
 import { LockedFeaturePage } from "@/components/feature-gate"
 import { MEMBERSHIP_CARD_PREVIEW_PROFILE_PICTURE } from "@/lib/membershipCardProfile"
+import type { CaughtError, LooseResponse } from '@/lib/caught-error'
 import {
   CARD_STYLE_COLORS,
   CARD_STYLE_OPTIONS,
@@ -33,7 +34,7 @@ function MembershipCardsPage() {
   const [cards, setCards] = useState<PublicMembershipCardDisplay[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [membershipPlans, setMembershipPlans] = useState<any[]>([])
+  const [membershipPlans, setMembershipPlans] = useState<MembershipPlan[]>([])
   const [selectedPlanId, setSelectedPlanId] = useState<string>("")
   const [newCardStyle, setNewCardStyle] = useState<CardStyleKey>("default")
   const [isCreating, setIsCreating] = useState(false)
@@ -44,14 +45,14 @@ function MembershipCardsPage() {
     try {
       const cardsResponse = await apiClient.getClubMembershipCards(targetClubId, { isTemplate: true, limit: 100 })
       if (cardsResponse.success && cardsResponse.data) {
-        let cardsData: any[] = []
+        let cardsData: PublicMembershipCardDisplay[] = []
         if (Array.isArray(cardsResponse.data)) {
           cardsData = cardsResponse.data
         } else if (cardsResponse.data.data && Array.isArray(cardsResponse.data.data)) {
           cardsData = cardsResponse.data.data
         }
 
-        const validCards = cardsData.filter((item: any) =>
+        const validCards = cardsData.filter((item) =>
           item &&
           item.card &&
           item.card._id &&
@@ -64,16 +65,17 @@ function MembershipCardsPage() {
         setCards(validCards)
         setError(null)
       } else {
-        const errorDetails = (cardsResponse as any).errorDetails || {}
+        const errorDetails = (cardsResponse as LooseResponse).errorDetails || {}
         const errorMessage = cardsResponse.error || 'Unknown error occurred'
-        const statusCode = errorDetails.statusCode || (cardsResponse as any).statusCode || 'Unknown'
+        const statusCode = errorDetails.statusCode || (cardsResponse as LooseResponse).statusCode || 'Unknown'
         setError(errorMessage)
         setCards([])
         toast.error("Error Loading Membership Cards", {
           description: `Failed to fetch membership cards for club (ID: ${targetClubId}): ${errorMessage}. Status: ${statusCode}. ${errorDetails.message ? `Details: ${errorDetails.message}.` : ''} Please check your authentication and try again.`,
         })
       }
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       const errorMessage = err?.message || 'Network error or server unavailable'
       const errorDetails = err?.response?.data || {}
       const statusCode = err?.response?.status || 'Unknown'
@@ -88,9 +90,9 @@ function MembershipCardsPage() {
   const fetchPlans = useCallback(async (targetClubId: string) => {
     const plansResponse = await apiClient.getMembershipPlans(targetClubId)
     if (plansResponse.success && plansResponse.data) {
-      const plansData = Array.isArray(plansResponse.data) ? plansResponse.data : ((plansResponse.data as any)?.data || [])
+      const plansData = Array.isArray(plansResponse.data) ? plansResponse.data : ((plansResponse.data as { data?: MembershipPlan[] })?.data || [])
       setMembershipPlans(plansData)
-      return plansData as any[]
+      return plansData
     }
     setMembershipPlans([])
     return []
@@ -111,12 +113,13 @@ function MembershipCardsPage() {
 
         const plansData = await fetchPlans(activeClubId)
         const urlPlanId = searchParams.get("planId")
-        if (urlPlanId && plansData.some((p: any) => p._id === urlPlanId)) {
+        if (urlPlanId && plansData.some((p) => p._id === urlPlanId)) {
           setSelectedPlanId(urlPlanId)
         }
 
         await fetchCards(activeClubId)
-      } catch (err: any) {
+      } catch (errRaw: unknown) {
+        const err = errRaw as CaughtError
         const errorMessage = err?.message || 'Network error or server unavailable'
         const errorDetails = err?.response?.data || {}
         const statusCode = err?.response?.status || 'Unknown'
@@ -172,16 +175,17 @@ function MembershipCardsPage() {
           await fetchCards(effectiveClubId)
         }
       } else {
-        const errorDetails = (response as any).errorDetails || {}
+        const errorDetails = (response as LooseResponse).errorDetails || {}
         const errorMessage = response.error || 'Unknown error occurred'
-        const statusCode = errorDetails.statusCode || (response as any).statusCode || 'Unknown'
+        const statusCode = errorDetails.statusCode || (response as LooseResponse).statusCode || 'Unknown'
         const validationErrors = errorDetails.errors || errorDetails.validationErrors || []
         const validationMsg = validationErrors.length > 0 ? ` Validation errors: ${validationErrors.join(', ')}.` : ''
         toast.error("Failed to Create Membership Card", {
           description: `Failed to create membership card for plan "${planName}" (Plan ID: ${selectedPlanId}): ${errorMessage}. Status: ${statusCode}.${validationMsg} ${errorDetails.message ? `Details: ${errorDetails.message}.` : ''} Please check the plan details and try again.`,
         })
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const errorMessage = error?.message || 'Network error or server unavailable'
       const errorDetails = error?.response?.data || {}
       const statusCode = error?.response?.status || 'Unknown'
@@ -211,12 +215,13 @@ function MembershipCardsPage() {
           description: `Membership card for plan "${planName}" (Card number: ${cardNumber}) has been deleted successfully.`,
         })
       } else {
-        const errorDetails = (response as any).errorDetails || {}
+        const errorDetails = (response as LooseResponse).errorDetails || {}
         const errorMessage = response.error || 'Unknown error occurred'
-        const statusCode = errorDetails.statusCode || (response as any).statusCode || 'Unknown'
+        const statusCode = errorDetails.statusCode || (response as LooseResponse).statusCode || 'Unknown'
         throw new Error(`Failed to delete card: ${errorMessage} (Status: ${statusCode})`)
       }
-    } catch (error: any) {
+    } catch (errorRaw: unknown) {
+      const error = errorRaw as CaughtError
       const errorMessage = error?.message || 'Network error or server unavailable'
       toast.error("Failed to Delete Membership Card", {
         description: `Failed to delete membership card for plan "${planName}" (Card ID: ${cardId}): ${errorMessage}. Please try again.`,
@@ -230,7 +235,8 @@ function MembershipCardsPage() {
       setLoading(true)
       await fetchPlans(effectiveClubId)
       await fetchCards(effectiveClubId)
-    } catch (err: any) {
+    } catch (errRaw: unknown) {
+      const err = errRaw as CaughtError
       const errorMessage = err?.message || 'Network error or server unavailable'
       toast.error("Error Refreshing Data", {
         description: `Failed to refresh membership cards and plans for club (ID: ${effectiveClubId}) due to: ${errorMessage}. Please check your connection and try again.`,
@@ -262,7 +268,7 @@ function MembershipCardsPage() {
     const updated = response.data
 
     if (!response.success) {
-      const errorDetails = (response as any).errorDetails || {}
+      const errorDetails = (response as LooseResponse).errorDetails || {}
       const errorMessage = response.error || 'Unknown error occurred'
       const validationErrors = errorDetails.errors || errorDetails.validationErrors || []
       const validationMsg = validationErrors.length > 0 ? ` Validation errors: ${validationErrors.join(', ')}.` : ''
