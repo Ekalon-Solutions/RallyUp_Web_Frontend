@@ -43,6 +43,11 @@ export default function MemberChantsPage() {
   const [playingAudio, setPlayingAudio] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
 
+  // a new search/filter must restart from page 1
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedFileType, searchTerm]);
+
   useEffect(() => {
     if (user && clubId) {
       fetchChants();
@@ -60,31 +65,32 @@ export default function MemberChantsPage() {
         return
       }
 
-      const params: any = { page: 1, limit: 100 }
-      if (selectedFileType !== 'all') params.fileType = selectedFileType
+      const params: { page: number; limit: number; fileType?: 'text' | 'image' | 'audio' | 'iframe'; search?: string } = { page: currentPage, limit: 12 }
+      if (selectedFileType !== 'all') params.fileType = selectedFileType as 'text' | 'image' | 'audio' | 'iframe'
       if (searchTerm) params.search = searchTerm
 
       const response = await apiClient.getChants(clubId, params)
 
-      let allChants: Chant[] = []
       if (response.success && response.data) {
-        allChants = Array.isArray(response.data.chants) ? response.data.chants : []
+        setChants(Array.isArray(response.data.chants) ? response.data.chants : [])
+        setTotalPages(response.data.pagination?.pages ?? 1)
+      } else {
+        setChants([])
+        setTotalPages(0)
       }
 
-      allChants.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-
-      const itemsPerPage = 12;
-      const startIndex = (currentPage - 1) * itemsPerPage;
-      const endIndex = startIndex + itemsPerPage;
-      const paginatedChants = allChants.slice(startIndex, endIndex);
-      
-      setChants(paginatedChants);
-      setTotalPages(Math.ceil(allChants.length / itemsPerPage));
-      
     } catch (error) {
       toast.error("Failed to fetch chants");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const safeHttpsUrl = (url?: string) => {
+    try {
+      return url && new URL(url).protocol === 'https:' ? url : null;
+    } catch {
+      return null;
     }
   };
 
@@ -230,11 +236,11 @@ export default function MemberChantsPage() {
                       </div>
                     )}
                     
-                    {chant.fileType === 'iframe' && chant.iframeUrl && (
+                    {chant.fileType === 'iframe' && safeHttpsUrl(chant.iframeUrl) && (
                       <div className="space-y-3">
                         <div className="border rounded-lg overflow-hidden bg-muted/50">
                           <iframe
-                            src={chant.iframeUrl}
+                            src={safeHttpsUrl(chant.iframeUrl)!}
                             width={chant.iframeWidth || '100%'}
                             height={chant.iframeHeight || '600px'}
                             className="w-full border-0"
@@ -252,7 +258,7 @@ export default function MemberChantsPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => window.open(chant.iframeUrl, '_blank')}
+                            onClick={() => window.open(safeHttpsUrl(chant.iframeUrl)!, '_blank', 'noopener,noreferrer')}
                           >
                             <Globe className="w-4 h-4 mr-2" />
                             Open in new tab
@@ -278,6 +284,7 @@ export default function MemberChantsPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleAudioPlay(chant._id)}
+                            aria-label={playingAudio === chant._id ? `Pause ${chant.title}` : `Play ${chant.title}`}
                             className="flex-shrink-0"
                           >
                             {playingAudio === chant._id ? (
@@ -296,6 +303,7 @@ export default function MemberChantsPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => window.open(chant.fileUrl, '_blank')}
+                            aria-label={`Download ${chant.title}`}
                             className="flex-shrink-0"
                           >
                             <Download className="w-4 h-4" />
@@ -319,6 +327,7 @@ export default function MemberChantsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={toggleMute}
+                                aria-label={isMuted ? 'Unmute' : 'Mute'}
                                 className="p-1 h-6 w-6"
                               >
                                 {isMuted ? (

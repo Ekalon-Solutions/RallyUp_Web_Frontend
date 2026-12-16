@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useRef, useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -58,7 +58,6 @@ function formatCurrency(amount: number, currency = "INR") {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
-    maximumFractionDigits: 0,
   }).format(amount)
 }
 
@@ -86,8 +85,11 @@ export function EventRefundLogPanel({ eventId, eventTitle }: Props = {}) {
   const [page, setPage] = useState(1)
   const [data, setData] = useState<ReportData | null>(null)
 
+  const fetchSeq = useRef(0)
+
   const fetchLog = useCallback(async () => {
     if (!clubId) return
+    const seq = ++fetchSeq.current
     setLoading(true)
     setAccessDenied(false)
     try {
@@ -98,11 +100,13 @@ export function EventRefundLogPanel({ eventId, eventTitle }: Props = {}) {
         page,
         limit: 50,
       })
+      if (seq !== fetchSeq.current) return
       if (res.success && res.data) {
         setData(res.data as ReportData)
       } else {
-        const code = (res as any).code ?? (res as any).data?.code
-        if (code === "FINANCIAL_ADMIN_REQUIRED" || (res as any).status === 403) {
+        const r = res as { code?: string; status?: number; data?: { code?: string } }
+        const code = r.code ?? r.data?.code
+        if (code === "FINANCIAL_ADMIN_REQUIRED" || r.status === 403) {
           setAccessDenied(true)
           setData(null)
         } else {
@@ -111,10 +115,11 @@ export function EventRefundLogPanel({ eventId, eventTitle }: Props = {}) {
         }
       }
     } catch {
+      if (seq !== fetchSeq.current) return
       toast.error("Error loading event refund log")
       setData(null)
     } finally {
-      setLoading(false)
+      if (seq === fetchSeq.current) setLoading(false)
     }
   }, [clubId, eventId, policyFilter, page])
 
@@ -165,6 +170,8 @@ export function EventRefundLogPanel({ eventId, eventTitle }: Props = {}) {
   }
 
   const summary = data?.summary
+  // Summary has no currency of its own; use the rows' currency (clubs sell in one currency), INR fallback
+  const summaryCurrency = data?.rows[0]?.currency || "INR"
 
   return (
     <div className="space-y-6">
@@ -214,14 +221,14 @@ export function EventRefundLogPanel({ eventId, eventTitle }: Props = {}) {
           <Card>
             <CardContent className="pt-4">
               <p className="text-xs text-muted-foreground">Ticket revenue</p>
-              <p className="text-2xl font-bold">{formatCurrency(summary.totalRevenue)}</p>
+              <p className="text-2xl font-bold">{formatCurrency(summary.totalRevenue, summaryCurrency)}</p>
             </CardContent>
           </Card>
           <Card className="border-amber-200 dark:border-amber-900">
             <CardContent className="pt-4">
               <p className="text-xs text-muted-foreground">Total savings (blocked refunds)</p>
               <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">
-                {formatCurrency(summary.totalSavings)}
+                {formatCurrency(summary.totalSavings, summaryCurrency)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
                 {summary.blockedAttemptCount} blocked attempt

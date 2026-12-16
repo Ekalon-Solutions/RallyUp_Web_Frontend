@@ -9,6 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner'
 import { useAuth } from '@/contexts/auth-context'
 
+// Stored ISO (UTC) -> 'YYYY-MM-DDTHH:mm' in local time, as datetime-local requires.
+function isoToLocalInput(iso?: string): string {
+  const d = iso ? new Date(iso) : null
+  if (!d || Number.isNaN(d.getTime())) return ''
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
 export default function RedemptionSettingsTab() {
   // Point value is platform-wide; the backend only accepts changes from the system owner.
   const { user } = useAuth()
@@ -16,13 +23,15 @@ export default function RedemptionSettingsTab() {
   const [loading, setLoading] = useState(true)
   const [settings, setSettings] = useState<any>(null)
   const [onePointValue, setOnePointValue] = useState<number>(0)
-  const [form, setForm] = useState<any>({ points: 100, currencyAmount: 0, currency: 'INR', expiryPolicy: 'never', expiryCustomEndDate: '' })
+  const [form, setForm] = useState<any>({ points: 100, currencyAmount: 0, currency: 'INR', expiryPolicy: 'never', expiryCustomEndDate: '', expiryMonths: '', expiryMonthDay: { month: '', day: '' } })
   const [confirming, setConfirming] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [affectedCount, setAffectedCount] = useState<number | null>(null)
 
   useEffect(() => {
     const load = async () => {
       setLoading(true)
+      try {
       const resp = await apiClient.getRedemptionSettings()
       if (resp.success && resp.data) {
         setSettings(resp.data.settings)
@@ -34,18 +43,24 @@ export default function RedemptionSettingsTab() {
           expiryPolicy: resp.data.settings?.expiryPolicy || 'never',
           expiryMonths: resp.data.settings?.expiryMonths || '',
           expiryMonthDay: resp.data.settings?.expiryMonthDay || { month: '', day: '' },
-          expiryCustomEndDate: resp.data.settings?.expiryCustomEndDate || ''
+          expiryCustomEndDate: isoToLocalInput(resp.data.settings?.expiryCustomEndDate)
         })
       } else {
         toast.error('Failed to load redemption settings')
       }
-      setLoading(false)
+      } catch {
+        toast.error('Failed to load redemption settings')
+      } finally {
+        setLoading(false)
+      }
     }
     load()
   }, [])
 
   const handleSave = async (confirmFlag = false) => {
+    if (saving) return
     try {
+      setSaving(true)
       const points = Number(form.points)
       const currencyAmount = Number(form.currencyAmount)
       if (!Number.isFinite(points) || !Number.isFinite(currencyAmount)) {
@@ -90,6 +105,8 @@ export default function RedemptionSettingsTab() {
       }
     } catch (e: any) {
       toast.error(e?.message || 'Error saving settings')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -154,10 +171,10 @@ export default function RedemptionSettingsTab() {
 
       {canEdit && (
       <div className="flex items-center gap-3">
-        <Button onClick={() => handleSave(false)}>Save</Button>
+        <Button disabled={saving} onClick={() => handleSave(false)}>Save</Button>
         {confirming && (
           <>
-            <Button variant="destructive" onClick={() => handleSave(true)}>Confirm Retroactive Expiry ({affectedCount})</Button>
+            <Button variant="destructive" disabled={saving} onClick={() => handleSave(true)}>Confirm Retroactive Expiry ({affectedCount})</Button>
             <Button onClick={() => { setConfirming(false); setAffectedCount(null); }}>Cancel</Button>
           </>
         )}

@@ -87,6 +87,7 @@ export default function SplashPage() {
                       }
                     }
                   } catch (error) {
+                    console.warn('Failed to load club settings logo', error)
                   }
                   return club
                 })
@@ -154,6 +155,7 @@ export default function SplashPage() {
                 }
               }
             } catch (error) {
+              console.warn('Failed to load club settings logo', error)
             }
             return club
           })
@@ -166,7 +168,7 @@ export default function SplashPage() {
           return
         }
 
-        if (clubsList.length === 1 && !activeClubId && !isAdmin) {
+        if (clubsList.length === 1 && !isAdmin && !clubsList.some(c => c._id === activeClubId)) {
           setActiveClubId(clubsList[0]._id)
           router.push('/dashboard')
           return

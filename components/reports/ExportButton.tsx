@@ -8,6 +8,7 @@
  */
 
 import { useState } from "react"
+import { toast } from "sonner"
 import { Download, Loader2, FileSpreadsheet, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -47,6 +48,9 @@ export function ExportButton({
     setExportingFormat(format)
     try {
       await onExport(format)
+    } catch (err) {
+      console.error("Export failed:", err)
+      toast.error("Export failed. Please try again.")
     } finally {
       setExportingFormat(null)
     }

@@ -1,12 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useSystemOwnerReportScope } from "@/hooks/useSystemOwnerReportScope"
 import { buildReportQueryParams, shouldFetchReport, resolveExportClubId } from "@/lib/reportHelpers"
 import { useReportAuthorization } from "@/hooks/useReportAuthorization"
 import { apiClient } from "@/lib/api"
+import { formatLocalDate } from "@/lib/timezone"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -113,8 +114,11 @@ export default function PickupDeliveryReportPage() {
 
   const [page, setPage] = useState(1)
 
+  const reqIdRef = useRef(0)
+
   const fetchReport = useCallback(async () => {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
+    const reqId = ++reqIdRef.current
     setLoading(true)
     try {
       const queryParams = buildReportQueryParams({
@@ -132,6 +136,7 @@ export default function PickupDeliveryReportPage() {
       }
 
       const res = await apiClient.getPickupDeliveryReport(queryParams)
+      if (reqId !== reqIdRef.current) return // stale response
       if (res.success && res.data) {
         // Mandatory Pattern v1.2 data extraction
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
@@ -151,10 +156,11 @@ export default function PickupDeliveryReportPage() {
         setData([])
       }
     } catch {
+      if (reqId !== reqIdRef.current) return
       toast.error("Error loading pickup & delivery report")
       setData([])
     } finally {
-      setLoading(false)
+      if (reqId === reqIdRef.current) setLoading(false)
     }
   }, [clubId, selectedClubId, isSystemOwner, page, sort, filters, auth.authorized])
 
@@ -164,12 +170,16 @@ export default function PickupDeliveryReportPage() {
     fetchReport()
   }, [fetchReport])
 
+  // Accumulate couriers seen across pages so the list does not shrink when filtering; reset on club switch.
   useEffect(() => {
-    if (data.length > 0) {
-      const unique = [...new Set(data.map((r) => r.courierName).filter(Boolean))]
-      unique.sort()
-      setCourierOptions(unique.map((c) => ({ value: c, label: c })))
-    }
+    setCourierOptions([])
+  }, [selectedClubId])
+  useEffect(() => {
+    if (data.length === 0) return
+    setCourierOptions((prev) => {
+      const unique = [...new Set([...prev.map((c) => c.value), ...data.map((r) => r.courierName).filter(Boolean)])].sort()
+      return unique.length === prev.length ? prev : unique.map((c) => ({ value: c, label: c }))
+    })
   }, [data])
 
   const handleApplyFilters = (newFilters: ReportFiltersState) => {
@@ -279,13 +289,13 @@ export default function PickupDeliveryReportPage() {
     {
       key: "shippedDate",
       header: "Shipped Date",
-      accessor: (row) => (row.shippedDate ? row.shippedDate.slice(0, 10) : "N/A"),
+      accessor: (row) => (row.shippedDate ? formatLocalDate(row.shippedDate, "date-numeric") : "N/A"),
       width: "w-32",
     },
     {
       key: "deliveredDate",
       header: "Delivered Date",
-      accessor: (row) => (row.deliveredDate ? row.deliveredDate.slice(0, 10) : "N/A"),
+      accessor: (row) => (row.deliveredDate ? formatLocalDate(row.deliveredDate, "date-numeric") : "N/A"),
       width: "w-32",
     },
     {

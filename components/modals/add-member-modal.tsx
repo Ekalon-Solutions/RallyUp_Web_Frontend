@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -83,6 +83,8 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   })
 
   const [selectedPlan, setSelectedPlan] = useState<MembershipPlan | null>(null)
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (resetTimerRef.current) clearTimeout(resetTimerRef.current) }, [])
   const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true)
   const [lastAddStatus, setLastAddStatus] = useState<AddMemberResultStatus>('added')
   const [fetchedClubName, setFetchedClubName] = useState<string>("")
@@ -105,6 +107,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   }, [resolvedClubId])
 
   useEffect(() => {
+    if (open && resetTimerRef.current) clearTimeout(resetTimerRef.current)
     if (open && resolvedClubId) {
       fetchMembershipPlans()
     }
@@ -132,6 +135,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
         )
       }
     } catch (error) {
+      console.error('Failed to load membership plans', error)
     }
   }
 
@@ -249,12 +253,13 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
       const result = { name, email: userData.email, status }
       onMemberAdded?.(result)
 
-      setTimeout(() => {
+      resetTimerRef.current = setTimeout(() => {
         resetForm()
         setOpen(false)
       }, 2000)
     } catch (error) {
-      toast.error('Failed to create member. Please check the details and try again.')
+      console.error('Failed to create member', error)
+      toast.error((error as Error)?.message || 'Failed to create member. Please check the details and try again.')
     } finally {
       setIsLoading(false)
     }
@@ -286,6 +291,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
   }
 
   const handleClose = () => {
+    if (resetTimerRef.current) clearTimeout(resetTimerRef.current)
     if (step !== "success") {
       resetForm()
     }
@@ -665,7 +671,7 @@ export function AddMemberModal({ trigger, onMemberAdded, clubId: clubIdProp, clu
             Cancel
           </Button>
           {step === "membership-selection" ? (
-            <Button onClick={handleSubmit} disabled={isLoading || !selectedPlan}>
+            <Button onClick={handleSubmit} disabled={isLoading || (membershipPlans.length > 0 && !selectedPlan)}>
               {isLoading ? "Creating..." : "Create Member"}
             </Button>
           ) : (

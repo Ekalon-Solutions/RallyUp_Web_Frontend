@@ -100,6 +100,7 @@ export const useMessaging = ({
     if (!socket) return;
 
     const handleNewMessage = (message: Message) => {
+      if (message.connection && message.connection !== connectionIdRef.current) return;
       onNewMessageRef.current?.(message);
     };
 

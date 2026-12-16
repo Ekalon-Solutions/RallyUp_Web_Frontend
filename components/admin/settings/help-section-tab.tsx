@@ -218,6 +218,8 @@ export function HelpSectionTab() {
                             variant="ghost"
                             size="sm"
                             onClick={() => toggleFAQ(faq.id)}
+                            aria-expanded={faq.expanded}
+                            aria-label={`${faq.expanded ? "Collapse" : "Expand"} FAQ ${index + 1}`}
                             className="p-0 h-6 w-6"
                           >
                             {faq.expanded ? (
@@ -267,6 +269,7 @@ export function HelpSectionTab() {
                         variant="ghost"
                         size="sm"
                         onClick={() => removeFAQ(faq.id)}
+                        aria-label={`Delete FAQ ${index + 1}`}
                         className="text-destructive hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />

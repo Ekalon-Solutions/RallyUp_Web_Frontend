@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -54,10 +54,14 @@ export function LogisticsReportPanel({ clubId }: LogisticsReportPanelProps) {
     month,
   }
 
+  const fetchSeq = useRef(0)
+
   const fetchReport = useCallback(async () => {
+    const seq = ++fetchSeq.current
     setLoading(true)
     try {
       const res = await apiClient.getLogisticsReport(filters)
+      if (seq !== fetchSeq.current) return
       if (res.success && res.data) {
         setData(res.data)
         if (courierName === "all") {
@@ -68,10 +72,11 @@ export function LogisticsReportPanel({ clubId }: LogisticsReportPanelProps) {
         setData(null)
       }
     } catch {
+      if (seq !== fetchSeq.current) return
       toast.error("Error loading logistics report")
       setData(null)
     } finally {
-      setLoading(false)
+      if (seq === fetchSeq.current) setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clubId, deliveryStatus, courierName, month])
@@ -312,6 +317,11 @@ function EditLogisticsDialog({ order, onClose, onSaved }: EditLogisticsDialogPro
   if (!order) return null
 
   const handleSave = async () => {
+    const values = [chargedWeight, freightCharge, rtoCharge].filter((v) => v !== "")
+    if (values.some((v) => !Number.isFinite(Number(v)) || Number(v) < 0)) {
+      toast.error("Weight and charges must be non-negative numbers")
+      return
+    }
     setSaving(true)
     try {
       const payload: { shiprocketChargedWeight?: number; shiprocketFreightCharge?: number; rtoCharge?: number } = {}

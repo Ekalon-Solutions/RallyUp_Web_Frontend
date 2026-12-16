@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Clock, Users, Calendar } from 'lucide-react';
 import { VolunteerOpportunity } from '@/lib/api';
+import { activeSignups } from '@/lib/volunteerSignup';
 
 interface VolunteerOpportunitiesWidgetProps {
   opportunities: VolunteerOpportunity[];
@@ -73,17 +74,17 @@ export function VolunteerOpportunitiesWidget({
                       <span>{slot.startTime} - {slot.endTime}</span>
                       <div className="flex items-center gap-1">
                         <Users className="w-3 h-3" />
-                        <span>{slot.volunteersAssigned.length}/{slot.volunteersNeeded}</span>
+                        <span>{activeSignups(slot.volunteersAssigned).length}/{slot.volunteersNeeded}</span>
                       </div>
                     </div>
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => onSignUp(opportunity._id, slot._id)}
-                      disabled={slot.volunteersAssigned.length >= slot.volunteersNeeded}
+                      disabled={activeSignups(slot.volunteersAssigned).length >= slot.volunteersNeeded}
                       className="h-6 px-2 text-xs"
                     >
-                      {slot.volunteersAssigned.length >= slot.volunteersNeeded ? 'Full' : 'Sign Up'}
+                      {activeSignups(slot.volunteersAssigned).length >= slot.volunteersNeeded ? 'Full' : 'Sign Up'}
                     </Button>
                   </div>
                 ))}

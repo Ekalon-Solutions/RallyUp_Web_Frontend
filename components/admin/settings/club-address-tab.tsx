@@ -213,6 +213,8 @@ export function ClubAddressTab() {
 
   const handleDelete = async (addressId: string) => {
     if (!clubId) return
+    const isDefault = addresses.find((a) => a._id === addressId)?.isDefault
+    if (!window.confirm(isDefault ? "This is the default pickup address. Remove it anyway?" : "Remove this pickup address?")) return
     try {
       const response = await apiClient.deleteClubPickupAddress(clubId, addressId)
       if (!response.success) {

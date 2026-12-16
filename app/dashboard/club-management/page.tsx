@@ -493,8 +493,8 @@ export default function ClubManagementPage() {
         return
       }
 
-      if (formToSubmit.platformFeePercent > 100) {
-        toast.error('Platform fee should be less than 100%')
+      if (!(formToSubmit.platformFeePercent >= 0) || formToSubmit.platformFeePercent > 100) {
+        toast.error('Platform fee must be between 0% and 100%')
         setCreating(false)
         return
       }
@@ -945,7 +945,7 @@ export default function ClubManagementPage() {
                           value={createForm.settings.maxMembers}
                           onChange={(e) => setCreateForm({ 
                             ...createForm, 
-                            settings: { ...createForm.settings, maxMembers: parseInt(e.target.value) || 1000 }
+                            settings: { ...createForm.settings, maxMembers: parseInt(e.target.value, 10) || 1000 }
                           })}
                           placeholder="1000"
                         />
@@ -1000,7 +1000,10 @@ export default function ClubManagementPage() {
           />
         </div>
 
-        <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <Dialog open={isDeleteDialogOpen} onOpenChange={(open) => {
+          setIsDeleteDialogOpen(open)
+          if (!open) { setOtpSent(false); setOtp(""); setSessionInfo(null) }
+        }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Delete Club</DialogTitle>

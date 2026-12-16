@@ -103,7 +103,7 @@ export default function RevenueReconciliationPage() {
       <div className="space-y-6 max-w-5xl mx-auto pb-10">
         <div className="flex items-center gap-4 flex-wrap">
           <Link href="/dashboard/events">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" aria-label="Back to events">
               <ArrowLeft className="w-4 h-4 mr-2" />
             </Button>
           </Link>

@@ -29,7 +29,7 @@ function ForceLogoutListener() {
 }
 
 export const SocketWrapper: React.FC<SocketWrapperProps> = ({ children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,7 +39,8 @@ export const SocketWrapper: React.FC<SocketWrapperProps> = ({ children }) => {
     } else {
       setToken(null);
     }
-  }, [isAuthenticated]);
+  // user changes on login/switchRole/profile reload, which is when the stored token rotates
+  }, [isAuthenticated, user]);
 
   return (
     <SocketProvider token={token || undefined}>

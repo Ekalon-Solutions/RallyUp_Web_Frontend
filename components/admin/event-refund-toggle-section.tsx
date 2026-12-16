@@ -104,6 +104,10 @@ export function EventRefundToggleSection({
   }
 
   const addTier = () => {
+    if (!(newTier.refundPercentage >= 0 && newTier.refundPercentage <= 100)) {
+      setTierError("Refund % must be between 0 and 100")
+      return
+    }
     const next = [...refundTiers, makeTier(newTier.value, newTier.unit, newTier.refundPercentage)]
     const err = validateTiers(next)
     if (err) { setTierError(err); return }
@@ -160,7 +164,7 @@ export function EventRefundToggleSection({
               </Tooltip>
             </div>
             {isFreeEvent ? (
-              <p className="text-sm text-muted-foreground">
+              <p id="refund-free-event-hint" className="text-sm text-muted-foreground">
                 Refund settings are not applicable to free events. Zero-value tickets cannot be refunded.
               </p>
             ) : cannotEnableRefunds ? (
@@ -233,6 +237,7 @@ export function EventRefundToggleSection({
                           variant="ghost"
                           className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
                           onClick={() => removeTier(origIdx)}
+                          aria-label={`Remove ${tierThresholdValue(tier)} ${tierDisplayUnit(tier)} before event tier`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -245,9 +250,10 @@ export function EventRefundToggleSection({
               {refundTiers.length < 5 && (
                 <div className="flex gap-2 items-end pt-1">
                   <div className="grid gap-1 flex-1">
-                    <Label className="text-xs">Before event</Label>
+                    <Label htmlFor="new-tier-value" className="text-xs">Before event</Label>
                     <div className="flex gap-1.5">
                       <Input
+                        id="new-tier-value"
                         type="number"
                         min={0}
                         value={newTier.value}
@@ -269,8 +275,9 @@ export function EventRefundToggleSection({
                     </div>
                   </div>
                   <div className="grid gap-1 flex-1">
-                    <Label className="text-xs">Refund %</Label>
+                    <Label htmlFor="new-tier-percentage" className="text-xs">Refund %</Label>
                     <Input
+                      id="new-tier-percentage"
                       type="number"
                       min={0}
                       max={100}

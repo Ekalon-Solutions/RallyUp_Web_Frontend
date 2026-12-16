@@ -65,8 +65,8 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
 
   const formatPlanPeriod = (plan: PublicMembershipPlan) => {
     if (plan.planStartDate && plan.planEndDate) {
-      const start = new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-      const end = new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+      const start = new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+      const end = new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
       return `${start} – ${end}`
     }
     const duration = plan.duration ?? 0
@@ -197,10 +197,10 @@ export default function MembershipPlansClient({ clubId }: { clubId: string }) {
                         {(plan.planStartDate || plan.planEndDate) && (
                           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mt-2 justify-center">
                             {plan.planStartDate && (
-                              <span>Start: {new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                              <span>Start: {new Date(plan.planStartDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span>
                             )}
                             {plan.planEndDate && (
-                              <span>End: {new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                              <span>End: {new Date(plan.planEndDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</span>
                             )}
                           </div>
                         )}

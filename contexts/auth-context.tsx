@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { apiClient, User, Admin, SystemOwner, SESSION_EXPIRED_EVENT } from '../lib/api';
 import { buildAccessibleClubs, reconcileActiveClubId, isClubUsable } from '../lib/clubContext';
 import { clearAllFeatureCaches } from '../lib/featureCacheStore';
@@ -218,9 +218,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const reconciled = reconcileActiveClubId(storedClubId, accessible);
         if (reconciled) {
           setActiveClubId(reconciled);
-        } else if (storedClubId && (isSystemOwner || isAdmin)) {
-          // Preserve a previously stored selection even when accessible clubs are
+        } else if (storedClubId && (isSystemOwner || (isAdmin && accessible.length === 0))) {
+          // Preserve a previously stored selection only when accessible clubs are
           // empty (e.g. system_owner whose user profile lacks a clubs field).
+          // Admins with a non-empty list never keep an inaccessible club.
           setActiveClubId(storedClubId);
         } else {
           const fallback = deriveActiveClubIdFromUser(profile);
@@ -228,7 +229,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         return profile;
       }
-    } catch {
+    } catch (err) {
+      console.warn('Failed to hydrate profile; using fallback user data:', err);
     }
 
     const clubId = deriveActiveClubIdFromUser(fallbackUserData);
@@ -242,7 +244,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const token = localStorage.getItem('token');
       const userType = localStorage.getItem('userType');
-      // console.log('Checking auth with token:', token ? 'exists' : 'missing', 'UserType:', userType);
 
       if (!token) {
         clearAuthSessionCookie();
@@ -435,7 +436,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const currentRole = (hydrated as any)?.role || localStorage.getItem('userType') || 'member';
 
             if (getRoleRank(highestAccount.role) < getRoleRank(currentRole)) {
-              console.log(`Auto-switching login to highest role: ${highestAccount.role} (${highestAccount.accountId})`);
               const switchRes = await switchRole(highestAccount.accountType, highestAccount.accountId);
               if (switchRes.success) {
                 analytics.logLogin(email ? 'email' : 'phone', highestAccount.role);
@@ -567,6 +567,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const logoutRef = useRef<() => void>(() => {});
   const logout = () => {
     analytics.logLogout();
     const isVendorUser = user?.role === 'vendor' || (user as any)?.isVendor;
@@ -586,8 +587,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.location.href = isVendorUser ? '/vendor/login' : '/';
   };
 
+  logoutRef.current = logout;
+
   useEffect(() => {
-    const onSessionExpired = () => logout();
+    const onSessionExpired = () => logoutRef.current();
     window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
   }, []);

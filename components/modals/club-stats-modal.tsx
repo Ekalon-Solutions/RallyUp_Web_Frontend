@@ -89,6 +89,7 @@ export function ClubStatsModal({ club, trigger }: ClubStatsModalProps) {
 
   const getMembershipUtilization = () => {
     if (!stats) return 0
+    if (!stats.maxMembers) return 0
     return Math.round((stats.totalMembers / stats.maxMembers) * 100)
   }
 
@@ -174,9 +175,13 @@ export function ClubStatsModal({ club, trigger }: ClubStatsModalProps) {
                       {club.website && (
                         <div className="flex items-center gap-2">
                           <Globe className="w-4 h-4 text-muted-foreground" />
+                          {/^https?:\/\//i.test(club.website) ? (
                           <a href={club.website} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                             {club.website}
                           </a>
+                        ) : (
+                          <span>{club.website}</span>
+                        )}
                         </div>
                       )}
                       {club.address && (

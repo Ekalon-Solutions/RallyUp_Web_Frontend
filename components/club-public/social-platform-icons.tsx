@@ -73,6 +73,8 @@ export function SocialBrandButton({
   label: string
 }) {
   const styles = PLATFORM_STYLES[platform]
+  // Club-supplied URL: only allow http(s) so javascript:/data: links never render.
+  if (!/^https?:\/\//i.test(href.trim())) return null
   return (
     <a
       href={href}

@@ -99,6 +99,7 @@ export function CartModal({ isOpen, onClose, onCheckout }: CartModalProps) {
           }
         }
       } catch (e) {
+        console.error('Failed to load merchandise settings', e)
       }
     }
 
@@ -155,7 +156,7 @@ export function CartModal({ isOpen, onClose, onCheckout }: CartModalProps) {
                       {item.name}
                     </h3>
                     <p className="text-sm text-muted-foreground mb-2">
-                      Sold by {item.club.name}
+                      Sold by {typeof item.club === 'string' ? '' : item.club?.name}
                     </p>
                     
                     {/* Tags */}
@@ -269,22 +270,12 @@ export function CartModal({ isOpen, onClose, onCheckout }: CartModalProps) {
                     <span>Subtotal:</span>
                     <span>{formatCurrency(totalPrice, currency)}</span>
                   </div>
-                  {/* {merchandiseSettings?.enableShipping && (
-                    <div className="flex justify-between items-center">
-                      <span>Shipping:</span>
-                      {shippingCost === 0 ? (
-                        <span className="text-green-600">Free</span>
-                      ) : (
-                        <span>{formatCurrency(shippingCost, currency)}</span>
-                      )}
-                    </div>
-                  )}
                   {merchandiseSettings?.enableTax && taxAmount > 0 && (
                     <div className="flex justify-between items-center">
                       <span>Tax ({merchandiseSettings.taxRate}%):</span>
                       <span>{formatCurrency(taxAmount, currency)}</span>
                     </div>
-                  )} */}
+                  )}
                   <div className="flex justify-between items-center text-2xl font-bold">
                     <span>Total ({totalItems} items):</span>
                     <span>{formatCurrency(orderTotal, currency)}</span>

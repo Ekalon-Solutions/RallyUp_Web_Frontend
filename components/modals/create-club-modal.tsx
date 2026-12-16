@@ -63,12 +63,8 @@ export function CreateClubModal({ isOpen, onClose, onSuccess }: CreateClubModalP
     // Validate slug: required and URL-safe (lowercase letters, numbers, hyphens)
     const slugValue = (formData.slug || '').trim()
     const slugRegex = /^[a-z0-9-]+$/
-    if (!slugValue) {
-      setErrors({ slug: 'Slug is required' })
-      setIsLoading(false)
-      return
-    }
-    if (!slugRegex.test(slugValue)) {
+    // Empty slug is allowed: the backend generates one from the club name
+    if (slugValue && !slugRegex.test(slugValue)) {
       setErrors({ slug: 'Slug must contain only lowercase letters, numbers, and hyphens' })
       setIsLoading(false)
       return
@@ -76,8 +72,8 @@ export function CreateClubModal({ isOpen, onClose, onSuccess }: CreateClubModalP
     // keep normalized slug
     formData.slug = slugValue
 
-    if (formData.platformFeePercent > 100) {
-      toast.error("Platform fee should be less than 100%")
+    if (!Number.isFinite(formData.platformFeePercent) || formData.platformFeePercent < 0 || formData.platformFeePercent > 100) {
+      toast.error("Platform fee must be between 0% and 100%")
       setIsLoading(false)
       return
     }
@@ -379,7 +375,7 @@ export function CreateClubModal({ isOpen, onClose, onSuccess }: CreateClubModalP
                   id="maxMembers"
                   type="number"
                   value={formData.settings.maxMembers}
-                  onChange={(e) => handleInputChange("settings.maxMembers", parseInt(e.target.value) || 1000)}
+                  onChange={(e) => handleInputChange("settings.maxMembers", parseInt(e.target.value, 10) || 1000)}
                   placeholder="1000"
                   min="1"
                 />
@@ -450,14 +446,14 @@ export function CreateClubModal({ isOpen, onClose, onSuccess }: CreateClubModalP
                 onChange={(e) => {
                   const v = parseFloat(e.target.value)
                   setFormData(prev => ({ ...prev, platformFeePercent: isNaN(v) ? 0 : Math.round(v * 100) / 100 }))
-                  setPlatformFeeWarning(v > 100)
+                  setPlatformFeeWarning(v > 100 || v < 0)
                 }}
                 placeholder="5"
                 min="0"
                 step="0.01"
               />
               {platformFeeWarning && (
-                <p className="text-xs text-red-500">Platform fee (%) cannot be greater than 100</p>
+                <p className="text-xs text-red-500">Platform fee (%) must be between 0 and 100</p>
               )}
               {!platformFeeWarning && (
                 <p className="text-xs text-muted-foreground">Percentage charged on transactions (default: 5%)</p>

@@ -183,6 +183,7 @@ function TemplateBrowser({
             key={f}
             type="button"
             onClick={() => onChannelFilter(f)}
+            aria-pressed={channelFilter === f}
             className={`flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-all ${
               channelFilter === f
                 ? "bg-background text-foreground shadow-sm"
@@ -224,6 +225,7 @@ function TemplateBrowser({
                   <button
                     type="button"
                     onClick={() => toggleGroup(stage)}
+                    aria-expanded={isExpanded}
                     className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs font-semibold transition hover:bg-muted/40 ${config.headerColor}`}
                   >
                     <span
@@ -250,6 +252,7 @@ function TemplateBrowser({
                           key={t.id}
                           type="button"
                           onClick={() => onSelect(t.id)}
+                          aria-pressed={selectedId === t.id}
                           className={`w-full rounded-lg border px-2.5 py-2 text-left transition-all ${
                             selectedId === t.id
                               ? "border-primary/30 bg-primary/5 shadow-sm"
@@ -573,19 +576,25 @@ export function NotificationTemplatesPanel() {
             label: "Undo",
             onClick: async () => {
               if (!undoSnapshot) return;
-              const undoRes = await apiClient.undoResetNotificationTemplate(
-                clubId,
-                selected.id,
-                undoSnapshot
-              );
-              if (undoRes.success && undoRes.data) {
-                const undone = undoRes.data as NotificationTemplateRecord;
-                setTemplates((prev) => prev.map((t) => (t.id === undone.id ? undone : t)));
-                syncedIdRef.current = null;
-                setSubject(undone.activeSubject);
-                setBody(undone.activeBody);
-                setSuppressionEnabled(undone.suppressionEnabled);
-                toast.message("Restore undone");
+              try {
+                const undoRes = await apiClient.undoResetNotificationTemplate(
+                  clubId,
+                  selected.id,
+                  undoSnapshot
+                );
+                if (undoRes.success && undoRes.data) {
+                  const undone = undoRes.data as NotificationTemplateRecord;
+                  setTemplates((prev) => prev.map((t) => (t.id === undone.id ? undone : t)));
+                  syncedIdRef.current = null;
+                  setSubject(undone.activeSubject);
+                  setBody(undone.activeBody);
+                  setSuppressionEnabled(undone.suppressionEnabled);
+                  toast.message("Restore undone");
+                } else {
+                  toast.error(undoRes.message || "Failed to undo restore");
+                }
+              } catch {
+                toast.error("Failed to undo restore");
               }
             },
           },
@@ -611,12 +620,13 @@ export function NotificationTemplatesPanel() {
     try {
       const res = await apiClient.globalResetNotificationTemplates(clubId);
       if (res.success && res.data) {
-        const incoming = (
-          res.data as { resetCount: number; templates: NotificationTemplateRecord[] }
-        ).templates;
+        const { resetCount, templates: incoming } = res.data as {
+          resetCount: number;
+          templates: NotificationTemplateRecord[];
+        };
         setTemplates(incoming);
         syncedIdRef.current = null;
-        toast.success(`Reset ${(res.data as any).resetCount} template(s)`);
+        toast.success(`Reset ${resetCount} template(s)`);
       } else {
         toast.error(res.message || "Global reset failed");
       }

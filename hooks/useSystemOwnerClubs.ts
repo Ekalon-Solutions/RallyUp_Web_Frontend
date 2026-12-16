@@ -32,7 +32,10 @@ export function useSystemOwnerClubs(): UseSystemOwnerClubsResult {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isSystemOwner) return
+    if (!isSystemOwner) {
+      setClubs([])
+      return
+    }
 
     let cancelled = false
     setLoading(true)

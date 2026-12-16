@@ -237,9 +237,10 @@ async function uploadAlbumFiles(
   }
 
   let lastResult: any = null
+  const uploaded: File[] = []
   for (let i = 0; i < chunks.length; i += UPLOAD_CONCURRENT_CHUNKS) {
     const wave = chunks.slice(i, i + UPLOAD_CONCURRENT_CHUNKS)
-    const results = await Promise.all(
+    const results = await Promise.allSettled(
       wave.map((chunk, waveIdx) => {
         const idx = i + waveIdx
         return uploadAlbumChunk(albumId, chunk, sessionId, (chunkPct) => {
@@ -248,11 +249,18 @@ async function uploadAlbumFiles(
         }).then((res) => {
           chunkLoaded[idx] = chunkBytes[idx]
           reportProgress()
+          uploaded.push(...chunk)
           return res
         })
       })
     )
-    lastResult = results[results.length - 1]
+    const failed = results.find((x): x is PromiseRejectedResult => x.status === "rejected")
+    if (failed) {
+      // Callers drop already-saved files from the selection so a retry doesn't duplicate them.
+      throw Object.assign(failed.reason instanceof Error ? failed.reason : new Error("Upload failed"), { uploaded })
+    }
+    const last = results[results.length - 1]
+    lastResult = last.status === "fulfilled" ? last.value : lastResult
   }
   onProgress(100)
   return lastResult
@@ -352,7 +360,7 @@ export default function GalleryManagementPage() {
     })
       .then((r) => r.json())
       .then((d) => { if (d.plans) setRazorpayPlans(d.plans) })
-      .catch(() => {})
+      .catch((err) => console.error('Failed to load Razorpay plans', err))
   }, [clubId])
 
   const loadData = async () => {
@@ -400,6 +408,8 @@ export default function GalleryManagementPage() {
         setCooldownNow(Date.now())
       }
       toast.error(res.error || payload?.message || "Could not send notification")
+    } catch {
+      toast.error("Could not send notification")
     } finally {
       setPublishingAlbumId(null)
     }
@@ -470,10 +480,6 @@ export default function GalleryManagementPage() {
       setServerProgress(data.percent)
       const fileNum = Math.min(data.processed + 1, data.total)
       setProcessingLabel(`Uploading to S3 — file ${fileNum}/${data.total}: ${data.currentFile}`)
-      if (data.processed >= data.total) {
-        uploadAlbumIdRef.current = ""
-        uploadSessionIdRef.current = ""
-      }
     }
     socket.on("gallery:upload-progress", handleProgress)
     return () => { socket.off("gallery:upload-progress", handleProgress) }
@@ -506,11 +512,16 @@ export default function GalleryManagementPage() {
       await loadData()
       setSelectedAlbumId(selectedAlbumId)
     } catch (e: any) {
+      const done: File[] = e?.uploaded ?? []
+      if (done.length) {
+        setSelectedFiles((prev) => prev.filter((f) => !done.includes(f)))
+        void loadData()
+      }
       toast.error(e?.message || "Upload failed")
-      uploadAlbumIdRef.current = ""
-      uploadSessionIdRef.current = ""
     }
     finally {
+      uploadAlbumIdRef.current = ""
+      uploadSessionIdRef.current = ""
       setUploading(false)
       setUploadStartedAt(null)
     }
@@ -518,10 +529,12 @@ export default function GalleryManagementPage() {
 
   const handleSetCover = async (albumId: string, mediaItem: AlbumMediaItem) => {
     if (mediaItem.type !== "image") { toast.error("Only image can be set as cover"); return }
-    const res = await apiClient.setAlbumCoverImage(albumId, mediaItem._id)
-    if (!res.success) { toast.error(res.error || "Failed to set cover image"); return }
-    toast.success("Cover image updated")
-    await loadData()
+    try {
+      const res = await apiClient.setAlbumCoverImage(albumId, mediaItem._id)
+      if (!res.success) { toast.error(res.error || "Failed to set cover image"); return }
+      toast.success("Cover image updated")
+      await loadData()
+    } catch { toast.error("Failed to set cover image") }
   }
 
   const removeSelectedFile = (index: number) => {

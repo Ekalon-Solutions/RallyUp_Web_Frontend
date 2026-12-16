@@ -35,6 +35,7 @@ export function WebsiteSetupTab() {
   const clubId = useRequiredClubId()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [slugInput, setSlugInput] = useState<string | null>(null)
   const [slugSaving, setSlugSaving] = useState(false)
   const [websiteInfo, setWebsiteInfo] = useState<WebsiteInfo>({
@@ -65,18 +66,23 @@ export function WebsiteSetupTab() {
     return null
   }, [user, clubId])
 
+  // Load only when the club changes, so a slug refresh doesn't discard unsaved edits.
   useEffect(() => {
     if (clubId) {
       loadSettings()
     }
+  }, [clubId])
+
+  useEffect(() => {
     if (currentClubSlug) setSlugInput(currentClubSlug)
-  }, [clubId, currentClubSlug])
+  }, [currentClubSlug])
 
   const loadSettings = async () => {
     if (!clubId) return
 
     try {
       setLoading(true)
+      setLoadFailed(false)
       const response = await apiClient.getClubSettings(clubId)
       if (response.success && response.data) {
         const actualData = response.data.data || response.data
@@ -97,9 +103,11 @@ export function WebsiteSetupTab() {
         setSavedDesignSettings(ds)
         setHeroImage(ds.heroImage ?? null)
       } else {
+        setLoadFailed(true)
         toast.error("Failed to load settings - invalid response")
       }
     } catch (error) {
+      setLoadFailed(true)
       toast.error("Failed to load settings")
     } finally {
       setLoading(false)
@@ -171,11 +179,15 @@ export function WebsiteSetupTab() {
       toast.error("Club ID not found")
       return
     }
+    if (loadFailed) {
+      toast.error("Settings failed to load. Reload the page before saving to avoid overwriting existing settings.")
+      return
+    }
 
     try {
       setSaving(true)
 
-      const [websiteRes, memberVisRes, designRes] = await Promise.all([
+      const settled = await Promise.allSettled([
         apiClient.updateWebsiteSetup(clubId, {
           title: websiteInfo.title,
           description: websiteInfo.description,
@@ -187,12 +199,17 @@ export function WebsiteSetupTab() {
         apiClient.updateDesignSettings(clubId, { ...savedDesignSettings, heroImage } as any),
       ])
 
-      if (websiteRes.success && memberVisRes.success && designRes.success) {
+      const names = ["Website info", "Member sections", "Design"]
+      const failed = settled
+        .map((r, i) => (r.status === "fulfilled" && r.value.success ? null : names[i]))
+        .filter(Boolean)
+      // Some parts may have saved even if others failed: always refresh caches and reload.
+      invalidateClubSettings(clubId)
+      await loadSettings()
+      if (failed.length === 0) {
         toast.success("Website and member visibility settings saved successfully!")
-        invalidateClubSettings(clubId)
-        await loadSettings()
       } else {
-        toast.error(websiteRes.message || memberVisRes.message || designRes.message || "Failed to save settings")
+        toast.error(`Failed to save: ${failed.join(", ")}. Other sections may have been saved.`)
       }
     } catch (error) {
       toast.error("Failed to save settings")
@@ -276,7 +293,7 @@ export function WebsiteSetupTab() {
                     const resp = await apiClient.updateClubBasicInfo(clubId, { slug })
                     if (resp.success) {
                       toast.success('Slug updated successfully')
-                      try { await checkAuth() } catch (e) {}
+                      try { await checkAuth() } catch (e) { console.error('checkAuth after slug update failed', e) }
                     } else {
                       toast.error(resp.error || resp.message || 'Failed to update slug')
                     }

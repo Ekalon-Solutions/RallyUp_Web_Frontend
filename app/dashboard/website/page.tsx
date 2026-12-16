@@ -78,7 +78,10 @@ export default function WebsitePage() {
   })
 
   const loadSettings = useCallback(async () => {
-    if (!clubId) return
+    if (!clubId) {
+      setLoading(false)
+      return
+    }
 
     try {
       setLoading(true)
@@ -184,30 +187,48 @@ export default function WebsitePage() {
     image.src = imageUrl
   }
 
+  const socialLinksValid = () => {
+    const ok = Object.values(websiteSettings.socialLinks).every((v) => {
+      if (!v.trim()) return true
+      try {
+        return ["http:", "https:"].includes(new URL(v.trim()).protocol)
+      } catch {
+        return false
+      }
+    })
+    if (!ok) toast.error("Social media links must be full http(s) URLs")
+    return ok
+  }
+
+  // Saves website setup and design/social settings together so Save and Publish never diverge.
+  const persistSettings = async (isPublished: boolean) => {
+    const websiteResponse = await apiClient.updateWebsiteSetup(clubId!, {
+      title: selectedClub?.name || "My Club",
+      description: websiteSettings.welcomeText,
+      contactEmail: selectedClub?.contactEmail || "",
+      contactPhone: selectedClub?.contactPhone || "",
+      isPublished,
+      sections: sanitizeWebsiteSections(websiteSettings.navigation),
+    })
+
+    const designResponse = await apiClient.updateDesignSettings(clubId!, {
+      ...designSettings,
+      socialMedia: {
+        facebook: websiteSettings.socialLinks.facebook.trim(),
+        twitter: websiteSettings.socialLinks.twitter.trim(),
+        instagram: websiteSettings.socialLinks.instagram.trim(),
+        youtube: "",
+      }
+    })
+    return { websiteResponse, designResponse }
+  }
+
   const handleSave = async () => {
-    if (!clubId) return
+    if (!clubId || !socialLinksValid()) return
 
     try {
       setSaving(true)
-
-      const websiteResponse = await apiClient.updateWebsiteSetup(clubId, {
-        title: selectedClub?.name || "My Club",
-        description: websiteSettings.welcomeText,
-        contactEmail: selectedClub?.contactEmail || "",
-        contactPhone: selectedClub?.contactPhone || "",
-        isPublished: websiteSettings.published,
-        sections: sanitizeWebsiteSections(websiteSettings.navigation),
-      })
-
-      const designResponse = await apiClient.updateDesignSettings(clubId, {
-        ...designSettings,
-        socialMedia: {
-          facebook: websiteSettings.socialLinks.facebook,
-          twitter: websiteSettings.socialLinks.twitter,
-          instagram: websiteSettings.socialLinks.instagram,
-          youtube: "",
-        }
-      })
+      const { websiteResponse, designResponse } = await persistSettings(websiteSettings.published)
 
       if (websiteResponse.success && designResponse.success) {
         toast.success("Website settings saved successfully")
@@ -225,25 +246,18 @@ export default function WebsitePage() {
   }
 
   const handlePublish = async () => {
-    if (!clubId) return
+    if (!clubId || !socialLinksValid()) return
 
     try {
       setPublishing(true)
-      const response = await apiClient.updateWebsiteSetup(clubId, {
-        title: selectedClub?.name || "My Club",
-        description: websiteSettings.welcomeText,
-        contactEmail: selectedClub?.contactEmail || "",
-        contactPhone: selectedClub?.contactPhone || "",
-        isPublished: true,
-        sections: sanitizeWebsiteSections(websiteSettings.navigation),
-      })
+      const { websiteResponse, designResponse } = await persistSettings(true)
 
-      if (response.success) {
+      if (websiteResponse.success && designResponse.success) {
         setWebsiteSettings(prev => ({ ...prev, published: true }))
         invalidateClubSettings(clubId)
         toast.success("Website published successfully!")
       } else {
-        toast.error(response.message || "Failed to publish website")
+        toast.error(websiteResponse.message || designResponse.message || "Failed to publish website")
       }
     } catch (error) {
       console.error("Error publishing website:", error)

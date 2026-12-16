@@ -18,7 +18,7 @@ const fmt = (n: number, currency: string) => formatChargedMoney(n, currency)
 /** Half-to-even at the currency's precision — same as the backend's roundMajorAmount (utils/currency.ts). */
 export function roundDonationAmount(n: number, currency: string): number {
   let exp = 2
-  try { exp = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2 } catch {}
+  try { exp = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2 } catch { /* unknown currency code: default to 2 decimals */ }
   const factor = 10 ** exp
   const scaled = n * factor
   const lower = Math.floor(scaled)

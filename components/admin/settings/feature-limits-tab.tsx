@@ -112,6 +112,10 @@ export function FeatureLimitsTab() {
       toast.error("Justification must be at least 10 characters")
       return
     }
+    if (justification.length > 500) {
+      toast.error("Justification must be at most 500 characters")
+      return
+    }
 
     try {
       setSubmitting(true)
@@ -136,7 +140,7 @@ export function FeatureLimitsTab() {
 
   const getPendingRequest = (featureKey: string) => {
     return requests.find(
-      (r) => r.featureKey === featureKey && r.status === 'pending'
+      (r) => r.featureKey === featureKey && (r.status === 'pending' || r.status === 'in_review')
     )
   }
 
@@ -248,7 +252,7 @@ export function FeatureLimitsTab() {
                                     min={limit.currentLimit + 1}
                                     value={requestedLimit}
                                     onChange={(e) =>
-                                      setRequestedLimit(parseInt(e.target.value) || 0)
+                                      setRequestedLimit(parseInt(e.target.value, 10) || 0)
                                     }
                                     placeholder={`Enter limit higher than ${limit.currentLimit}`}
                                   />
@@ -261,6 +265,7 @@ export function FeatureLimitsTab() {
                                     value={justification}
                                     onChange={(e) => setJustification(e.target.value)}
                                     rows={4}
+                                    maxLength={500}
                                     className="resize-none"
                                   />
                                   <p className="text-xs text-muted-foreground mt-1">

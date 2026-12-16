@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ProtectedRoute } from "@/components/protected-route"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { apiClient } from "@/lib/api"
@@ -51,31 +51,42 @@ export default function VendorReportsPage() {
     syncedAt: string
   } | null>(null)
 
+  const inFlight = useRef(false)
+  const clubRef = useRef(activeClubId)
   const load = useCallback(async () => {
     if (!activeClubId) {
       setLoading(false)
       return
     }
+    if (inFlight.current) return // skip overlapping polls on slow networks
+    inFlight.current = true
+    const club = activeClubId
     try {
       if (isVendorUser) {
         const res = await apiClient.getVendorAttendanceDashboard({ clubId: activeClubId })
-        if (res.success && res.data) {
+        if (res.success && res.data && club === clubRef.current) {
           setDashboard(res.data)
         }
       } else {
         const res = await apiClient.getAdminLiveScreening(activeClubId)
-        if (res.success && res.data) {
+        if (res.success && res.data && club === clubRef.current) {
           setLiveScreening(res.data)
         }
       }
     } catch {
       toast.error("Failed to load attendance data")
     } finally {
+      inFlight.current = false
       setLoading(false)
     }
   }, [activeClubId, isVendorUser])
 
   useEffect(() => {
+    clubRef.current = activeClubId
+    // drop the previous club's data so it never shows under the new club
+    setDashboard(null)
+    setLiveScreening(null)
+    inFlight.current = false
     setLoading(true)
     void load()
     const timer = setInterval(() => void load(), POLL_MS)
@@ -137,7 +148,14 @@ export default function VendorReportsPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="h-3 overflow-hidden rounded-full bg-muted">
+                    <div
+                      role="progressbar"
+                      aria-label="Turnout"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.min(100, dashboard.turnoutPercent ?? 0)}
+                      className="h-3 overflow-hidden rounded-full bg-muted"
+                    >
                       <div
                         className="h-full rounded-full bg-emerald-500 transition-all"
                         style={{ width: `${Math.min(100, dashboard.turnoutPercent ?? 0)}%` }}
@@ -209,7 +227,14 @@ export default function VendorReportsPage() {
                             <span>Turnout</span>
                             <span>{event.turnoutPercent ?? 0}%</span>
                           </div>
-                          <div className="h-2 overflow-hidden rounded-full bg-muted">
+                          <div
+                            role="progressbar"
+                            aria-label="Turnout"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.min(100, event.turnoutPercent ?? 0)}
+                            className="h-2 overflow-hidden rounded-full bg-muted"
+                          >
                             <div
                               className="h-full rounded-full bg-emerald-500"
                               style={{ width: `${Math.min(100, event.turnoutPercent ?? 0)}%` }}
@@ -249,7 +274,14 @@ export default function VendorReportsPage() {
                                     {v.count.toLocaleString()} {v.count === 1 ? "scan" : "scans"}
                                   </span>
                                 </div>
-                                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  role="progressbar"
+                                  aria-label="Share of scans"
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  aria-valuenow={Math.round(share)}
+                                  className="h-2 overflow-hidden rounded-full bg-muted"
+                                >
                                   <div
                                     className="h-full rounded-full bg-primary"
                                     style={{ width: `${Math.max(share, share > 0 ? 2 : 0)}%` }}

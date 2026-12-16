@@ -32,17 +32,23 @@ export function WhatsAppMarketingTab() {
   const [modalOpen, setModalOpen] = useState(false)
   const [accepting, setAccepting] = useState(false)
   const [showCancelTip, setShowCancelTip] = useState(false)
+  const [toggling, setToggling] = useState(false)
 
   const load = useCallback(async () => {
     if (!clubId) return
-    const res = await apiClient.getWhatsAppMarketingStatus(clubId)
-    if (res.success && res.data) {
-      setStatus(res.data.status)
-      setTerms(res.data.terms)
-    } else {
-      toast.error(res.error || "Failed to load WhatsApp Marketing status")
+    try {
+      const res = await apiClient.getWhatsAppMarketingStatus(clubId)
+      if (res.success && res.data) {
+        setStatus(res.data.status)
+        setTerms(res.data.terms)
+      } else {
+        toast.error(res.error || "Failed to load WhatsApp Marketing status")
+      }
+    } catch {
+      toast.error("Failed to load WhatsApp Marketing status")
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }, [clubId])
 
   const featureEnabled = isEnabled("wa_marketing")
@@ -66,30 +72,43 @@ export function WhatsAppMarketingTab() {
       return
     }
 
-    const res = await apiClient.setWhatsAppMarketingEnabled(clubId, next)
-    if (res.success && res.data) {
-      setStatus(res.data.status)
-      toast.success(next ? "WhatsApp Marketing enabled" : "WhatsApp Marketing disabled")
-    } else if (res.status === 409) {
-      // Backend says consent is required — open the modal.
-      setModalOpen(true)
-    } else {
-      toast.error(res.error || "Failed to update")
+    if (toggling) return
+    setToggling(true)
+    try {
+      const res = await apiClient.setWhatsAppMarketingEnabled(clubId, next)
+      if (res.success && res.data) {
+        setStatus(res.data.status)
+        toast.success(next ? "WhatsApp Marketing enabled" : "WhatsApp Marketing disabled")
+      } else if (res.status === 409) {
+        // Backend says consent is required — open the modal.
+        setModalOpen(true)
+      } else {
+        toast.error(res.error || "Failed to update")
+      }
+    } catch {
+      toast.error("Failed to update")
+    } finally {
+      setToggling(false)
     }
   }
 
   const handleAccept = async () => {
     if (!clubId) return
     setAccepting(true)
-    const res = await apiClient.acceptWhatsAppMarketingTerms(clubId)
-    if (res.success && res.data) {
-      setStatus(res.data.status)
-      setModalOpen(false)
-      toast.success("Terms accepted — WhatsApp Marketing enabled")
-    } else {
-      toast.error(res.error || "Failed to record acceptance")
+    try {
+      const res = await apiClient.acceptWhatsAppMarketingTerms(clubId)
+      if (res.success && res.data) {
+        setStatus(res.data.status)
+        setModalOpen(false)
+        toast.success("Terms accepted — WhatsApp Marketing enabled")
+      } else {
+        toast.error(res.error || "Failed to record acceptance")
+      }
+    } catch {
+      toast.error("Failed to record acceptance")
+    } finally {
+      setAccepting(false)
     }
-    setAccepting(false)
   }
 
   const handleCancel = () => {

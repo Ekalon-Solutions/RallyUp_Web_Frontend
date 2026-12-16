@@ -69,7 +69,8 @@ export type PendingAttendance = {
   queuedAt: number;
 };
 
-export async function queuePendingAttendance(entry: PendingAttendance): Promise<void> {
+/** Resolves true when the entry was persisted; false means the check-in was NOT queued. */
+export async function queuePendingAttendance(entry: PendingAttendance): Promise<boolean> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -79,8 +80,9 @@ export async function queuePendingAttendance(entry: PendingAttendance): Promise<
       tx.onerror = () => reject(tx.error);
     });
     db.close();
+    return true;
   } catch {
-    /* non-blocking */
+    return false;
   }
 }
 
@@ -154,4 +156,21 @@ export function incrementSessionScanCount(): number {
 export function resetSessionScanCount(): void {
   if (typeof window === 'undefined') return;
   sessionStorage.removeItem(SESSION_COUNT_KEY);
+}
+
+/** Wipe cached guest lists and the pending queue (call on vendor logout / assignment end). */
+export async function clearVendorScanCache(): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([PASS_STORE, QUEUE_STORE], 'readwrite');
+      tx.objectStore(PASS_STORE).clear();
+      tx.objectStore(QUEUE_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    /* non-blocking */
+  }
 }

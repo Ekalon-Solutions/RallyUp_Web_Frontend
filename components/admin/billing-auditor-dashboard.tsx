@@ -42,6 +42,7 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
   const [filterType, setFilterType] = useState<string | null>(null);
   const [filterSeverity, setFilterSeverity] = useState<'all' | 'warning' | 'critical'>('all');
   const [filterResolved, setFilterResolved] = useState<boolean>(false);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
 
   const loadAlerts = async () => {
     try {
@@ -76,6 +77,8 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
   }, [clubFilter, filterType, filterSeverity, filterResolved]);
 
   const handleResolveAlert = async (alertId: string) => {
+    if (resolvingId) return;
+    setResolvingId(alertId);
     try {
       const res = await apiClient.resolveBillingAlert(alertId);
       if (res.success) {
@@ -87,6 +90,8 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
     } catch (err) {
       console.error('Error resolving alert:', err);
       toast.error('Failed to resolve alert');
+    } finally {
+      setResolvingId(null);
     }
   };
 
@@ -144,7 +149,10 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
   }
 
   const unresolvedAlerts = alerts.filter(a => !a.resolved);
-  const resolvedAlerts = alerts.filter(a => a.resolved);
+  const todayStr = new Date().toDateString();
+  const resolvedTodayCount = alerts.filter(
+    a => a.resolved && a.resolved_at && new Date(a.resolved_at).toDateString() === todayStr
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -189,8 +197,10 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
             <CardTitle className="text-sm font-medium text-gray-600">Resolved</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">{resolvedAlerts.length}</div>
-            <p className="text-xs text-gray-500 mt-1">Today</p>
+            <div className="text-3xl font-bold text-green-600">{filterResolved ? resolvedTodayCount : '—'}</div>
+            <p className="text-xs text-gray-500 mt-1">
+              {filterResolved ? 'Today (in this list)' : 'Switch to Resolved to see'}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -214,12 +224,12 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
             </Button>
 
             <div className="border-l pl-2">
-              {['warning', 'critical'].map(severity => (
+              {(['warning', 'critical'] as const).map(severity => (
                 <Button
                   key={severity}
                   variant={filterSeverity === severity ? 'default' : 'outline'}
                   size="sm"
-                  onClick={() => setFilterSeverity(severity as any)}
+                  onClick={() => setFilterSeverity(severity)}
                   className="ml-1"
                 >
                   {severity.charAt(0).toUpperCase() + severity.slice(1)}
@@ -306,6 +316,7 @@ export function BillingAuditorDashboard({ clubFilter }: AuditorDashboardProps) {
                         size="sm"
                         variant="default"
                         className="flex-shrink-0"
+                        disabled={resolvingId !== null}
                       >
                         <CheckCircle2 className="h-4 w-4 mr-2" />
                         Resolve

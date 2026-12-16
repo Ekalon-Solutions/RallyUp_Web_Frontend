@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -124,6 +124,7 @@ export default function MerchandiseManagementPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingMerchandise, setEditingMerchandise] = useState<Merchandise | null>(null)
+  const merchReqId = useRef(0)
 
   const formatCurrency = (amount: number, currencyCode: string = 'INR') => {
     const localeMap: Record<string, string> = {
@@ -177,6 +178,7 @@ export default function MerchandiseManagementPage() {
   }
 
   const fetchMerchandise = async (pageOverride?: number) => {
+    const reqId = ++merchReqId.current
     try {
       setLoading(true)
       const pageToUse = pageOverride ?? page
@@ -191,7 +193,8 @@ export default function MerchandiseManagementPage() {
       if (clubId) params.append('clubId', clubId)
 
       const response = await apiClient.get(`/merchandise/admin?${params}`)
-      
+      if (reqId !== merchReqId.current) return // stale response
+
       if (response.data) {
         setMerchandise(response.data.merchandise || [])
         setTotalPages(response.data.pagination?.pages || 1)
@@ -206,7 +209,7 @@ export default function MerchandiseManagementPage() {
         toast.error('Failed to fetch merchandise')
       }
     } finally {
-      setLoading(false)
+      if (reqId === merchReqId.current) setLoading(false)
     }
   }
 
@@ -390,7 +393,7 @@ export default function MerchandiseManagementPage() {
                             min="0"
                             step="0.01"
                             value={settings.freeShippingThreshold}
-                            onChange={(e) => setSettings({ ...settings, freeShippingThreshold: parseFloat(e.target.value) || 0 })}
+                            onChange={(e) => setSettings({ ...settings, freeShippingThreshold: Math.max(0, parseFloat(e.target.value) || 0) })}
                             placeholder="Order amount for free shipping (0 to disable)"
                           />
                           <p className="text-xs text-muted-foreground">
@@ -424,7 +427,7 @@ export default function MerchandiseManagementPage() {
                           max="100"
                           step="0.01"
                           value={settings.taxRate}
-                          onChange={(e) => setSettings({ ...settings, taxRate: parseFloat(e.target.value) || 0 })}
+                          onChange={(e) => setSettings({ ...settings, taxRate: Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)) })}
                           placeholder="Enter tax percentage"
                         />
                         <p className="text-xs text-muted-foreground">
@@ -439,7 +442,7 @@ export default function MerchandiseManagementPage() {
                   <Button variant="outline" onClick={() => setShowSettings(false)}>
                     Cancel
                   </Button>
-                  <Button onClick={saveSettings} disabled={settingsLoading}>
+                  <Button onClick={saveSettings} disabled={settingsLoading || !canEditMerchandise}>
                     {settingsLoading ? 'Saving...' : 'Save Settings'}
                   </Button>
                 </div>
@@ -534,12 +537,12 @@ export default function MerchandiseManagementPage() {
                     <Input
                       placeholder="Search products..."
                       value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
+                      onChange={(e) => { setSearchTerm(e.target.value); setPage(1) }}
                       className="pl-10"
                     />
                   </div>
                 </div>
-                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <Select value={categoryFilter} onValueChange={(v) => { setCategoryFilter(v); setPage(1) }}>
                   <SelectTrigger className="w-full sm:w-[180px]">
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
@@ -552,7 +555,7 @@ export default function MerchandiseManagementPage() {
                    <SelectItem value="other">Other</SelectItem>
                  </SelectContent>
                 </Select>
-                <Select value={availabilityFilter} onValueChange={setAvailabilityFilter}>
+                <Select value={availabilityFilter} onValueChange={(v) => { setAvailabilityFilter(v); setPage(1) }}>
                   <SelectTrigger className="w-full sm:w-[180px]">
                     <SelectValue placeholder="All Status" />
                   </SelectTrigger>
@@ -599,6 +602,7 @@ export default function MerchandiseManagementPage() {
                           <div className="flex flex-col items-center justify-center">
                             <ShoppingBag className="w-8 h-8 text-gray-400 mb-2" />
                             <p className="text-gray-500">No merchandise found</p>
+                            {canEditMerchandise && (
                             <Button 
                               variant="outline" 
                               className="mt-2"
@@ -607,6 +611,7 @@ export default function MerchandiseManagementPage() {
                               <Plus className="w-4 h-4 mr-2" />
                               Add First Product
                             </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -691,6 +696,7 @@ export default function MerchandiseManagementPage() {
                                     Edit
                                   </DropdownMenuItem>
                                   )}
+                                  {canEditMerchandise && (<>
                                   <DropdownMenuItem
                                     onClick={() => handleToggleAvailability(item._id, item.isAvailable)}
                                   >
@@ -714,6 +720,7 @@ export default function MerchandiseManagementPage() {
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     Delete
                                   </DropdownMenuItem>
+                                  </>)}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>

@@ -179,6 +179,7 @@ export function MatrixTable({
                     <Checkbox
                       checked={isSelected}
                       onCheckedChange={(v) => onSelect(club.clubId, Boolean(v))}
+                      aria-label={`Select ${club.name}`}
                       className="mt-1"
                     />
                     <div className="flex-1 min-w-0">
@@ -214,7 +215,7 @@ export function MatrixTable({
                           {club.platformFeePercent ?? 5}% fee
                         </span>
                         <span className="text-xs font-mono ml-auto">
-                          ₹{club.estimated_monthly_usd.toLocaleString()}/mo
+                          ${club.estimated_monthly_usd.toLocaleString()}/mo
                         </span>
                       </div>
                       <div className="flex items-center gap-2 mt-2">
@@ -282,7 +283,7 @@ export function MatrixTable({
             <ArrowUpDown className="h-2.5 w-2.5 opacity-40" />
           </ColHeader>
           <ColHeader className="justify-center">Platform Fees</ColHeader>
-          <ColHeader className="justify-end pr-4">₹/mo</ColHeader>
+          <ColHeader className="justify-end pr-4">$/mo</ColHeader>
           <div />
         </div>
 
@@ -342,6 +343,7 @@ export function MatrixTable({
                       <Checkbox
                         checked={isSelected}
                         onCheckedChange={(v) => onSelect(club.clubId, Boolean(v))}
+                        aria-label={`Select ${club.name}`}
                       />
                     </div>
 
@@ -452,7 +454,7 @@ export function MatrixTable({
 
                     {/* MRR */}
                     <div className="text-right text-xs font-mono pr-4">
-                      ₹{club.estimated_monthly_usd.toLocaleString()}
+                      ${club.estimated_monthly_usd.toLocaleString()}
                     </div>
 
                     {/* Edit action */}

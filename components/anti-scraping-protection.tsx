@@ -67,25 +67,13 @@ export function AntiScrapingProtection() {
       honeypot.setAttribute('aria-hidden', 'true')
       honeypot.textContent = 'Do not follow'
       document.body.appendChild(honeypot)
-    }
-
-    const generateFingerprint = () => {
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        ctx.textBaseline = 'top'
-        ctx.font = '14px Arial'
-        ctx.fillText('Browser fingerprint', 2, 2)
-        const fingerprint = canvas.toDataURL()
-        sessionStorage.setItem('fp', fingerprint.substring(0, 50))
-      }
+      return honeypot
     }
 
     detectHeadless()
     detectDevTools()
     obfuscateContent()
-    addHoneypot()
-    generateFingerprint()
+    const honeypot = addHoneypot()
 
     const devToolsInterval = setInterval(detectDevTools, 1000)
     
@@ -93,6 +81,7 @@ export function AntiScrapingProtection() {
     
     return () => {
       clearInterval(devToolsInterval)
+      honeypot.remove()
       document.removeEventListener('contextmenu', disableRightClick)
     }
   }, [])

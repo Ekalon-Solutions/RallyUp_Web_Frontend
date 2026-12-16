@@ -33,6 +33,13 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
     setLoginOpen(true)
   }, [isAuthenticated, isLoading, router])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mobileOpen])
+
   const handleLoginClick = () => {
     // If user is already authenticated, redirect to appropriate page
     if (isAuthenticated && user) {
@@ -135,6 +142,7 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
                 variant="ghost"
                 size="icon"
                 aria-label="Menu"
+                aria-expanded={mobileOpen}
                 className="lg:hidden text-white h-11 w-11 rounded-xl hover:bg-white/10"
                 onClick={() => setMobileOpen(!mobileOpen)}
               >
@@ -145,9 +153,9 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
         </div>
 
         {mobileOpen && (
-          <div className="fixed inset-0 z-[100] flex justify-end lg:hidden transition-opacity">
+          <div role="dialog" aria-modal="true" aria-label="Navigation menu" className="fixed inset-0 z-[100] flex justify-end lg:hidden transition-opacity">
             {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+            <div aria-hidden="true" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
 
             {/* Sidebar */}
             <div className="relative w-[340px] max-w-[85vw] h-full flex flex-col justify-center px-10 animate-slide-up pointer-events-auto overflow-hidden">
@@ -168,6 +176,7 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
               <div className="absolute top-[16px] right-[20px] z-10">
                 <Button
                   variant="ghost"
+                  aria-label="Close menu"
                   className="w-12 h-12 p-0 text-white hover:bg-white/10 rounded-full bg-white/5 flex items-center justify-center transition-colors"
                   onClick={() => setMobileOpen(false)}
                 >

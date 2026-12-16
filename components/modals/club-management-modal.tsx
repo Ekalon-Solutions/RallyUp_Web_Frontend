@@ -256,9 +256,13 @@ export default function ClubManagementModal({ isOpen, onClose, club, onClubUpdat
                     {club.website && (
                       <div className="flex items-center gap-2 text-sm">
                         <Globe className="w-4 h-4" />
-                        <a href={club.website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                          {club.website}
-                        </a>
+                        {/^https?:\/\//i.test(club.website) ? (
+                          <a href={club.website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                            {club.website}
+                          </a>
+                        ) : (
+                          <span>{club.website}</span>
+                        )}
                       </div>
                     )}
                   </div>

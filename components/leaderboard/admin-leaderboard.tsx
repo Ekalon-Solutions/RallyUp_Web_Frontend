@@ -37,6 +37,7 @@ export function AdminLeaderboard({ clubId }: AdminLeaderboardProps) {
   const [stats, setStats] = React.useState<LeaderboardStats | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
+  const [creating, setCreating] = React.useState(false);
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [createForm, setCreateForm] = React.useState({
     season: '',
@@ -97,7 +98,12 @@ export function AdminLeaderboard({ clubId }: AdminLeaderboardProps) {
       toast.error('Please fill in all fields');
       return;
     }
+    if (new Date(createForm.endDate) < new Date(createForm.startDate)) {
+      toast.error('End date must be on or after the start date');
+      return;
+    }
 
+    setCreating(true);
     try {
       const response = await apiClient.createOrUpdateLeaderboard({
         clubId,
@@ -117,6 +123,8 @@ export function AdminLeaderboard({ clubId }: AdminLeaderboardProps) {
     } catch (error) {
       // // console.error('Error creating leaderboard:', error);
       toast.error('Failed to create leaderboard');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -301,7 +309,7 @@ export function AdminLeaderboard({ clubId }: AdminLeaderboardProps) {
             <Button variant="outline" onClick={() => setShowCreateModal(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreateLeaderboard}>
+            <Button onClick={handleCreateLeaderboard} disabled={creating}>
               Create Leaderboard
             </Button>
           </DialogFooter>

@@ -27,22 +27,23 @@ export function CommentSection({ newsId, onCommentUpdate }: CommentSectionProps)
   const [hasMore, setHasMore] = useState(true)
   const { user } = useAuth()
 
-  const loadComments = useCallback(async () => {
+  const loadComments = useCallback(async (targetPage: number): Promise<number | undefined> => {
     try {
       setLoading(true)
-      const response = await apiClient.getComments(newsId, page, 20)
+      const response = await apiClient.getComments(newsId, targetPage, 20)
       
       if (response.success && response.data) {
         const newComments = response.data.comments || []
         
-        if (page === 1) {
+        if (targetPage === 1) {
           setComments(newComments)
         } else {
           setComments(prev => [...(prev || []), ...newComments])
         }
-        setHasMore(page < (response.data.pagination?.pages || 1))
+        setHasMore(targetPage < (response.data.pagination?.pages || 1))
+        return response.data.pagination?.total ?? response.data.totalComments ?? newComments.length
       } else {
-        if (page === 1) {
+        if (targetPage === 1) {
           setComments([])
         }
         toast.error(response.error || "Failed to load comments")
@@ -50,14 +51,18 @@ export function CommentSection({ newsId, onCommentUpdate }: CommentSectionProps)
     } catch (error) {
       // console.error('❌ Error loading comments:', error)
       // If there's an error, ensure we have a valid array
-      if (page === 1) {
+      if (targetPage === 1) {
         setComments([])
       }
       toast.error("Failed to load comments")
     } finally {
       setLoading(false)
     }
-  }, [newsId, page])
+  }, [newsId])
+
+  useEffect(() => {
+    loadComments(page)
+  }, [loadComments, page])
 
   const handleSubmitComment = async () => {
     if (!newComment.trim()) {
@@ -82,17 +87,8 @@ export function CommentSection({ newsId, onCommentUpdate }: CommentSectionProps)
         
         // Reload comments to show the new one
         setPage(1)
-        const loadResponse = await loadComments()
-        
-        // Update comment count - use the actual new count from the loaded comments
-        if (onCommentUpdate) {
-          // Get the current comments count after reloading
-          const currentComments = await apiClient.getComments(newsId, 1, 20)
-          if (currentComments.success && currentComments.data) {
-            const newTotal = currentComments.data.comments?.length || 0
-            onCommentUpdate(newTotal)
-          }
-        }
+        const total = await loadComments(1)
+        if (onCommentUpdate && total !== undefined) onCommentUpdate(total)
         
         toast.success("Comment posted successfully")
       } else {
@@ -122,17 +118,8 @@ export function CommentSection({ newsId, onCommentUpdate }: CommentSectionProps)
         setReplyTo(null)
         // Reload comments to show the new reply
         setPage(1)
-        await loadComments()
-        
-        // Update comment count - use the actual new count from the loaded comments
-        if (onCommentUpdate) {
-          // Get the current comments count after reloading
-          const currentComments = await apiClient.getComments(newsId, 1, 20)
-          if (currentComments.success && currentComments.data) {
-            const newTotal = currentComments.data.comments?.length || 0
-            onCommentUpdate(newTotal)
-          }
-        }
+        const total = await loadComments(1)
+        if (onCommentUpdate && total !== undefined) onCommentUpdate(total)
         
         toast.success("Reply posted successfully")
       } else {
@@ -160,24 +147,15 @@ export function CommentSection({ newsId, onCommentUpdate }: CommentSectionProps)
   }
 
   const handleCommentDelete = (commentId: string) => {
-    setComments(prev => {
-      if (!prev) return prev;
-      const updatedComments = prev.map(comment => 
-        comment._id === commentId 
-          ? { ...comment, isDeleted: true, deletedAt: new Date().toISOString() }
-          : comment
-      )
-      
-      // Calculate new count safely
-      const newCount = updatedComments.filter(c => !c.isDeleted).length
-      
-      // Update comment count in parent
-      if (onCommentUpdate) {
-        onCommentUpdate(newCount)
-      }
-      
-      return updatedComments
-    })
+    const updatedComments = (comments || []).map(comment =>
+      comment._id === commentId
+        ? { ...comment, isDeleted: true, deletedAt: new Date().toISOString() }
+        : comment
+    )
+    setComments(updatedComments)
+    if (onCommentUpdate) {
+      onCommentUpdate(updatedComments.filter(c => !c.isDeleted).length)
+    }
   }
 
   const handleReply = (parentCommentId: string) => {

@@ -249,7 +249,7 @@ export function RefundPolicyModal({
             type="button"
             className="w-full sm:w-auto min-w-[200px] h-11 text-base font-semibold tracking-tight"
             onClick={handleUnderstand}
-            disabled={loading}
+            disabled={loading || !!error}
           >
             I Agree
           </Button>

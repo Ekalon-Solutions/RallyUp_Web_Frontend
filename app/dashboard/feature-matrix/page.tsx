@@ -25,7 +25,7 @@ import {
   Building2,
   X,
   Target,
-  IndianRupee,
+  DollarSign,
 } from "lucide-react"
 import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
@@ -185,10 +185,10 @@ export default function FeatureMatrixPage() {
                     value: clubs.length.toString(),
                   },
                   {
-                    icon: <IndianRupee className="h-4 w-4 text-emerald-600" />,
+                    icon: <DollarSign className="h-4 w-4 text-emerald-600" />,
                     bg: "bg-emerald-500/10",
                     label: "Monthly revenue",
-                    value: `₹${totalMRR.toLocaleString()}`,
+                    value: `$${totalMRR.toLocaleString()}`,
                   },
                   {
                     icon: <TrendingUp className="h-4 w-4 text-amber-600" />,

@@ -1,6 +1,6 @@
 ﻿"use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useRequiredClubId } from "@/hooks/useRequiredClubId"
 import { useSystemOwnerReportScope } from "@/hooks/useSystemOwnerReportScope"
@@ -126,8 +126,11 @@ export default function TotalOrderSummaryPage() {
 
   const [page, setPage] = useState(1)
 
+  const reqIdRef = useRef(0)
+
   const fetchReport = useCallback(async () => {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
+    const reqId = ++reqIdRef.current
     setLoading(true)
     try {
       const queryParams = buildReportQueryParams({
@@ -144,6 +147,7 @@ export default function TotalOrderSummaryPage() {
       }
 
       const res = await apiClient.getTotalOrderSummaryReport(queryParams)
+      if (reqId !== reqIdRef.current) return // stale response
       if (res.success && res.data) {
         // Mandatory Pattern v1.2 data extraction
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
@@ -165,10 +169,11 @@ export default function TotalOrderSummaryPage() {
         setData([])
       }
     } catch {
+      if (reqId !== reqIdRef.current) return
       toast.error("Error loading total order summary report")
       setData([])
     } finally {
-      setLoading(false)
+      if (reqId === reqIdRef.current) setLoading(false)
     }
   }, [clubId, selectedClubId, isSystemOwner, page, sort, filters, auth.authorized])
 
@@ -442,7 +447,10 @@ export default function TotalOrderSummaryPage() {
               <Label className="text-xs text-muted-foreground">Payment Status</Label>
               <Select
                 value={filters.extras?.paymentStatus || "all"}
-                onValueChange={(val) => setFilters((prev) => ({ ...prev, extras: { ...prev.extras, paymentStatus: val } }))}
+                onValueChange={(val) => {
+                  setFilters((prev) => ({ ...prev, extras: { ...prev.extras, paymentStatus: val } }))
+                  setPage(1)
+                }}
               >
                 <SelectTrigger className="w-38">
                   <SelectValue placeholder="All Payments" />

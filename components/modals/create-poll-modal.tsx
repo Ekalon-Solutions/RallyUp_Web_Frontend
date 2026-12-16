@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -70,6 +70,11 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
       return
     }
 
+    if (startDate && endDate && new Date(endDate) <= new Date(startDate)) {
+      toast.error("End date must be after start date")
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -79,8 +84,8 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
         options: validOptions,
         allowMultipleVotes,
         allowAnonymousVotes,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
+        startDate: startDate ? new Date(startDate).toISOString() : undefined,
+        endDate: endDate ? new Date(endDate).toISOString() : undefined,
         isPublic,
         tags: tags.join(","),
         category,
@@ -137,6 +142,25 @@ export function CreatePollModal({ isOpen, onClose, onSuccess, editPoll }: Create
     setCategory("general")
     setPriority("medium")
   }
+
+  useEffect(() => {
+    if (!isOpen) return
+    if (!editPoll) {
+      resetForm()
+      return
+    }
+    setQuestion(editPoll.question || "")
+    setDescription(editPoll.description || "")
+    setOptions(editPoll.options?.map(opt => opt.text) || ["", ""])
+    setAllowMultipleVotes(editPoll.allowMultipleVotes || false)
+    setAllowAnonymousVotes(editPoll.allowAnonymousVotes || false)
+    setStartDate(editPoll.startDate ? utcToDatetimeLocal(editPoll.startDate) : "")
+    setEndDate(editPoll.endDate ? utcToDatetimeLocal(editPoll.endDate) : "")
+    setIsPublic(editPoll.isPublic !== undefined ? editPoll.isPublic : true)
+    setTags(editPoll.tags || [])
+    setCategory(editPoll.category || "general")
+    setPriority(editPoll.priority || "medium")
+  }, [editPoll, isOpen])
 
   const addOption = () => {
     if (options.length < 10) {

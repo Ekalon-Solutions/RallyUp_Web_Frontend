@@ -35,9 +35,13 @@ function deliveryStatusBadgeVariant(status?: string): "default" | "secondary" | 
   return "secondary"
 }
 
-function copyToClipboard(value: string, label: string) {
-  navigator.clipboard.writeText(value)
-  toast.success(`${label} copied to clipboard`)
+async function copyToClipboard(value: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast.success(`${label} copied to clipboard`)
+  } catch {
+    toast.error(`Could not copy ${label}`)
+  }
 }
 
 interface MasterReportTableProps {
@@ -150,7 +154,7 @@ export function MasterReportTable({ orders, canViewCosts, onEdit }: MasterReport
                 )}
                 {canViewCosts && (
                   <TableCell>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(o)} title="Edit logistics costs">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(o)} title="Edit logistics costs" aria-label={`Edit logistics costs for order ${o.orderNumber}`}>
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
                   </TableCell>

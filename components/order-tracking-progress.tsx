@@ -171,6 +171,9 @@ export function OrderTrackingProgress({ order, onOrderUpdate }: OrderTrackingPro
       } else {
         toast.error(res.error || 'Failed to confirm receipt. Please try again.')
       }
+    } catch (error) {
+      console.error('Failed to confirm receipt', error)
+      toast.error('Failed to confirm receipt. Please try again.')
     } finally {
       setConfirming(false)
     }
@@ -198,6 +201,9 @@ export function OrderTrackingProgress({ order, onOrderUpdate }: OrderTrackingPro
       } else {
         toast.error(res.error || 'Failed to submit rating. Please try again.')
       }
+    } catch (error) {
+      console.error('Failed to submit rating', error)
+      toast.error('Failed to submit rating. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -527,9 +533,12 @@ function RatingDialog({
               onClick={() => setRatingValue(n)}
               onMouseEnter={() => setHoverRating(n)}
               onMouseLeave={() => setHoverRating(0)}
+              aria-label={`${n} star${n > 1 ? 's' : ''}`}
+              aria-pressed={ratingValue === n}
               className="p-1"
             >
               <Star
+                aria-hidden="true"
                 className={cn(
                   'h-8 w-8 transition-colors',
                   n <= (hoverRating || ratingValue) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'

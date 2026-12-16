@@ -1,7 +1,7 @@
 "use client";
 import { slugify } from "@/lib/utils"
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -243,6 +243,8 @@ function UserEventsPageInner() {
   const [showVenueTierCartModal, setShowVenueTierCartModal] = useState(false);
   const [venueTierEvent, setVenueTierEvent] = useState<Event | null>(null);
   const [userRegistrations, setUserRegistrations] = useState<Map<string, any>>(new Map());
+  const validatedWaitlistLinkRef = useRef<string | null>(null);
+  const handledRefundLinkRef = useRef<string | null>(null);
   useEffect(() => {
     fetchEvents();
     if (user) {
@@ -250,13 +252,13 @@ function UserEventsPageInner() {
     } else {
       setUserRegistrations(new Map());
     }
-  }, [clubId]);
+  }, [clubId, user?._id]);
 
   useEffect(() => {
     if (!user) return;
     apiClient.getMyWaitlistStatus().then((res) => {
       if (res.success && res.data) setWaitlistStatus(res.data);
-    });
+    }).catch((err) => console.error("Failed to load waitlist status:", err));
   }, [user]);
 
   useEffect(() => {
@@ -280,6 +282,12 @@ function UserEventsPageInner() {
     if (!eventId) return;
     if (handledDeepLinkEventId === eventId && !token) return;
     if (loading) return;
+    if (token) {
+      // validate each waitlist link once, not on every events/user/loading change
+      const key = `${eventId}:${token}`;
+      if (validatedWaitlistLinkRef.current === key) return;
+      validatedWaitlistLinkRef.current = key;
+    }
 
     const openFound = (ev: Event, openCheckout = false, t?: string) => {
       setSelectedEventForDetails(ev);
@@ -300,6 +308,9 @@ function UserEventsPageInner() {
           const ev = (res.data as any).event as Event;
           openFound(ev, true, token);
         }
+        setHandledDeepLinkEventId(eventId);
+      }).catch((err) => {
+        console.error("Failed to validate waitlist token:", err);
         setHandledDeepLinkEventId(eventId);
       });
       return;
@@ -327,6 +338,10 @@ function UserEventsPageInner() {
     if (refund !== "1" || !eventId || loading) return;
     const found = events.find((e) => String(e._id) === String(eventId));
     if (found) {
+      // a crafted link must not cancel anything silently, nor repeat on re-render
+      if (handledRefundLinkRef.current === eventId) return;
+      handledRefundLinkRef.current = eventId;
+      if (!window.confirm("Cancel your registration for this event?")) return;
       initiateRefundCancel(found._id, found);
     }
   }, [searchParams, events, loading]);
@@ -345,7 +360,8 @@ function UserEventsPageInner() {
         });
         setUserRegistrations(registrationsMap);
       }
-    } catch {
+    } catch (error) {
+      console.error("Failed to fetch user registrations:", error);
     }
   };
 
@@ -399,7 +415,7 @@ function UserEventsPageInner() {
       if (res.success) {
         toast.success(`Joined waitlist at position ${res.data?.position || 1}`);
         fetchEvents();
-        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data));
+        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data)).catch((err) => console.error("Failed to refresh waitlist status:", err));
       } else {
         toast.error(res.error || res.message || "Failed to join waitlist");
       }
@@ -418,7 +434,7 @@ function UserEventsPageInner() {
       if (res.success) {
         toast.success("Offer declined");
         fetchEvents();
-        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data));
+        apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data)).catch((err) => console.error("Failed to refresh waitlist status:", err));
       } else {
         toast.error(res.error || res.message || "Failed to decline");
       }
@@ -1407,7 +1423,7 @@ function UserEventsPageInner() {
           setShowEventCheckoutModal(false);
           setWaitlistTokenForCheckout(null);
           fetchEvents();
-          apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data));
+          apiClient.getMyWaitlistStatus().then((r) => r.success && r.data && setWaitlistStatus(r.data)).catch((err) => console.error("Failed to refresh waitlist status:", err));
           toast.success("Payment successful!");
         }}
         onFailure={() => {

@@ -68,6 +68,7 @@ export function useClubSettings(clubId?: string) {
 
     const fetchSettings = async () => {
       const currentClubId = clubId
+      let usedCache = false
       try {
         const cacheKey = `clubSettings:${currentClubId}`
         if (typeof window !== "undefined") {
@@ -77,6 +78,7 @@ export function useClubSettings(clubId?: string) {
               const parsed = JSON.parse(cached)
               if (parsed && typeof parsed === "object") {
                 setSettings(parsed)
+                usedCache = true
                 setLoadedForClubId(currentClubId)
                 setLoading(false)
               }
@@ -119,9 +121,18 @@ export function useClubSettings(clubId?: string) {
             } catch {
             }
           }
+        } else {
+          // Mark as resolved (settings stay null) so scopedLoading can clear.
+          if (!usedCache) setSettings(null)
+          setLoadedForClubId(currentClubId)
         }
       } catch (error) {
-        if (!cancelled) setLoading(false)
+        console.warn("Failed to load club settings:", error)
+        if (!cancelled) {
+          if (!usedCache) setSettings(null)
+          setLoadedForClubId(currentClubId)
+          setLoading(false)
+        }
         return
       }
       if (!cancelled) setLoading(false)

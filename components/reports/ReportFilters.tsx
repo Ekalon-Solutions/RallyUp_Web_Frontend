@@ -63,6 +63,8 @@ export function ReportFilters({
   const [searchValue, setSearchValue] = useState<string>(initialFilters.search || "")
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null)
   const isFirstRender = useRef(true)
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
 
   // Sync initialFilters search value if updated externally
   useEffect(() => {
@@ -83,9 +85,10 @@ export function ReportFilters({
     }
 
     debounceTimerRef.current = setTimeout(() => {
+      const current = filtersRef.current
       const updatedSearch = searchValue.trim() || undefined
-      if (updatedSearch !== filters.search) {
-        const nextFilters = { ...filters, search: updatedSearch }
+      if (updatedSearch !== current.search) {
+        const nextFilters = { ...current, search: updatedSearch }
         setFilters(nextFilters)
         onApplyFilters(nextFilters)
       }
@@ -152,8 +155,9 @@ export function ReportFilters({
       {showDateRange && (
         <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:contents">
           <div className="space-y-1.5 min-w-0">
-            <Label className="text-xs text-muted-foreground">From Date</Label>
+            <Label htmlFor="report-filter-from" className="text-xs text-muted-foreground">From Date</Label>
             <Input
+              id="report-filter-from"
               type="date"
               value={filters.startDate || ""}
               max={filters.endDate}
@@ -162,8 +166,9 @@ export function ReportFilters({
             />
           </div>
           <div className="space-y-1.5 min-w-0">
-            <Label className="text-xs text-muted-foreground">To Date</Label>
+            <Label htmlFor="report-filter-to" className="text-xs text-muted-foreground">To Date</Label>
             <Input
+              id="report-filter-to"
               type="date"
               value={filters.endDate || ""}
               min={filters.startDate}
@@ -177,12 +182,12 @@ export function ReportFilters({
       {/* Status Filter */}
       {statusOptions && statusOptions.length > 0 && (
         <div className="space-y-1.5 w-full sm:w-auto min-w-0">
-          <Label className="text-xs text-muted-foreground">{statusLabel}</Label>
+          <Label id="report-filter-status-label" className="text-xs text-muted-foreground">{statusLabel}</Label>
           <Select
             value={filters.status || "all"}
             onValueChange={handleStatusChange}
           >
-            <SelectTrigger className="w-full sm:w-44">
+            <SelectTrigger aria-labelledby="report-filter-status-label" className="w-full sm:w-44">
               <SelectValue placeholder={`All ${statusLabel}`} />
             </SelectTrigger>
             <SelectContent>
@@ -200,10 +205,11 @@ export function ReportFilters({
       {/* Search Input (Debounced auto-search + immediate Enter search) */}
       {showSearch && (
         <div className="space-y-1.5 flex-1 min-w-0 sm:min-w-[200px] w-full">
-          <Label className="text-xs text-muted-foreground">Search</Label>
+          <Label htmlFor="report-filter-search" className="text-xs text-muted-foreground">Search</Label>
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
+              id="report-filter-search"
               type="search"
               placeholder={searchPlaceholder}
               value={searchValue}

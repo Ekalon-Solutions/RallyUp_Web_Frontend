@@ -24,9 +24,7 @@ function isLiveEventWithTicketHolders(event: Event): boolean {
   if (event.isActive === false) return false;
   const now = Date.now();
   const end = event.endTime ? new Date(event.endTime).getTime() : null;
-  const start = event.startTime ? new Date(event.startTime).getTime() : null;
   if (end != null && !Number.isNaN(end) && end < now) return false;
-  if (start != null && !Number.isNaN(start) && start < now && (end == null || Number.isNaN(end))) return false;
   const regs = event.registrations;
   if (!Array.isArray(regs) || regs.length === 0) return false;
   return regs.some((r) => r?.status === "confirmed");

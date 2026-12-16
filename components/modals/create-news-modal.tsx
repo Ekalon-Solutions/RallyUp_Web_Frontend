@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState, useRef } from "react"
+import React, { useEffect, useMemo, useState, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,6 +35,8 @@ export function CreateNewsModal({ isOpen, onClose, onSuccess, editNews }: Create
   const [isPublished, setIsPublished] = useState(editNews?.isPublished || false)
   const [existingImages, setExistingImages] = useState<string[]>(editNews?.images || [])
   const [images, setImages] = useState<File[]>([])
+  const imagePreviews = useMemo(() => images.map((f) => URL.createObjectURL(f)), [images])
+  useEffect(() => () => imagePreviews.forEach((u) => URL.revokeObjectURL(u)), [imagePreviews])
   const [featuredImageIndex, setFeaturedImageIndex] = useState<number>(0)
   const [loading, setLoading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -100,7 +102,7 @@ export function CreateNewsModal({ isOpen, onClose, onSuccess, editNews }: Create
         setLoading(false)
         return
       }
-      if (clubId) {
+      if (!editNews && clubId) {
         formData.append("clubId", clubId)
       }
       if (editNews && existingImages.length >= 0) {
@@ -146,16 +148,26 @@ export function CreateNewsModal({ isOpen, onClose, onSuccess, editNews }: Create
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
-    const imageFiles = files.filter(file => file.type.startsWith("image/"))
+    e.target.value = ''
+    const imageFiles = files.filter(file => file.type.startsWith("image/") && file.size <= 25 * 1024 * 1024)
+    if (imageFiles.length < files.length) {
+      toast.error("Only image files up to 25MB are allowed")
+    }
     
     if (imageFiles.length === 0) {
       toast.error("Please select only image files")
       return
     }
 
-    setImages(prev => [...prev, ...imageFiles])
+    const room = Math.max(0, 10 - existingImages.length - images.length)
+    if (imageFiles.length > room) {
+      toast.error("Maximum 10 images allowed")
+    }
+    const accepted = imageFiles.slice(0, room)
+    if (accepted.length === 0) return
+    setImages(prev => [...prev, ...accepted])
     
-    if (existingImages.length === 0 && images.length === 0 && imageFiles.length > 0) {
+    if (existingImages.length === 0 && images.length === 0 && accepted.length > 0) {
       setFeaturedImageIndex(0)
     }
   }
@@ -409,7 +421,7 @@ export function CreateNewsModal({ isOpen, onClose, onSuccess, editNews }: Create
                     return (
                       <div key={`new-${newIdx}`} className="relative group">
                         <img
-                          src={URL.createObjectURL(image)}
+                          src={imagePreviews[newIdx]}
                           alt={`Preview ${newIdx + 1}`}
                           className="w-full h-32 object-cover rounded-lg"
                         />

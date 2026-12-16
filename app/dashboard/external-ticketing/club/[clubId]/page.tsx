@@ -29,29 +29,36 @@ function ClubExternalTicketsPageInner() {
 
   useEffect(() => {
     if (!clubId || !hasClubAccess) return
+    let ignore = false
     const load = async () => {
       setLoading(true)
-      const resp = await apiClient.listExternalTicketRequestsForClub(clubId, { limit: 200 })
-      // resp.data may either be the array or an object { success: true, data: [...] }
-      if (resp.success && resp.data) {
-        const payload: any = resp.data
-        const arr = Array.isArray(payload) ? payload : (payload.data || payload)
-        if (Array.isArray(arr)) setRequests(arr as any)
-        else toast.error('Failed to load requests')
-      } else {
-        toast.error('Failed to load requests')
+      try {
+        const resp = await apiClient.listExternalTicketRequestsForClub(clubId, { limit: 200 })
+        if (ignore) return
+        // resp.data may either be the array or an object { success: true, data: [...] }
+        if (resp.success && resp.data) {
+          const payload: any = resp.data
+          const arr = Array.isArray(payload) ? payload : (payload.data || payload)
+          if (Array.isArray(arr)) setRequests(arr as any)
+          else toast.error('Failed to load requests')
+        } else {
+          toast.error('Failed to load requests')
+        }
+      } catch {
+        if (!ignore) toast.error('Failed to load requests')
+      } finally {
+        if (!ignore) setLoading(false)
       }
-      setLoading(false)
     }
     load()
+    return () => { ignore = true }
   }, [clubId, hasClubAccess])
 
   const updateStatus = async (id: string, status: string) => {
     const resp = await apiClient.updateExternalTicketRequestStatus(id, status as any)
     if (resp.success) {
       const updated = (resp.data as any)?.data || (resp.data as any)
-      setRequests((r) => r.map(req => req._id === id ? (updated as any) : req))
-      // console.log("setting requests", requests.map(req => req._id === id ? (updated as any) : req))
+      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status }) } : req))
       toast.success('Status updated')
     } else {
       toast.error('Failed to update status')

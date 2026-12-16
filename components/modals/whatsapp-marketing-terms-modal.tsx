@@ -52,6 +52,11 @@ export function WhatsAppMarketingTermsModal({
     }
   }, [])
 
+  // Short terms (or tall screens) never overflow, so no scroll event fires: unlock immediately.
+  useEffect(() => {
+    if (open) requestAnimationFrame(handleScroll)
+  }, [open, terms, handleScroll])
+
   const rate = terms?.ratePerMessage ?? 1.5
   const gstPercent = terms?.gstPercent ?? 18
   const base = memberCount * rate

@@ -125,11 +125,20 @@ export function WhatsAppBulkSend({ clubId }: Props) {
       setSlotRoles({})
       setPreview(null)
 
-      const [templatesRes, clubRes, eventsRes] = await Promise.all([
-        apiClient.listBulkMarketingTemplates(clubId),
-        apiClient.getClubById(clubId),
-        apiClient.getEventsByClub(clubId),
-      ])
+      let templatesRes, clubRes, eventsRes
+      try {
+        ;[templatesRes, clubRes, eventsRes] = await Promise.all([
+          apiClient.listBulkMarketingTemplates(clubId),
+          apiClient.getClubById(clubId),
+          apiClient.getEventsByClub(clubId),
+        ])
+      } catch {
+        if (cancelled) return
+        setTemplates([])
+        setTemplatesError("Could not load marketing templates")
+        setTemplatesLoading(false)
+        return
+      }
 
       if (cancelled) return
 
@@ -254,20 +263,25 @@ export function WhatsAppBulkSend({ clubId }: Props) {
       return
     }
     setPreviewing(true)
-    const res = await apiClient.previewBulkMarketing(clubId, {
-      templateName: templateName.trim(),
-      variables: buildVariables(),
-      headerImageUrl: headerImageUrl.trim() || undefined,
-      buttonUrls,
-      audience: { type: "all_active_members" },
-    })
-    if (res.success && res.data) {
-      setPreview(res.data.preview)
-      setConfirmOpen(true)
-    } else {
-      toast.error(res.error || "Preview failed")
+    try {
+      const res = await apiClient.previewBulkMarketing(clubId, {
+        templateName: templateName.trim(),
+        variables: buildVariables(),
+        headerImageUrl: headerImageUrl.trim() || undefined,
+        buttonUrls,
+        audience: { type: "all_active_members" },
+      })
+      if (res.success && res.data) {
+        setPreview(res.data.preview)
+        setConfirmOpen(true)
+      } else {
+        toast.error(res.error || "Preview failed")
+      }
+    } catch {
+      toast.error("Preview failed")
+    } finally {
+      setPreviewing(false)
     }
-    setPreviewing(false)
   }
 
   const handleSend = async () => {

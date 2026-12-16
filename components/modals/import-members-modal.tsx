@@ -108,6 +108,7 @@ export function ImportMembersModal({ trigger, onImported, clubId: clubIdProp, cl
       const data = res.data
       setPlans((data as any)?.data || (data as any) || [])
     } catch (e) {
+      console.error('Failed to fetch membership plans:', e)
     }
   }
 
@@ -199,6 +200,9 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
           if (/^[\d.]+[eE][+-]?\d+$/.test(trimmed)) {
             const num = parseFloat(trimmed)
             if (!isNaN(num)) {
+              // Excel drops digits in E+ notation (9.87654E+09); rounding would invent a wrong number, so reject it.
+              const [mantissa, exp] = trimmed.toLowerCase().split('e')
+              if (mantissa.replace(/\D/g, '').length <= Number(exp)) return ''
               return Math.round(num).toString()
             }
           }
@@ -285,7 +289,7 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
           } else if (/^\d+$/.test(rawDob)) {
             const numValue = parseInt(rawDob, 10)
             if (numValue > 0 && numValue < 100000) {
-              const excelEpoch = new Date(1899, 11, 30)
+              const excelEpoch = new Date(Date.UTC(1899, 11, 30))
               const date = new Date(excelEpoch.getTime() + numValue * 86400000)
               date_of_birth = date.toISOString().split('T')[0]
             }
@@ -361,13 +365,23 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
                     userId = null
                   }
                 } catch (e) {
+                  console.error('Reactivating deleted user failed:', e)
                   userId = null
                 }
+              } else if (
+                (existingUser as any).email &&
+                String((existingUser as any).email).toLowerCase() !== email.toLowerCase()
+              ) {
+                // Matched by phone only; don't attach the membership to a different person.
+                failCount++
+                errors.push({ row: idx + 2, error: `Phone ${phoneNumber} already belongs to an account with a different email; row skipped` })
+                continue
               } else {
                 userId = existingUser._id
               }
             }
           } catch (err) {
+            console.error('findUserByEmailOrPhone failed:', err)
           }
 
           if (!userId) {
@@ -414,7 +428,7 @@ charlie.brown@example.com,Charlie,Brown,9234567890,+91,MEM-1003,charlie_brown,19
             level_name: plan?.name || '',
             club_id: clubId,
             start_date: startDate,
-            duration_days: plan.duration > 0 ? plan.duration * 30 : undefined,
+            duration_days: endDate ? Math.round((endDate.getTime() - startDate.getTime()) / 86400000) : undefined,
           }
           if (user_membership_id) membershipData.club_member_id = user_membership_id
           if (endDate) membershipData.end_date = endDate

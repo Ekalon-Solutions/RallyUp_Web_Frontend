@@ -1,7 +1,7 @@
 "use client"
 import { slugify } from "@/lib/utils"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -38,7 +38,7 @@ function donationHref(event: { clubId?: string | { _id?: string }; title: string
 
 export default function PublicEventsPage() {
   const { user } = useAuth()
-  const [events, setEvents] = useState<Event[]>([])
+  const [allEvents, setAllEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
@@ -51,19 +51,39 @@ export default function PublicEventsPage() {
   const [showVenueTierCartModal, setShowVenueTierCartModal] = useState(false)
   const [venueTierEvent, setVenueTierEvent] = useState<Event | null>(null)
 
+  // Only live waitlist entries; expired/removed/promoted ones must not show "On Waitlist".
+  const fetchWaitlistStatus = () =>
+    apiClient.getMyWaitlistStatus().then((r) => {
+      if (r.success && r.data) {
+        const m = new Map()
+        r.data
+          .filter((w) => w.status === "pending" || w.status === "notified")
+          .forEach((w) => m.set(String(w.eventId), { position: w.position, status: w.status }))
+        setWaitlistStatus(m)
+      }
+    }).catch((error) => console.error("Failed to load waitlist status", error))
+
+  // Search/category filtering is client-side (below), so typing never refetches.
   useEffect(() => {
     fetchEvents()
     if (user) {
       fetchUserRegistrations()
-      apiClient.getMyWaitlistStatus().then((r) => {
-        if (r.success && r.data) {
-          const m = new Map()
-          r.data.forEach((w: any) => m.set(String(w.eventId), { position: w.position, status: w.status }))
-          setWaitlistStatus(m)
-        }
-      })
+      fetchWaitlistStatus()
     }
-  }, [searchTerm, categoryFilter, user])
+  }, [user])
+
+  const events = useMemo(() => {
+    const term = searchTerm.toLowerCase()
+    const filtered = allEvents.filter((event) => {
+      if (term && !(
+        event.title?.toLowerCase().includes(term) ||
+        event.description?.toLowerCase().includes(term) ||
+        event.venue?.toLowerCase().includes(term)
+      )) return false
+      return categoryFilter === "all" || event.category === categoryFilter
+    })
+    return filtered.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+  }, [allEvents, searchTerm, categoryFilter])
 
   const fetchEvents = async () => {
     try {
@@ -71,26 +91,12 @@ export default function PublicEventsPage() {
       const response = await apiClient.getPublicEvents()
 
       if (response.success && response.data) {
-        let filteredEvents = response.data.filter(event => event.isActive)
-
-        if (searchTerm) {
-          filteredEvents = filteredEvents.filter(event =>
-            event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            event.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            event.venue.toLowerCase().includes(searchTerm.toLowerCase())
-          )
-        }
-
-        if (categoryFilter !== "all") {
-          filteredEvents = filteredEvents.filter(event => event.category === categoryFilter)
-        }
-
-        filteredEvents.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-        setEvents(filteredEvents)
+        setAllEvents(response.data.filter(event => event.isActive))
       } else {
         toast.error("Failed to fetch events")
       }
     } catch (error) {
+      console.error("Error fetching events", error)
       toast.error("Error fetching events")
     } finally {
       setLoading(false)
@@ -103,11 +109,12 @@ export default function PublicEventsPage() {
       if (response.success && response.data) {
         const registrationsMap = new Map()
         response.data.forEach((reg: any) => {
-          registrationsMap.set(reg.eventId, reg.registration)
+          registrationsMap.set(String(reg.eventId?._id ?? reg.eventId), reg.registration)
         })
         setUserRegistrations(registrationsMap)
       }
     } catch (error) {
+      console.error("Failed to load user registrations", error)
     }
   }
 
@@ -131,13 +138,7 @@ export default function PublicEventsPage() {
     fetchEvents()
     if (user) {
       fetchUserRegistrations()
-      apiClient.getMyWaitlistStatus().then((r) => {
-        if (r.success && r.data) {
-          const m = new Map()
-          r.data.forEach((w: any) => m.set(String(w.eventId), { position: w.position, status: w.status }))
-          setWaitlistStatus(m)
-        }
-      })
+      fetchWaitlistStatus()
     }
   }
 
@@ -439,7 +440,11 @@ export default function PublicEventsPage() {
                               <Button 
                                 variant="outline" 
                                 className="w-full"
-                                onClick={() => handleRegisterForEvent(event)}
+                                onClick={() => {
+                                  // Show the existing registration; never reopen the purchase cart.
+                                  setSelectedEvent(event)
+                                  setRegistrationModalOpen(true)
+                                }}
                               >
                                 View Registration
                               </Button>

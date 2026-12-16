@@ -135,7 +135,8 @@ function EulaStep({
   const [scrolledToBottom, setScrolledToBottom] = useState(false)
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget
+    // currentTarget is the Radix root (never scrolls); the scrolling viewport is the event target.
+    const el = e.target as HTMLElement
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 20) {
       setScrolledToBottom(true)
     }

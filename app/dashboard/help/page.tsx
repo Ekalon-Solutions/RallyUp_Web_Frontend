@@ -74,20 +74,6 @@ export default function HelpPage() {
     }
   }, [user, router]);
 
-  // Don't render the page for super_admin users
-  if (user?.role === 'super_admin') {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <h3 className="text-lg font-semibold">Access Denied</h3>
-            <p className="text-muted-foreground">This page is not available for your role.</p>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   const fetchSystemStatus = async () => {
     try {
       setLoading(true);
@@ -112,6 +98,7 @@ export default function HelpPage() {
   };
 
   useEffect(() => {
+    if (user?.role === 'super_admin') return;
     fetchSystemStatus();
     
     // Refresh status every 30 seconds
@@ -120,7 +107,21 @@ export default function HelpPage() {
     }, 30000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [user?.role]);
+
+  // Don't render the page for super_admin users
+  if (user?.role === 'super_admin') {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <h3 className="text-lg font-semibold">Access Denied</h3>
+            <p className="text-muted-foreground">This page is not available for your role.</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
   const handleSubmitTicket = async () => {
     if (!subject.trim() || !message.trim()) {

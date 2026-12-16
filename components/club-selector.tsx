@@ -233,7 +233,7 @@ export const ClubSelector: React.FC<ClubSelectorProps> = ({ onClubSelect, select
                   <span className="font-medium">{membership.level_name}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span>{formatPrice(membership.membership_level_id.price, membership.membership_level_id.currency)}</span>
+                  <span>{membership.membership_level_id ? formatPrice(membership.membership_level_id.price, membership.membership_level_id.currency) : "—"}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-blue-500" />

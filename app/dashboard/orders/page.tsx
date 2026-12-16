@@ -416,6 +416,7 @@ export default function OrdersPage() {
         }
       }
     } catch (error) {
+      console.error('Error fetching order stats:', error)
     }
   }
 
@@ -709,7 +710,8 @@ export default function OrdersPage() {
             activeAttendeeCount: getActiveAttendees((registration as any).attendees).length,
           })
         }
-      } catch {
+      } catch (error) {
+        console.error('Error loading registration:', error)
       } finally {
         setRegistrationLoading(false)
       }

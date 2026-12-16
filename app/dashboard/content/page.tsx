@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -56,36 +56,25 @@ export default function ContentManagementPage() {
   const [selectedNewsForReadMore, setSelectedNewsForReadMore] = useState<News | null>(null)
 
   useEffect(() => {
-    if (user?.role === 'admin' || user?.role === 'super_admin') {
-      loadNews()
-      loadStats()
-    }
+    if (user?.role === 'admin' || user?.role === 'super_admin') loadStats()
   }, [user?.role, clubId])
 
+  // filters changing sends the list back to page 1
   useEffect(() => {
-    if (user?.role === 'admin' || user?.role === 'super_admin') {
-      setCurrentPage(1)
-      loadNews()
-    }
-  }, [categoryFilter, priorityFilter, clubId])
+    setCurrentPage(1)
+  }, [categoryFilter, priorityFilter, searchTerm, clubId])
 
+  // single debounced fetch for every list input (page, filters, search)
   useEffect(() => {
-    if (user?.role === 'admin' || user?.role === 'super_admin') {
-      const timer = setTimeout(() => {
-        setCurrentPage(1)
-        loadNews()
-      }, 300)
-      return () => clearTimeout(timer)
-    }
-  }, [searchTerm, clubId])
+    if (user?.role !== 'admin' && user?.role !== 'super_admin') return
+    const timer = setTimeout(loadNews, 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.role, clubId, categoryFilter, priorityFilter, searchTerm, currentPage])
 
-  useEffect(() => {
-    if ((user?.role === 'admin' || user?.role === 'super_admin') && currentPage > 1) {
-      loadNews()
-    }
-  }, [currentPage, clubId])
-
+  const newsSeq = useRef(0)
   const loadNews = async () => {
+    const seq = ++newsSeq.current
     try {
       setLoading(true)
       if (!clubId) {
@@ -104,6 +93,7 @@ export default function ContentManagementPage() {
         limit: 20
       })
       
+      if (seq !== newsSeq.current) return // superseded by a newer request
       if (response.success && response.data) {
         const data: any = response.data
         const items = Array.isArray(data) ? data : (data?.news || [])
@@ -115,9 +105,9 @@ export default function ContentManagementPage() {
         toast.error("Failed to fetch news")
       }
     } catch (error) {
-      toast.error("Error fetching news")
+      if (seq === newsSeq.current) toast.error("Error fetching news")
     } finally {
-      setLoading(false)
+      if (seq === newsSeq.current) setLoading(false)
     }
   }
 
@@ -132,6 +122,7 @@ export default function ContentManagementPage() {
         setStats(response.data)
       }
     } catch (error) {
+      console.error("Failed to load news stats", error)
     }
   }
 

@@ -710,7 +710,7 @@ export function JoinMembershipModal({
     script.onload = () => setRazorpayScriptLoaded(true)
     document.body.appendChild(script)
     return () => {
-      try { document.body.removeChild(script) } catch (_) {}
+      try { document.body.removeChild(script) } catch (e) { console.warn('Razorpay script cleanup failed:', e) }
     }
   }, [])
 

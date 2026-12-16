@@ -121,6 +121,9 @@ export default function LogisticsPage() {
       try {
         const res = await apiClient.getShiprocketCouriers(refresh);
         if (res.success && res.data) setCouriers(res.data.couriers ?? []);
+        else toast.error(res.error || 'Failed to load couriers');
+      } catch {
+        toast.error('Failed to load couriers');
       } finally {
         setCouriersLoading(false);
       }
@@ -139,7 +142,9 @@ export default function LogisticsPage() {
           setTracesTotal(res.data.total ?? 0);
           setTracesPages(res.data.pages ?? 1);
           setTracesPage(page);
-        }
+        } else toast.error(res.error || 'Failed to load traces');
+      } catch {
+        toast.error('Failed to load traces');
       } finally {
         setTracesLoading(false);
       }

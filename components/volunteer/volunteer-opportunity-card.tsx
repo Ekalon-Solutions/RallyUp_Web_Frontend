@@ -65,7 +65,15 @@ export function VolunteerOpportunityCard({
           <div className="flex items-center space-x-2 text-sm">
             <CalendarIcon className="h-4 w-4" />
             <span>
-              {opportunity.date ? format(new Date(opportunity.date), 'MMMM d, yyyy') : 'Date not set'}
+              {opportunity.date ? format(
+                    // Date-only / midnight-UTC values: read the calendar date, not the local-time shift.
+                    new Date(
+                      Number(String(opportunity.date).slice(0, 4)),
+                      Number(String(opportunity.date).slice(5, 7)) - 1,
+                      Number(String(opportunity.date).slice(8, 10)),
+                    ),
+                    'MMMM d, yyyy',
+                  ) : 'Date not set'}
             </span>
           </div>
 

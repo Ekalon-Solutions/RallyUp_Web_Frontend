@@ -446,7 +446,7 @@ export default function UserMembershipCardPage() {
                       <h4 className="font-medium mb-2">Your Current Status:</h4>
                       <div className="space-y-2 text-sm">
                         <p><span className="font-medium">Club:</span> {responseInfo.userInfo.club}</p>
-                        <p><span className="font-medium">Plan:</span> {responseInfo.userInfo.membershipPlan.name || responseInfo.userInfo.membershipPlan}</p>
+                        <p><span className="font-medium">Plan:</span> {responseInfo.userInfo.membershipPlan?.name || responseInfo.userInfo.membershipPlan}</p>
                       </div>
                     </div>
                   )}

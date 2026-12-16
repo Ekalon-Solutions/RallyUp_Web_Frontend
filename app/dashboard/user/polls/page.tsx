@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -25,11 +25,11 @@ export default function UserPollsPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
 
-  useEffect(() => {
-    fetchActivePolls()
-  }, [clubId])
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const fetchSeq = useRef(0)
 
   const fetchActivePolls = async () => {
+    const seq = ++fetchSeq.current
     setLoading(true)
     try {
       if (!clubId) {
@@ -44,12 +44,14 @@ export default function UserPollsPage() {
         category: categoryFilter !== "all" ? categoryFilter as any : undefined,
       })
       
+      if (seq !== fetchSeq.current) return // superseded by a newer request
       if (response.success && response.data) {
         setPolls(response.data.polls)
       } else {
         throw new Error(response.error || "Failed to load polls")
       }
     } catch (error: any) {
+      if (seq !== fetchSeq.current) return
       if (error.message?.includes("Access denied") || error.message?.includes("Unauthorized")) {
         toast.error("You don't have permission to view polls")
       } else if (error.message?.includes("Network") || error.message?.includes("fetch")) {
@@ -60,7 +62,10 @@ export default function UserPollsPage() {
         toast.error(error.message || "An error occurred while loading polls")
       }
     } finally {
-      setLoading(false)
+      if (seq === fetchSeq.current) {
+        setLoading(false)
+        setHasLoaded(true)
+      }
     }
   }
 
@@ -116,7 +121,7 @@ export default function UserPollsPage() {
     )
   }
 
-  if (loading) {
+  if (loading && !hasLoaded) {
     return (
       <ProtectedRoute>
         <DashboardLayout>

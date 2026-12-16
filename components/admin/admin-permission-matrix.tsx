@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { apiClient } from "@/lib/api"
 import { usePrimaryClubOwner } from "@/hooks/usePrimaryClubOwner"
 import {
@@ -36,6 +36,7 @@ import { toast } from "sonner"
 import { AdminPermissionPreviewDialog } from "@/components/admin/admin-permission-preview-dialog"
 import { useClubFeatures } from "@/hooks/useClubFeatures"
 import { PERMISSION_MODULE_TO_FEATURE_KEY } from "@/lib/permissionMatrix"
+import type { ClubFeatureKey } from "@/lib/clubFeatures"
 
 type MatrixAdmin = {
   adminId: string
@@ -62,6 +63,8 @@ export function AdminPermissionMatrix() {
   >([])
   const [admins, setAdmins] = useState<MatrixAdmin[]>([])
   const [selectedAdminId, setSelectedAdminId] = useState<string>("")
+  // Only the newest save response may replace an admin's matrix (out-of-order guard)
+  const saveSeq = useRef(0)
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({})
   const [previewOpen, setPreviewOpen] = useState(false)
   const [financeDialog, setFinanceDialog] = useState<{
@@ -109,7 +112,7 @@ export function AdminPermissionMatrix() {
     return modules.filter((m) => {
       const featureKey = PERMISSION_MODULE_TO_FEATURE_KEY[m.id]
       if (featureKey === null || featureKey === undefined) return true
-      return isClubFeatureEnabled(featureKey as any)
+      return isClubFeatureEnabled(featureKey as ClubFeatureKey)
     })
   }, [modules, isClubFeatureEnabled])
 
@@ -130,6 +133,7 @@ export function AdminPermissionMatrix() {
     if (!clubId || !selectedAdmin || selectedAdmin.isLocked) return
 
     const key = cellKey(selectedAdmin.adminId, moduleId, accessType)
+    const seq = ++saveSeq.current
     setSaveStates((s) => ({ ...s, [key]: "saving" }))
 
     const matrix = { ...selectedAdmin.permissionsMatrix }
@@ -160,13 +164,15 @@ export function AdminPermissionMatrix() {
       }
 
       if (res.success && res.data?.permissionsMatrix) {
-        setAdmins((prev) =>
-          prev.map((a) =>
-            a.adminId === selectedAdmin.adminId
-              ? { ...a, permissionsMatrix: res.data!.permissionsMatrix! }
-              : a
+        if (seq === saveSeq.current) {
+          setAdmins((prev) =>
+            prev.map((a) =>
+              a.adminId === selectedAdmin.adminId
+                ? { ...a, permissionsMatrix: res.data!.permissionsMatrix! }
+                : a
+            )
           )
-        )
+        }
         setSaveStates((s) => ({ ...s, [key]: "saved" }))
         setTimeout(() => {
           setSaveStates((s) => ({ ...s, [key]: "idle" }))
@@ -189,6 +195,7 @@ export function AdminPermissionMatrix() {
   ) => {
     if (!clubId || !selectedAdmin || selectedAdmin.isLocked) return
     const key = `cat:${selectedAdmin.adminId}:${category}:${accessType}`
+    const seq = ++saveSeq.current
     setSaveStates((s) => ({ ...s, [key]: "saving" }))
     try {
       const res = await apiClient.patchPermissionMatrixCategory(clubId, {
@@ -211,17 +218,23 @@ export function AdminPermissionMatrix() {
         return
       }
       if (res.success && res.data?.permissionsMatrix) {
-        setAdmins((prev) =>
-          prev.map((a) =>
-            a.adminId === selectedAdmin.adminId
-              ? { ...a, permissionsMatrix: res.data!.permissionsMatrix! }
-              : a
+        if (seq === saveSeq.current) {
+          setAdmins((prev) =>
+            prev.map((a) =>
+              a.adminId === selectedAdmin.adminId
+                ? { ...a, permissionsMatrix: res.data!.permissionsMatrix! }
+                : a
+            )
           )
-        )
+        }
         setSaveStates((s) => ({ ...s, [key]: "saved" }))
         setTimeout(() => setSaveStates((s) => ({ ...s, [key]: "idle" })), 2000)
+      } else {
+        setSaveStates((s) => ({ ...s, [key]: "error" }))
+        toast.error(res.error || res.message || "Failed to update category")
       }
     } catch {
+      setSaveStates((s) => ({ ...s, [key]: "error" }))
       toast.error("Failed to update category")
     }
   }
@@ -233,7 +246,7 @@ export function AdminPermissionMatrix() {
     return null
   }
 
-  if (ownerLoading || loading) {
+  if (ownerLoading || (loading && isPrimaryOwner)) {
     return (
       <div className="flex justify-center py-20">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -319,8 +332,10 @@ export function AdminPermissionMatrix() {
                       </td>
                       <td className="py-2 text-center">
                         <div className="flex flex-col items-center gap-1">
-                          <Label className="text-[10px] text-muted-foreground">All</Label>
+                          <Label htmlFor={`cat-${category}-view`} className="text-[10px] text-muted-foreground">All</Label>
                           <Switch
+                            id={`cat-${category}-view`}
+                            aria-label={`${category}: View all modules`}
                             checked={allView}
                             disabled={locked}
                             onCheckedChange={(v) => toggleCategory(category, "view", v)}
@@ -329,8 +344,10 @@ export function AdminPermissionMatrix() {
                       </td>
                       <td className="py-2 text-center">
                         <div className="flex flex-col items-center gap-1">
-                          <Label className="text-[10px] text-muted-foreground">All</Label>
+                          <Label htmlFor={`cat-${category}-edit`} className="text-[10px] text-muted-foreground">All</Label>
                           <Switch
+                            id={`cat-${category}-edit`}
+                            aria-label={`${category}: Edit all modules`}
                             checked={allEdit}
                             disabled={locked}
                             onCheckedChange={(v) => toggleCategory(category, "edit", v)}
@@ -354,6 +371,7 @@ export function AdminPermissionMatrix() {
                           <td className="py-2.5 text-center">
                             <div className="inline-flex items-center gap-1.5 justify-center">
                               <Switch
+                                aria-label={`${mod.label}: View`}
                                 checked={cell.view}
                                 disabled={locked || isElevate}
                                 onCheckedChange={(v) =>
@@ -372,6 +390,7 @@ export function AdminPermissionMatrix() {
                           <td className="py-2.5 text-center">
                             <div className="inline-flex items-center gap-1.5 justify-center">
                               <Switch
+                                aria-label={`${mod.label}: Edit`}
                                 checked={cell.edit}
                                 disabled={locked || isElevate || !cell.view}
                                 onCheckedChange={(v) =>

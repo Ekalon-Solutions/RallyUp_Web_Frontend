@@ -14,12 +14,12 @@ export function getTimezoneOffset(): string {
   return `${sign}${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
 }
 
-export function getTimezoneAbbreviation(): string {
+export function getTimezoneAbbreviation(tz?: string): string {
   if (typeof window === 'undefined') {
     return 'UTC';
   }
   const date = new Date();
-  const timeString = date.toLocaleTimeString('en-US', { timeZoneName: 'short' });
+  const timeString = date.toLocaleTimeString('en-US', { timeZoneName: 'short', ...(tz ? { timeZone: tz } : {}) });
   const match = timeString.match(/[A-Z]{2,5}$/);
   return match ? match[0] : getTimezoneOffset();
 }
@@ -81,7 +81,7 @@ export function formatLocalDate(
           hour: 'numeric',
           minute: '2-digit'
         });
-        return showTimezone ? `${longFormatted} ${getTimezoneAbbreviation()}` : longFormatted;
+        return showTimezone ? `${longFormatted} ${getTimezoneAbbreviation(timezone)}` : longFormatted;
 
       case 'short':
         const shortFormatted = date.toLocaleString(locale, {
@@ -92,7 +92,7 @@ export function formatLocalDate(
           hour: 'numeric',
           minute: '2-digit'
         });
-        return showTimezone ? `${shortFormatted} ${getTimezoneAbbreviation()}` : shortFormatted;
+        return showTimezone ? `${shortFormatted} ${getTimezoneAbbreviation(timezone)}` : shortFormatted;
 
       case 'date-only':
         return date.toLocaleDateString(locale, {
@@ -124,7 +124,7 @@ export function formatLocalDate(
           hour: 'numeric',
           minute: '2-digit'
         });
-        return showTimezone ? `${timeFormatted} ${getTimezoneAbbreviation()}` : timeFormatted;
+        return showTimezone ? `${timeFormatted} ${getTimezoneAbbreviation(timezone)}` : timeFormatted;
 
       case 'time-24h':
         return date.toLocaleTimeString(locale, {
@@ -297,20 +297,20 @@ export function getTimezoneInfo(): {
 }
 
 export const COMMON_TIMEZONES = [
-  { value: 'Asia/Kolkata', label: 'India Standard Time (IST)', offset: '+05:30' },
-  { value: 'America/New_York', label: 'Eastern Time (ET)', offset: '-05:00' },
-  { value: 'America/Chicago', label: 'Central Time (CT)', offset: '-06:00' },
-  { value: 'America/Denver', label: 'Mountain Time (MT)', offset: '-07:00' },
-  { value: 'America/Los_Angeles', label: 'Pacific Time (PT)', offset: '-08:00' },
-  { value: 'Europe/London', label: 'Greenwich Mean Time (GMT)', offset: '+00:00' },
-  { value: 'Europe/Paris', label: 'Central European Time (CET)', offset: '+01:00' },
-  { value: 'Europe/Berlin', label: 'Central European Time (CET)', offset: '+01:00' },
-  { value: 'Asia/Dubai', label: 'Gulf Standard Time (GST)', offset: '+04:00' },
-  { value: 'Asia/Singapore', label: 'Singapore Time (SGT)', offset: '+08:00' },
-  { value: 'Asia/Tokyo', label: 'Japan Standard Time (JST)', offset: '+09:00' },
-  { value: 'Australia/Sydney', label: 'Australian Eastern Time (AET)', offset: '+11:00' },
-  { value: 'Pacific/Auckland', label: 'New Zealand Time (NZT)', offset: '+13:00' },
-  { value: 'UTC', label: 'Coordinated Universal Time (UTC)', offset: '+00:00' },
+  { value: 'Asia/Kolkata', label: 'India Standard Time (IST)' },
+  { value: 'America/New_York', label: 'Eastern Time (ET)' },
+  { value: 'America/Chicago', label: 'Central Time (CT)' },
+  { value: 'America/Denver', label: 'Mountain Time (MT)' },
+  { value: 'America/Los_Angeles', label: 'Pacific Time (PT)' },
+  { value: 'Europe/London', label: 'Greenwich Mean Time (GMT)' },
+  { value: 'Europe/Paris', label: 'Central European Time (CET)' },
+  { value: 'Europe/Berlin', label: 'Central European Time (CET)' },
+  { value: 'Asia/Dubai', label: 'Gulf Standard Time (GST)' },
+  { value: 'Asia/Singapore', label: 'Singapore Time (SGT)' },
+  { value: 'Asia/Tokyo', label: 'Japan Standard Time (JST)' },
+  { value: 'Australia/Sydney', label: 'Australian Eastern Time (AET)' },
+  { value: 'Pacific/Auckland', label: 'New Zealand Time (NZT)' },
+  { value: 'UTC', label: 'Coordinated Universal Time (UTC)' },
 ];
 
 export function toDatetimeLocalString(date: Date): string {

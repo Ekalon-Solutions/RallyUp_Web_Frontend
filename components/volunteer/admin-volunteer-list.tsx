@@ -69,9 +69,14 @@ export default function AdminVolunteerList({ clubId, currentUser }: AdminVolunte
   }, [volunteers, searchTerm, statusFilter, availabilityFilter]);
 
   const fetchVolunteers = async () => {
+    if (!clubId) {
+      setVolunteers([]);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
-      const response = await apiClient.getVolunteers(clubId ? { club: clubId } : undefined);
+      const response = await apiClient.getVolunteers({ club: clubId });
 
       if (response.success && response.data) {
         setVolunteers(response.data);

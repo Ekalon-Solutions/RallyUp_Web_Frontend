@@ -158,6 +158,10 @@ export default function SubscriptionBillingReportPage() {
     if (!shouldFetchReport({ authorized: auth.authorized, clubId, isSystemOwner })) return
     try {
       const queryParams: Record<string, any> = { format, ...resolveExportClubId({ clubId, selectedClubId, isSystemOwner }) }
+      if (filters.startDate) queryParams.startDate = filters.startDate
+      if (filters.endDate) queryParams.endDate = filters.endDate
+      if (filters.search) queryParams.search = filters.search
+      if (filters.status && filters.status !== "all") queryParams.status = filters.status
       if (filters.extras?.invoiceType && filters.extras.invoiceType !== "all") {
         queryParams.invoiceType = filters.extras.invoiceType
       }

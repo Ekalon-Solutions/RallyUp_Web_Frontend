@@ -205,9 +205,7 @@ export default function VolunteerDashboard() {
       if (!profileResponse.success) {
         // Profile doesn't exist, create one first
         // // console.log('📝 Creating new volunteer profile...');
-        // Get club ID from user's active membership
-        const activeMembership = (user as any)?.memberships?.find((membership: any) => membership.status === 'active');
-        const clubId = activeMembership?.club_id?._id || '';
+        // Use the currently selected club (outer clubId), not the first active membership.
         // // console.log('🏢 Club ID for volunteer profile:', clubId);
         
         if (!clubId) {
@@ -277,10 +275,13 @@ export default function VolunteerDashboard() {
 
   const availableOpportunities = opportunities.filter(
     (opportunity: VolunteerOpportunity) => {
-      // Show opportunities that are 'open', 'active', 'draft', or 'filled'
-      // 'filled' opportunities can still be shown if they have your signup
-      const validStatuses = ['open', 'active', 'draft', 'filled'];
-      const isValidStatus = validStatuses.includes(opportunity.status?.toLowerCase() || '');
+      // Members see only published ('open'/'active') opportunities; 'filled' ones stay visible
+      // only if the member is signed up. Drafts are never shown.
+      const status = opportunity.status?.toLowerCase() || '';
+      const isValidStatus = ['open', 'active'].includes(status) ||
+        (status === 'filled' && !!user?._id && (opportunity.timeSlots ?? []).some((slot: any) =>
+          !!findSignupByUserId(activeSignups(slot.volunteersAssigned), String(user._id))
+        ));
       
       // // console.log(`🔍 Filtering opportunity "${opportunity.title}":`, {
 //         status: opportunity.status,

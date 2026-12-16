@@ -8,6 +8,7 @@ import { useSystemOwnerReportScope } from "@/hooks/useSystemOwnerReportScope"
 import { buildReportQueryParams, shouldFetchReport, resolveExportClubId } from "@/lib/reportHelpers"
 import { useReportAuthorization } from "@/hooks/useReportAuthorization"
 import { apiClient } from "@/lib/api"
+import { formatLocalDate } from "@/lib/timezone"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -52,6 +53,8 @@ function formatCurrency(amount: number, currency: string = "INR") {
   }).format(amount)
 }
 
+const initialSummary = { totalRefunds: 0, totalRefundedAmount: 0, approvedRefunds: 0, pendingRefunds: 0 }
+
 // ─── Row Interface ────────────────────────────────────────────────────────────
 
 interface RefundLogRow extends Record<string, unknown> {
@@ -88,12 +91,7 @@ export default function RefundLogReportPage() {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<RefundLogRow[]>([])
   const [pagination, setPagination] = useState<ReportPaginationMeta | undefined>()
-  const [summaryData, setSummaryData] = useState({
-    totalRefunds: 0,
-    totalRefundedAmount: 0,
-    approvedRefunds: 0,
-    pendingRefunds: 0,
-  })
+  const [summaryData, setSummaryData] = useState(initialSummary)
   const [eventOptions, setEventOptions] = useState<EventOption[]>([])
 
   const [filters, setFilters] = useState<ReportFiltersState>({
@@ -142,9 +140,8 @@ export default function RefundLogReportPage() {
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
         setData(rawRows)
 
-        if (res.data.meta?.pagination) {
-          setPagination(res.data.meta.pagination)
-        }
+        setPagination(res.data.meta?.pagination)
+        if (!res.data.summary?.eventOptions) setEventOptions([])
         if (res.data.summary) {
           setSummaryData({
             totalRefunds: Number(res.data.summary.totalRefunds) || 0,
@@ -166,10 +163,16 @@ export default function RefundLogReportPage() {
       } else {
         toast.error(res.message || "Failed to load refund log")
         setData([])
+        setPagination(undefined)
+        setSummaryData(initialSummary)
+        setEventOptions([])
       }
     } catch {
       toast.error("Error loading refund log report")
       setData([])
+      setPagination(undefined)
+      setSummaryData(initialSummary)
+      setEventOptions([])
     } finally {
       setLoading(false)
     }
@@ -307,7 +310,7 @@ export default function RefundLogReportPage() {
       header: "Requested Date",
       accessor: (row) => (
         <span className="font-mono text-xs">
-          {row.requestedDate ? row.requestedDate.replace("T", " ").slice(0, 16) : "—"}
+          {row.requestedDate ? formatLocalDate(row.requestedDate, "short", { showTimezone: true }) : "—"}
         </span>
       ),
       sortable: true,
@@ -318,7 +321,7 @@ export default function RefundLogReportPage() {
       header: "Processed Date",
       accessor: (row) => (
         <span className="font-mono text-xs text-muted-foreground">
-          {row.processedDate ? row.processedDate.replace("T", " ").slice(0, 16) : "N/A"}
+          {row.processedDate ? formatLocalDate(row.processedDate, "short", { showTimezone: true }) : "N/A"}
         </span>
       ),
       width: "w-40",

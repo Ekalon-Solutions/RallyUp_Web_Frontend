@@ -89,34 +89,42 @@ export default function ExternalTicketingPage() {
 
   useEffect(() => {
     if (!clubId) return
+    let ignore = false
     const load = async () => {
       setLoading(true)
-      const resp = await apiClient.listExternalTicketRequestsForClub(clubId, {
-        limit: 500,
-        status: statusFilter !== 'all' ? statusFilter : undefined,
-        fixtureId: requestFixtureFilter !== 'all' ? requestFixtureFilter : undefined,
-        competition: requestCompetitionFilter !== 'all' ? requestCompetitionFilter : undefined,
-      })
-      // resp.data may either be the array or an object { success: true, data: [...] }
-      if (resp.success && resp.data) {
-        const payload: any = resp.data
-        const arr = Array.isArray(payload) ? payload : (payload.data || payload)
-        if (Array.isArray(arr)) {
-          setRequests(arr as any)
-          setSelectedRequestIds(new Set())
-          const statusMap: Record<string, string> = {}
-          ;(arr as ExternalTicketRequest[]).forEach((r) => {
-            statusMap[r._id] = r.status
-          })
-          setRowStatusById(statusMap)
+      try {
+        const resp = await apiClient.listExternalTicketRequestsForClub(clubId, {
+          limit: 500,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          fixtureId: requestFixtureFilter !== 'all' ? requestFixtureFilter : undefined,
+          competition: requestCompetitionFilter !== 'all' ? requestCompetitionFilter : undefined,
+        })
+        if (ignore) return
+        // resp.data may either be the array or an object { success: true, data: [...] }
+        if (resp.success && resp.data) {
+          const payload: any = resp.data
+          const arr = Array.isArray(payload) ? payload : (payload.data || payload)
+          if (Array.isArray(arr)) {
+            setRequests(arr as any)
+            setSelectedRequestIds(new Set())
+            const statusMap: Record<string, string> = {}
+            ;(arr as ExternalTicketRequest[]).forEach((r) => {
+              statusMap[r._id] = r.status
+            })
+            setRowStatusById(statusMap)
+          }
+          else toast.error('Failed to load requests')
+        } else {
+          toast.error('Failed to load requests')
         }
-        else toast.error('Failed to load requests')
-      } else {
-        toast.error('Failed to load requests')
+      } catch {
+        if (!ignore) toast.error('Failed to load requests')
+      } finally {
+        if (!ignore) setLoading(false)
       }
-      setLoading(false)
     }
     load()
+    return () => { ignore = true }
   }, [clubId, statusFilter, requestFixtureFilter, requestCompetitionFilter])
 
   const loadFixtures = async () => {
@@ -166,7 +174,8 @@ export default function ExternalTicketingPage() {
         if (resp.success && resp.data) {
           setEvents(resp.data || [])
         }
-      } catch {
+      } catch (err) {
+        console.error('Failed to load events', err)
       }
     }
     loadEvents()
@@ -232,7 +241,8 @@ export default function ExternalTicketingPage() {
       const resp = await apiClient.bulkUpdateExternalTicketFixtureVisibility(clubId, {
         fixtureIds,
         enabled,
-        visibilityEndsAt: enabled ? (visibilityEndsAt || null) : null,
+        // datetime-local has no zone; send an absolute instant
+        visibilityEndsAt: enabled && visibilityEndsAt ? new Date(visibilityEndsAt).toISOString() : null,
       })
       if (resp.success) {
         toast.success('Fixture visibility updated')
@@ -251,7 +261,7 @@ export default function ExternalTicketingPage() {
     const resp = await apiClient.updateExternalTicketRequestStatus(id, status as any, adminComment)
     if (resp.success) {
       const updated = (resp.data as any)?.data || (resp.data as any)
-      setRequests((r) => r.map(req => req._id === id ? (updated as any) : req))
+      setRequests((r) => r.map(req => req._id === id ? { ...req, ...(updated?._id === id ? updated : { status }) } : req))
       setRowStatusById((prev) => ({ ...prev, [id]: status }))
       toast.success('Status updated')
     } else {
@@ -306,7 +316,11 @@ export default function ExternalTicketingPage() {
         if (refresh.success && refresh.data) {
           const payload: any = refresh.data
           const arr = Array.isArray(payload) ? payload : (payload.data || payload)
-          if (Array.isArray(arr)) setRequests(arr as any)
+          if (Array.isArray(arr)) {
+            setRequests(arr as any)
+            // reset per-row dropdown state so a later row update can't revert the bulk change
+            setRowStatusById(Object.fromEntries((arr as ExternalTicketRequest[]).map((x) => [x._id, x.status])))
+          }
         }
       } else {
         toast.error(resp.error || 'Failed to update selected requests')

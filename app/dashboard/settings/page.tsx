@@ -56,7 +56,11 @@ export default function SettingsPage() {
   const [sessionInfo, setSessionInfo] = useState<string | null>(null)
   const otpRole: "user" | "admin" | "system_owner" =
     user?.role === "system_owner" ? "system_owner" : user?.role === "admin" || user?.role === "super_admin" ? "admin" : "user"
-  const otpCountryCode = () => (profileForm.countryCode.startsWith('+') ? profileForm.countryCode : '+' + profileForm.countryCode)
+  // OTP must target the SAVED number, never unsaved form edits
+  const savedPhone = user?.phoneNumber || ""
+  const savedCountry = user?.countryCode || "+91"
+  const otpCountryCode = () => (savedCountry.startsWith('+') ? savedCountry : '+' + savedCountry)
+  const phoneDirty = profileForm.phoneNumber !== savedPhone || profileForm.countryCode !== savedCountry
 
   useEffect(() => {
     if (user) {
@@ -70,15 +74,19 @@ export default function SettingsPage() {
   }, [user])
 
   const handleSendOTP = async () => {
-    if (!profileForm.phoneNumber) {
-      toast.error("Please provide a phone number first")
+    if (!savedPhone) {
+      toast.error("Please save a phone number first")
+      return
+    }
+    if (phoneDirty) {
+      toast.error("Save your profile changes before verifying your phone number")
       return
     }
 
     try {
       setLoading(true)
       // Backend OTP (WhatsApp/SMS) so /otp/verify returns the otpProof that /phone/verify requires
-      const res = await apiClient.sendOtp({ phoneNumber: profileForm.phoneNumber, countryCode: otpCountryCode(), role: otpRole })
+      const res = await apiClient.sendOtp({ phoneNumber: savedPhone, countryCode: otpCountryCode(), role: otpRole })
       if (!res.success) throw new Error((res as any).errorDetails?.details?.message || res.error || "Failed to send OTP")
       setSessionInfo(res.data?.sessionInfo ?? null)
       setOtpSent(true)
@@ -107,7 +115,7 @@ export default function SettingsPage() {
       }
 
       const verifyRes = await apiClient.verifyOTP({
-        phoneNumber: profileForm.phoneNumber,
+        phoneNumber: savedPhone,
         countryCode: otpCountryCode(),
         otp,
         sessionInfo,

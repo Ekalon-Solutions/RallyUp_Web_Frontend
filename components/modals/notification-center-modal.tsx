@@ -107,9 +107,14 @@ export function NotificationCenterModal() {
   const onClickNotification = useCallback(
     async (n: InAppNotification, targetUrl?: string) => {
       if (!n.readAt) {
-        await apiClient.markInAppNotificationRead(n._id)
-        setUnreadCount((c) => Math.max(0, c - 1))
-        setItems((prev) => prev.map((x) => (x._id === n._id ? { ...x, readAt: new Date().toISOString() } : x)))
+        try {
+          await apiClient.markInAppNotificationRead(n._id)
+          setUnreadCount((c) => Math.max(0, c - 1))
+          setItems((prev) => prev.map((x) => (x._id === n._id ? { ...x, readAt: new Date().toISOString() } : x)))
+        } catch (e) {
+          // Don't block navigation on a failed mark-as-read.
+          console.error('markInAppNotificationRead failed:', e)
+        }
       }
 
       const url = targetUrl || n.cta?.url

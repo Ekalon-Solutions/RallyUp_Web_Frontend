@@ -292,7 +292,8 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
             }
           }
         }
-      } catch {
+      } catch (e) {
+        console.error('Checkout request failed', e)
       }
     }
 
@@ -357,6 +358,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
           }
         }
       } catch (e) {
+        console.error('Checkout request failed', e)
       }
     }
     fetchPoints()
@@ -375,7 +377,8 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
 
   const calculateTax = () => {
     if (!merchandiseSettings?.enableTax || !merchandiseSettings.taxRate) return 0
-    return subtotalAfterCoupon * (merchandiseSettings.taxRate / 100)
+    // Round once to 2 decimals; backend tax (resp.data.tax) overrides this estimate
+    return Math.round(subtotalAfterCoupon * merchandiseSettings.taxRate) / 100
   }
 
   const validPincode = /^\d{6}$/.test(orderForm.zipCode?.trim() || '')
@@ -441,6 +444,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
           setEstimatedTax(resp.data.tax ?? calculateTax())
         }
       } catch (e) {
+        console.error('Checkout request failed', e)
       }
     })()
   }, [merchandiseSettings, subtotalAfterCoupon, orderForm.paymentMethod, shippingMethod, hasCompleteShippingAddress, orderForm.address, orderForm.city, orderForm.state, orderForm.country, orderForm.zipCode, appliedCoupon, autoCouponRemoved, items, isOpen])
@@ -719,6 +723,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
         try {
           await apiClient.confirmReservation(reservationToken, orderId)
         } catch (e) {
+          console.error('Checkout request failed', e)
         }
         setReservationToken(null)
         setReservedDiscount(0)
@@ -767,6 +772,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
         try {
           await apiClient.cancelReservation(reservationToken)
         } catch (e) {
+          console.error('Checkout request failed', e)
         }
         setReservationToken(null)
         setReservedDiscount(0)
@@ -1619,6 +1625,7 @@ export function CheckoutModal({ isOpen, onClose, onSuccess, directCheckoutItems 
                             try {
                               await apiClient.cancelReservation(reservationToken)
                             } catch (e) {
+                              console.error('Checkout request failed', e)
                             }
                           }
                           setRedeemPoints(0);

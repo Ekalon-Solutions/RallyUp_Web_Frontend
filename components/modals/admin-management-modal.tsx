@@ -217,10 +217,7 @@ export function AdminManagementModal({ clubId, clubName, trigger }: AdminManagem
     try {
       setAssigning(true)
       
-      const response = await apiClient.updateStaffForClub(clubId, admin._id, {
-        ...admin,
-        role: newRole
-      })
+      const response = await apiClient.updateStaffForClub(clubId, admin._id, { role: newRole })
       
       if (response.success) {
         toast.success(`${admin.name} has been assigned to this club!`)

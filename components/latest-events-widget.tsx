@@ -51,11 +51,21 @@ export function LatestEventsWidget({ limit = 3, showManageButton = true }: Lates
         const eventsData = Array.isArray(response.data) ? response.data : (response.data as any).events || []
         const sortedEvents = eventsData
           .filter((event: Event) => event.isActive)
-          .sort((a: Event, b: Event) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+          .sort((a: Event, b: Event) => {
+            // Upcoming events first (soonest first), then past events (most recent first)
+            const now = Date.now()
+            const ta = new Date(a.startTime).getTime()
+            const tb = new Date(b.startTime).getTime()
+            const ua = ta >= now
+            const ub = tb >= now
+            if (ua !== ub) return ua ? -1 : 1
+            return ua ? ta - tb : tb - ta
+          })
           .slice(0, limit)
         setEvents(sortedEvents)
       }
     } catch (error) {
+      console.error('Failed to load events', error)
     } finally {
       setLoading(false)
     }

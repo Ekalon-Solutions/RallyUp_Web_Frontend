@@ -227,6 +227,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
           }
         }
       } catch (e) {
+        console.error('Failed to fetch member points:', e)
       }
     }
     fetchPoints()
@@ -475,6 +476,10 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
         setGuestEmailError("Email is required")
         return
       }
+      if (!emailRegex.test(guestEmail.trim())) {
+        setGuestEmailError("Enter a valid email address")
+        return
+      }
       setGuestEmailError("")
     }
 
@@ -498,7 +503,9 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
         if (reservationToken) {
           try {
             await apiClient.confirmReservation(reservationToken)
-          } catch (e) {}
+          } catch (e) {
+            console.error('confirmReservation failed:', e)
+          }
         }
 
         const response = user
@@ -665,6 +672,7 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
               try {
                 await apiClient.confirmReservation(reservationToken, orderId)
               } catch (e) {
+                console.error('confirmReservation failed:', e)
               }
             }
 
@@ -1021,9 +1029,10 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
                 
                   {user && showPointsRedemption && (
                   <div className="space-y-2">
-                  <label className="text-sm font-medium">Redeem Points {availablePoints !== null && ` (Available: ${availablePoints} pts)`}</label>
+                  <label htmlFor="redeem-points" className="text-sm font-medium">Redeem Points {availablePoints !== null && ` (Available: ${availablePoints} pts)`}</label>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <Input
+                      id="redeem-points"
                       type="number"
                       min={1}
                       max={availablePoints || undefined}
@@ -1077,13 +1086,14 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
 
                 <Separator className="my-2" />
                 <div className="space-y-2">
-                  <label className="text-sm font-medium flex items-center gap-2">
+                  <label htmlFor="checkout-coupon-code" className="text-sm font-medium flex items-center gap-2">
                     <Tag className="w-4 h-4" />
                     Have a Coupon Code?
                   </label>
                   {!couponApplied ? (
                     <div className="flex gap-2">
                       <input
+                        id="checkout-coupon-code"
                         type="text"
                         value={localCouponCode}
                         onChange={(e) => {
@@ -1144,10 +1154,11 @@ export function EventCheckoutModal({ isOpen, onClose, event, attendees, couponCo
                 <>
                   <Separator className="my-4" />
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">
+                    <label htmlFor="guest-email" className="text-sm font-medium">
                       Email <span className="text-destructive">*</span>
                     </label>
                     <input
+                      id="guest-email"
                       type="email"
                       value={guestEmail}
                       onChange={(e) => {

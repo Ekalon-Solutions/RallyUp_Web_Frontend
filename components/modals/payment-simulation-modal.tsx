@@ -203,8 +203,11 @@ export function PaymentSimulationModal({
     }).format(amount)
   }
 
+  // `total` already includes the parent's coupon; adjust by any in-modal change.
+  const chargeTotal = Math.max(total - (activeCouponDiscount - (couponDiscount ?? 0)), 0)
+
   const initiatePayment = async () => {
-    if (total <= 0) {
+    if (chargeTotal <= 0) {
       toast.success(`Order ${orderNumber} placed successfully!`)
       onPaymentSuccess(orderId, 'free_order', 'free_order', 'free_order', activeCouponCode)
       onClose()
@@ -224,14 +227,14 @@ export function PaymentSimulationModal({
       if (token) authHeaders['Authorization'] = `Bearer ${token}`
 
       const { razorpayOrderId, keyId: razorpayKeyId, amount, currency: orderCurrency } = await createRazorpayPresentmentOrder({
-        amount: total,
+        amount: chargeTotal,
         currency: currency,
         orderId: orderId,
         orderNumber: orderNumber,
       }, authHeaders)
 
       if (onRazorpayOrderCreated) {
-        const saved = await onRazorpayOrderCreated(razorpayOrderId)
+        const saved = await onRazorpayOrderCreated(razorpayOrderId, activeCouponCode)
         if (!saved) throw new Error('Failed to save pending purchase')
       }
 
@@ -428,7 +431,7 @@ export function PaymentSimulationModal({
               <Separator />
               {/* Price Breakdown */}
               {(() => {
-                const currentDiscount = activeCouponDiscount > 0 ? activeCouponDiscount : (couponDiscount ?? 0)
+                const currentDiscount = activeCouponDiscount
                 const currentCoupon = activeCouponCode || couponCode
                 // Show a clear breakdown: items subtotal, shipping, tax
                 if (subtotal !== undefined) {
@@ -581,7 +584,7 @@ export function PaymentSimulationModal({
               <div className="flex justify-between items-center text-lg font-semibold">
                 <span>Total Amount:</span>
                 <span className="flex items-center gap-1">
-                  {formatCurrency(total, currency)}
+                  {formatCurrency(chargeTotal, currency)}
                 </span>
               </div>
             </CardContent>
@@ -606,7 +609,7 @@ export function PaymentSimulationModal({
             ) : (
               <div className="flex items-center gap-2">
                 <CreditCard className="w-4 h-4" />
-                {payButtonLabel ?? `Pay ${formatCurrency(total, currency)}`}
+                {payButtonLabel ?? `Pay ${formatCurrency(chargeTotal, currency)}`}
               </div>
             )}
           </Button>

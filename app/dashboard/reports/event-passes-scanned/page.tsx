@@ -117,7 +117,9 @@ export default function EventPassesScannedReportPage() {
                 ? JSON.parse(res.data.summary.eventOptions)
                 : res.data.summary.eventOptions
               if (Array.isArray(parsed)) setEventOptions(parsed)
-            } catch {}
+            } catch (err) {
+              console.warn('Invalid eventOptions in report summary', err)
+            }
           }
         }
       } else {

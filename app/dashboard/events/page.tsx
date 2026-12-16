@@ -713,14 +713,14 @@ function EventsPageContent() {
                                       Scan QR
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                      disabled={Boolean(event.cancellation)}
+                                      disabled={!canEditEvents || Boolean(event.cancellation)}
                                       onClick={() => setCancelTarget({ event, intent: { kind: 'cancel', mode: 'cancel' } })}
                                     >
                                       <XOctagon className="w-4 h-4 mr-2" />
                                       Cancel Venue/Event
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                      disabled={event.cancellation?.status === 'refunded'}
+                                      disabled={!canEditEvents || event.cancellation?.status === 'refunded'}
                                       onClick={() => setCancelTarget({ event, intent: event.cancellation ? { kind: 'refund_all' } : { kind: 'cancel', mode: 'cancel_refund' } })}
                                     >
                                       <RotateCcw className="w-4 h-4 mr-2" />
@@ -728,7 +728,7 @@ function EventsPageContent() {
                                     </DropdownMenuItem>
                                     </>
                                     )}
-                                    {!event.cancellation && !isDraft && !isClosed && (
+                                    {canEditEvents && !event.cancellation && !isDraft && !isClosed && (
                                     <DropdownMenuItem onClick={() => handleToggleStatus(event._id, event.isActive)}>
                                       {event.isActive ? (
                                         <>
@@ -745,6 +745,7 @@ function EventsPageContent() {
                                     )}
                                     {!isDonation && (
                                     <>
+                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => { setRefundPolicyEvent(event); setRefundPolicyModalOpen(true) }}>
                                       {event.isRefundAllowed !== false && event.is_refund_allowed !== false ? (
                                         <>
@@ -758,6 +759,7 @@ function EventsPageContent() {
                                         </>
                                       )}
                                     </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem
                                       onClick={() =>
                                         router.push(
@@ -770,10 +772,12 @@ function EventsPageContent() {
                                     </DropdownMenuItem>
                                     </>
                                     )}
+                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => setCancelTarget({ event, intent: { kind: 'delete' } })}>
                                       <Trash2 className="w-4 h-4 mr-2" />
                                       Delete
                                     </DropdownMenuItem>
+                                    )}
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               )}

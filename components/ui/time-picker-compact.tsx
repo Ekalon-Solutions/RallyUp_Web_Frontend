@@ -47,7 +47,7 @@ export function TimePickerCompact({
       )}
       
       <Select 
-        value={value || "12:00 PM"} 
+        value={value || undefined} 
         onValueChange={onChange} 
         disabled={disabled}
         required={required}

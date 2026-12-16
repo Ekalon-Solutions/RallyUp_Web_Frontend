@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useSocket } from '@/contexts/socket-context';
@@ -28,6 +28,7 @@ export default function QuickScannerPageInner() {
 
   const [activeAssignment, setActiveAssignment] = useState<VendorActiveAssignment | null>(null);
   const [revokedIds, setRevokedIds] = useState<string[]>([]);
+  const revokedRef = useRef<string[]>([]);
   const [startingSession, setStartingSession] = useState(false);
   const [geofenceWarning, setGeofenceWarning] = useState<string | null>(null);
   const [overrideActive, setOverrideActive] = useState(false);
@@ -54,6 +55,7 @@ export default function QuickScannerPageInner() {
     if (!socket) return;
     const handleRevoke = (payload: { assignmentId?: string }) => {
       if (!payload?.assignmentId) return;
+      revokedRef.current = [...revokedRef.current, payload.assignmentId];
       setRevokedIds((prev) =>
         prev.includes(payload.assignmentId!) ? prev : [...prev, payload.assignmentId!]
       );
@@ -85,6 +87,12 @@ export default function QuickScannerPageInner() {
         return;
       }
 
+      if (revokedRef.current.includes(assignment.assignmentId)) {
+        clearVendorSession();
+        toast.error('This assignment has been revoked');
+        return;
+      }
+
       const session = sessionRes.data;
       storeVendorSession({
         sessionToken: session.sessionToken,
@@ -108,6 +116,11 @@ export default function QuickScannerPageInner() {
         );
       }
 
+      if (revokedRef.current.includes(assignment.assignmentId)) {
+        clearVendorSession();
+        toast.error('This assignment has been revoked');
+        return;
+      }
       setOverrideActive(false);
       setActiveAssignment({
         ...assignment,

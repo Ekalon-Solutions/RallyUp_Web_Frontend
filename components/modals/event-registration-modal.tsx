@@ -56,6 +56,7 @@ export function EventRegistrationModal({
       setShowCancelConfirm(false)
     }
     if (isOpen && event?._id) {
+      setRemainingSeats(null)
       apiClient.getPublicEventById(event._id).then(res => {
         if (res.success && res.data) {
           const { maxAttendees, currentAttendees } = res.data
@@ -67,7 +68,7 @@ export function EventRegistrationModal({
         }
       })
     }
-  }, [isOpen, isRegistered])
+  }, [isOpen, isRegistered, event?._id])
 
   const { user } = useAuth()
 
@@ -199,8 +200,13 @@ export function EventRegistrationModal({
       const newAttendees = attendees.filter((_, i) => i !== index)
       setAttendees(newAttendees)
       
-      const newErrors = { ...errors }
-      delete newErrors[index]
+      // Shift errors of later attendees up to their new positions.
+      const newErrors: typeof errors = {}
+      Object.entries(errors).forEach(([k, v]) => {
+        const i = Number(k)
+        if (i < index) newErrors[i] = v
+        else if (i > index) newErrors[i - 1] = v
+      })
       setErrors(newErrors)
     } else {
       toast.error("At least one attendee is required")
@@ -439,7 +445,7 @@ export function EventRegistrationModal({
                           {Object.entries(errors).map(([index, fieldErrors]) => (
                             <div key={index}>
                               {Object.entries(fieldErrors).map(([field, error]) => (
-                                <li key={`${index}-${field}`}>• Attendee {parseInt(index) + 1}: {error}</li>
+                                <li key={`${index}-${field}`}>• Attendee {Number(index) + 1}: {error}</li>
                               ))}
                             </div>
                           ))}

@@ -308,7 +308,7 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
               </div>
               <div className="text-right shrink-0 pl-2">
                 <p className="text-sm font-mono font-semibold leading-none">
-                  ₹{club?.estimated_monthly_usd ?? 0}
+                  ${club?.estimated_monthly_usd ?? 0}
                   <span className="text-[10px] text-muted-foreground font-normal">/mo</span>
                 </p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">
@@ -384,7 +384,7 @@ export function ClubFeatureSheet({ club, labels, tooltips, onClose, onSaved }: P
                             value={state.platformFeePercent}
                             onChange={(e) => {
                               const v = parseFloat(e.target.value)
-                              setState((s) => s ? { ...s, platformFeePercent: isNaN(v) ? 0 : Math.round(v * 100) / 100 } : s)
+                              setState((s) => s ? { ...s, platformFeePercent: isNaN(v) ? 0 : Math.min(100, Math.max(0, Math.round(v * 100) / 100)) } : s)
                             }}
                           />
                           <span className="text-xs text-muted-foreground">%</span>

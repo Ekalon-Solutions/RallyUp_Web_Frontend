@@ -138,6 +138,7 @@ function FixturesCards({ clubId }: { clubId?: string | undefined }) {
         const future = fixturesArr.filter((f) => new Date(f.startTime) >= now)
         setFixtures([...past.slice(-1), ...future])
       } catch (e) {
+        console.error('Failed to load fixtures', e)
         setFixtures([])
       } finally {
         setLoading(false)
@@ -388,6 +389,7 @@ export default function UserDashboardPage() {
           setTotalPoints(null)
         }
       } catch (e) {
+        console.error('Failed to load points', e)
       }
 
       if (user) {

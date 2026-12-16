@@ -24,6 +24,13 @@ function RequestRefundGuardContent() {
       if (cancelled) return
       const policy = res.success && res.data ? res.data : null
 
+      if (!policy) {
+        // fail closed: can't verify the refund policy
+        toast.error("Couldn't load the refund policy. Please try again.")
+        router.replace(`/dashboard/user/events?eventId=${encodeURIComponent(eventId)}`)
+        return
+      }
+
       if (policy?.event_cancelled) {
         router.replace(`/dashboard/user/events?eventId=${encodeURIComponent(eventId)}`)
         return
@@ -48,6 +55,10 @@ function RequestRefundGuardContent() {
       }
 
       router.replace(`/dashboard/user/events?eventId=${encodeURIComponent(eventId)}&refund=1`)
+    }).catch(() => {
+      if (cancelled) return
+      toast.error("Couldn't load the refund policy. Please try again.")
+      router.replace(`/dashboard/user/events?eventId=${encodeURIComponent(eventId)}`)
     })
 
     return () => {

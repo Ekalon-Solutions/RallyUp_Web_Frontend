@@ -124,7 +124,7 @@ export default function EventTicketRefundsReportPage() {
         const rawRows = Array.isArray(res.data.data) ? res.data.data : []
         setData(rawRows)
 
-        if (res.data.meta?.pagination) setPagination(res.data.meta.pagination)
+        setPagination(res.data.meta?.pagination)
         if (res.data.summary) {
           setSummaryData({
             totalRefunds: Number(res.data.summary.totalRefunds) || 0,
@@ -138,7 +138,9 @@ export default function EventTicketRefundsReportPage() {
                 ? JSON.parse(res.data.summary.eventOptions)
                 : res.data.summary.eventOptions
               if (Array.isArray(parsed)) setEventOptions(parsed)
-            } catch {}
+            } catch (err) {
+              console.warn('Invalid eventOptions in report summary', err)
+            }
           }
         }
       } else {

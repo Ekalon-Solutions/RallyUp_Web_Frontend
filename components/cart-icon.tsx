@@ -19,6 +19,7 @@ export function CartIcon({ onClick, className }: CartIconProps) {
       variant="ghost"
       size="sm"
       onClick={onClick}
+      aria-label={totalItems > 0 ? `Cart, ${totalItems} item${totalItems === 1 ? "" : "s"}` : "Cart"}
       className={`relative ${className}`}
     >
       <ShoppingCart className="w-5 h-5" />

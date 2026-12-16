@@ -172,7 +172,12 @@ export default function MerchandiseRefundsReportPage() {
         description="Store order returns with refund status, returned quantities, customer details, products, and order references."
         category="Revenue"
         actions={<ExportButton onExport={handleExport} disabled={loading || data.length === 0} />}
-        filters={<ReportFilters initialFilters={filters} statusOptions={refundStatusOptions} statusLabel="Refund Status" searchPlaceholder="Search refund ID, order, product, customer, reason..." onApplyFilters={handleApplyFilters} onResetFilters={handleResetFilters} loading={loading} />}
+        filters={
+          <>
+            {isSystemOwner && <SystemOwnerClubFilter selectedClubId={selectedClubId} onChange={setSelectedClubId} />}
+            <ReportFilters initialFilters={filters} statusOptions={refundStatusOptions} statusLabel="Refund Status" searchPlaceholder="Search refund ID, order, product, customer, reason..." onApplyFilters={handleApplyFilters} onResetFilters={handleResetFilters} loading={loading} />
+          </>
+        }
         summary={<ReportSummaryCards cards={summaryCards} loading={loading} />}
       >
         <ReportTable columns={columns} data={data} loading={loading} pagination={pagination} sort={sort} onSortChange={setSort} onPageChange={setPage} emptyMessage="No merchandise refund records found for the selected criteria." showClubColumn={isSystemOwner && !selectedClubId} />

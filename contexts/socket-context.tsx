@@ -68,12 +68,12 @@ export const SocketProvider: React.FC<SocketProviderProps> = ({ children, token 
       setIsConnected(false);
     });
 
-    socketInstance.on('reconnect', () => {
+    socketInstance.io.on('reconnect', () => {
       setIsConnected(true);
       setConnectionError(null);
     });
 
-    socketInstance.on('reconnect_error', (error) => {
+    socketInstance.io.on('reconnect_error', (error) => {
       setConnectionError(`Reconnection failed: ${error.message || 'Unknown error'}`);
     });
 

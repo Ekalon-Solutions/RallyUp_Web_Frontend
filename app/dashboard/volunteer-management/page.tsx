@@ -44,12 +44,12 @@ function OpportunityForm({ onSubmit, onCancel, initialData, mode }: OpportunityF
 
   const [formData, setFormData] = React.useState(() => {
     if (initialData) {
-      const timeSlot = initialData.timeSlots[0] || {};
+      const timeSlot = initialData.timeSlots?.[0] || {};
       return {
         title: initialData.title || '',
         description: initialData.description || '',
-        requiredSkills: initialData.requiredSkills.join(', ') || '',
-        date: initialData.date ? initialData.date.split('T')[0] : new Date().toISOString().split('T')[0],
+        requiredSkills: (initialData.requiredSkills ?? []).join(', '),
+        date: initialData.date ? initialData.date.split('T')[0] : new Date().toLocaleDateString('en-CA'),
         startTime: timeSlot.startTime || '',
         endTime: timeSlot.endTime || '',
         volunteersNeeded: timeSlot.volunteersNeeded || 1,
@@ -81,8 +81,8 @@ function OpportunityForm({ onSubmit, onCancel, initialData, mode }: OpportunityF
     // Only the first slot is editable in this form — preserve its identity/assignments
     // and any additional slots as-is instead of rebuilding the array from scratch,
     // which silently dropped both on every edit.
-    const firstSlot = initialData?.timeSlots[0];
-    const remainingSlots = initialData?.timeSlots.slice(1) || [];
+    const firstSlot = initialData?.timeSlots?.[0];
+    const remainingSlots = initialData?.timeSlots?.slice(1) || [];
     const opportunity = {
       ...formData,
       club: clubId,
@@ -92,7 +92,7 @@ function OpportunityForm({ onSubmit, onCancel, initialData, mode }: OpportunityF
           ...(firstSlot?._id ? { _id: firstSlot._id } : {}),
           startTime: formData.startTime,
           endTime: formData.endTime,
-          volunteersNeeded: formData.volunteersNeeded,
+          volunteersNeeded: Number.isFinite(formData.volunteersNeeded) && formData.volunteersNeeded >= 1 ? formData.volunteersNeeded : 1,
           volunteersAssigned: firstSlot?.volunteersAssigned || []
         },
         ...remainingSlots
@@ -177,8 +177,8 @@ function OpportunityForm({ onSubmit, onCancel, initialData, mode }: OpportunityF
             id="volunteersNeeded"
             type="number"
             min="1"
-            value={formData.volunteersNeeded}
-            onChange={(e) => setFormData({ ...formData, volunteersNeeded: parseInt(e.target.value) })}
+            value={Number.isNaN(formData.volunteersNeeded) ? '' : formData.volunteersNeeded}
+            onChange={(e) => setFormData({ ...formData, volunteersNeeded: parseInt(e.target.value, 10) })}
             required
           />
         </div>
@@ -323,7 +323,7 @@ export default function VolunteerManagementPage() {
       for (const opportunity of clubOpportunities) {
         if (opportunity.timeSlots) {
           for (const timeSlot of opportunity.timeSlots) {
-            for (const entry of timeSlot.volunteersAssigned ?? []) {
+            for (const entry of activeSignups(timeSlot.volunteersAssigned)) {
               allSignups.push({
                 opportunityId: opportunity._id,
                 opportunityTitle: opportunity.title,
@@ -341,26 +341,31 @@ export default function VolunteerManagementPage() {
       
       setVolunteerSignups(allSignups);
     } catch (error) {
+      console.error('Failed to load volunteer signups', error);
     } finally {
       setLoading(false);
     }
   }, [clubId]);
 
+  const signupsRequestRef = React.useRef<string | null>(null);
   const fetchOpportunitySignups = React.useCallback(async (opportunityId: string) => {
+    signupsRequestRef.current = opportunityId;
     try {
       const response = await apiClient.getVolunteerSignupsForOpportunity(opportunityId);
+      if (signupsRequestRef.current !== opportunityId) return;
       if (response.success) {
         setOpportunitySignups(response.data || []);
       } else {
         setOpportunitySignups([]);
       }
     } catch (error) {
-      setOpportunitySignups([]);
+      if (signupsRequestRef.current === opportunityId) setOpportunitySignups([]);
     }
   }, []);
 
   const handleViewSignups = React.useCallback((opportunity: VolunteerOpportunity) => {
     setSelectedOpportunity(opportunity);
+    setOpportunitySignups([]);
     fetchOpportunitySignups(opportunity._id);
     setShowSignupsModal(true);
   }, [fetchOpportunitySignups]);
@@ -571,14 +576,11 @@ export default function VolunteerManagementPage() {
                             size="sm"
                             onClick={() => {
                               setSelectedOpportunity(opportunity);
-                              if (opportunity.timeSlots?.length === 1) {
-                                setSelectedTimeSlot(opportunity.timeSlots[0]._id);
-                                setShowAssignModal(true);
-                              } else if (opportunity.timeSlots && opportunity.timeSlots.length > 0) {
-                                setSelectedTimeSlot(opportunity.timeSlots[0]._id);
-                                setShowAssignModal(true);
-                              }
+                              // Multi-slot opportunities pick a slot via the per-slot buttons below.
+                              setSelectedTimeSlot(opportunity.timeSlots![0]._id);
+                              setShowAssignModal(true);
                             }}
+                            disabled={(opportunity.timeSlots?.length ?? 0) !== 1}
                           >
                             <Users className="w-4 h-4 mr-2" />
                             Assign Volunteers
@@ -588,14 +590,11 @@ export default function VolunteerManagementPage() {
                             size="sm"
                             onClick={() => {
                               setSelectedOpportunity(opportunity);
-                              if (opportunity.timeSlots?.length === 1) {
-                                setSelectedTimeSlot(opportunity.timeSlots[0]._id);
-                                setShowUnassignModal(true);
-                              } else if (opportunity.timeSlots && opportunity.timeSlots.length > 0) {
-                                setSelectedTimeSlot(opportunity.timeSlots[0]._id);
-                                setShowUnassignModal(true);
-                              }
+                              // Multi-slot opportunities pick a slot via the per-slot buttons below.
+                              setSelectedTimeSlot(opportunity.timeSlots![0]._id);
+                              setShowUnassignModal(true);
                             }}
+                            disabled={(opportunity.timeSlots?.length ?? 0) !== 1}
                           >
                             <XCircle className="w-4 h-4 mr-2" />
                             Unassign Volunteers
@@ -622,7 +621,7 @@ export default function VolunteerManagementPage() {
 
                       <div className="space-y-3">
                         <h5 className="text-sm font-medium">Time Slots & Signups</h5>
-                        {opportunity.timeSlots.map((timeSlot) => {
+                        {(opportunity.timeSlots ?? []).map((timeSlot) => {
                           const currentSignups = activeSignups(timeSlot.volunteersAssigned);
                           const signupCount = currentSignups.length;
                           const isFilled = signupCount >= timeSlot.volunteersNeeded;
@@ -646,6 +645,20 @@ export default function VolunteerManagementPage() {
                                     <span className="text-xs text-muted-foreground">
                                       {signupCount} signed up
                                     </span>
+                                  )}
+                                  {(opportunity.timeSlots?.length ?? 0) > 1 && (
+                                    <>
+                                      <Button variant="outline" size="sm" onClick={() => {
+                                        setSelectedOpportunity(opportunity);
+                                        setSelectedTimeSlot(timeSlot._id);
+                                        setShowAssignModal(true);
+                                      }}>Assign</Button>
+                                      <Button variant="outline" size="sm" onClick={() => {
+                                        setSelectedOpportunity(opportunity);
+                                        setSelectedTimeSlot(timeSlot._id);
+                                        setShowUnassignModal(true);
+                                      }}>Unassign</Button>
+                                    </>
                                   )}
                                 </div>
                               </div>
@@ -804,7 +817,7 @@ export default function VolunteerManagementPage() {
                               {volunteer.status}
                             </Badge>
                             <Badge variant="outline" className="text-xs">
-                              {volunteer.experience.level} ({volunteer.experience.yearsOfExperience} years)
+                              {volunteer.experience?.level} ({volunteer.experience?.yearsOfExperience ?? 0} years)
                             </Badge>
                           </div>
                         </div>
@@ -1045,7 +1058,7 @@ export default function VolunteerManagementPage() {
                       </div>
                       <div className="rounded-lg border p-3">
                         <div className="text-xl font-bold text-blue-600">
-                          {new Set(opportunitySignups.map(s => s.volunteer._id)).size}
+                          {new Set(opportunitySignups.filter(s => s.volunteer).map(s => s.volunteer._id)).size}
                         </div>
                         <div className="text-sm text-muted-foreground">Unique Volunteers</div>
                       </div>
@@ -1053,7 +1066,7 @@ export default function VolunteerManagementPage() {
 
                     <div className="space-y-3">
                       <h4 className="text-lg font-medium">Volunteer Details</h4>
-                      {opportunitySignups.map((signup, index) => (
+                      {opportunitySignups.filter(s => s.volunteer).map((signup, index) => (
                         <div key={`${signup.timeSlotId}-${signup.volunteer._id}`} 
                              className="border rounded-lg p-4">
                           <div className="flex items-start justify-between mb-3">
@@ -1151,6 +1164,7 @@ export default function VolunteerManagementPage() {
           onVolunteerAssigned={() => {
             fetchVolunteers();
             fetchOpportunities();
+            fetchVolunteerSignups();
           }}
         />
 
@@ -1165,6 +1179,7 @@ export default function VolunteerManagementPage() {
           onVolunteerUnassigned={() => {
             fetchVolunteers();
             fetchOpportunities();
+            fetchVolunteerSignups();
           }}
         />
       </div>

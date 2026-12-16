@@ -61,12 +61,24 @@ export default function WhatsAppMarketingLogsPage() {
   const [overrideOpen, setOverrideOpen] = useState(false)
   const [overrideNote, setOverrideNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  // The club the displayed status was loaded for; the override always targets this, not the typed input.
+  const [statusClubId, setStatusClubId] = useState("")
+  // Debounced copies of the filter inputs so typing doesn't fire three requests per keystroke.
+  const [dClubId, setDClubId] = useState("")
+  const [dSearch, setDSearch] = useState("")
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDClubId(clubId)
+      setDSearch(search)
+    }, 350)
+    return () => clearTimeout(t)
+  }, [clubId, search])
 
   const load = useCallback(async () => {
     setLoading(true)
     const res = await apiClient.listMarketingOptInLogs({
-      clubId: clubId.trim() || undefined,
-      search: search.trim() || undefined,
+      clubId: dClubId.trim() || undefined,
+      search: dSearch.trim() || undefined,
       limit: 200,
     })
     if (res.success && res.data) {
@@ -76,24 +88,26 @@ export default function WhatsAppMarketingLogsPage() {
       toast.error(res.error || "Failed to load logs")
     }
     setLoading(false)
-  }, [clubId, search])
+  }, [dClubId, dSearch])
 
   const loadStatus = useCallback(async () => {
-    if (!clubId.trim()) {
-      setStatus(null)
-      return
+    setStatus(null)
+    if (!dClubId.trim()) return
+    const target = dClubId.trim()
+    const res = await apiClient.getMarketingOptInStatus(target)
+    if (res.success && res.data) {
+      setStatus(res.data.status)
+      setStatusClubId(target)
     }
-    const res = await apiClient.getMarketingOptInStatus(clubId.trim())
-    if (res.success && res.data) setStatus(res.data.status)
-  }, [clubId])
+  }, [dClubId])
 
   const loadEmails = useCallback(async () => {
     const res = await apiClient.listMarketingServiceEmails({
-      clubId: clubId.trim() || undefined,
+      clubId: dClubId.trim() || undefined,
       limit: 25,
     })
     if (res.success && res.data) setServiceEmails(res.data.emails)
-  }, [clubId])
+  }, [dClubId])
 
   useEffect(() => {
     if (user?.role !== "system_owner") return
@@ -113,19 +127,21 @@ export default function WhatsAppMarketingLogsPage() {
       if (!resp.ok) throw new Error("Export failed")
       const blob = await resp.blob()
       const a = document.createElement("a")
-      a.href = URL.createObjectURL(blob)
+      const objectUrl = URL.createObjectURL(blob)
+      a.href = objectUrl
       a.download = "whatsapp-optin-log.csv"
       a.click()
-      URL.revokeObjectURL(a.href)
+      // Revoke later: revoking in the same tick can cancel the download in Safari/Firefox.
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000)
     } catch (e) {
       toast.error("Failed to export CSV")
     }
   }
 
   const handleOverride = async () => {
-    if (!clubId.trim() || !overrideNote.trim()) return
+    if (!statusClubId || !overrideNote.trim()) return
     setSubmitting(true)
-    const res = await apiClient.systemOverrideDisableMarketing(clubId.trim(), overrideNote.trim())
+    const res = await apiClient.systemOverrideDisableMarketing(statusClubId, overrideNote.trim())
     if (res.success) {
       toast.success("Club marketing access disabled (System Override)")
       setOverrideOpen(false)
@@ -175,7 +191,7 @@ export default function WhatsAppMarketingLogsPage() {
                 <CardTitle className="flex items-center gap-2">
                   <Activity className="w-5 h-5" /> Current Status
                 </CardTitle>
-                <CardDescription>For club {clubId}</CardDescription>
+                <CardDescription>For club {statusClubId}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap items-center gap-6">
                 <div>

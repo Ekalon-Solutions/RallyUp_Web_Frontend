@@ -54,6 +54,7 @@ export default function UserProfilePage() {
   const [isEditing, setIsEditing] = useState(false)
   const [isVolunteerModalOpen, setIsVolunteerModalOpen] = useState(false)
   const [volunteerProfile, setVolunteerProfile] = useState<VolunteerProfile | null>(null)
+  const [formResetKey, setFormResetKey] = useState(0) // bump to discard unsaved edits
   const [profileForm, setProfileForm] = useState({
     name: "",
     email: "",
@@ -152,7 +153,7 @@ export default function UserProfilePage() {
         club_member_id: getClubMemberIdFromUser(u, activeClubId),
       })
     }
-  }, [user, activeClubId])
+  }, [user, activeClubId, formResetKey])
 
   useEffect(() => {
     if (!user || isSystemAdmin(user.role) || user.role === "vendor" || (user as any).isVendor) return
@@ -497,11 +498,11 @@ export default function UserProfilePage() {
           } else {
             toast.error(updateResult.error || "Failed to update profile")
           }
-        })
+        }).catch(() => toast.error("Failed to update profile"))
       } else {
         toast.error(res.error || "Failed to upload photo")
       }
-    }).finally(() => {
+    }).catch(() => toast.error("Failed to upload photo")).finally(() => {
       setUploadingPhoto(false)
       e.target.value = ""
     })
@@ -545,7 +546,8 @@ export default function UserProfilePage() {
           availability: {
             weekdays: preferences.availability?.weekdays || false,
             weekends: preferences.availability?.weekends || false,
-            evenings: preferences.availability?.evenings || false
+            evenings: preferences.availability?.evenings || false,
+            flexible: preferences.availability?.flexible || false
           },
           notes: preferences.notes || '',
           clubId: activeClubId || undefined,
@@ -865,7 +867,7 @@ export default function UserProfilePage() {
                         <Button 
                           type="button" 
                           variant="outline" 
-                          onClick={() => { setContactOtp(null); setIsEditing(false) }}
+                          onClick={() => { setContactOtp(null); setFormResetKey((k) => k + 1); setIsEditing(false) }}
                         >
                           Cancel
                         </Button>
@@ -1247,7 +1249,7 @@ export default function UserProfilePage() {
                       {(user as any).id_proof_number != null && (user as any).id_proof_number !== '' && (
                         <div className="space-y-2">
                           <Label className="text-sm font-medium text-muted-foreground">ID proof number</Label>
-                          <p className="text-sm font-mono">{(user as any).id_proof_number}</p>
+                          <p className="text-sm font-mono">{`${'•'.repeat(Math.max(String((user as any).id_proof_number).length - 4, 0))}${String((user as any).id_proof_number).slice(-4)}`}</p>
                         </div>
                       )}
                     </div>

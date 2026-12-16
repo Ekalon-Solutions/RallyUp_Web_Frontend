@@ -148,7 +148,9 @@ export function EditClubModal({ club, trigger, onClubUpdated }: EditClubModalPro
     try {
       setLoading(true)
       
-      const response = await apiClient.updateClub(club._id, formData)
+      // Blank slug means "keep current" - don't send it.
+      const { slug, ...rest } = formData
+      const response = await apiClient.updateClub(club._id, slug ? formData : rest)
       
       if (response.success) {
         toast.success('Club updated successfully!')
