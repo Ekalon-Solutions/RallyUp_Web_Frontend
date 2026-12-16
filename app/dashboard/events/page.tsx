@@ -6,7 +6,10 @@ import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Calendar, Search, MoreHorizontal, Edit, Copy, Trash2, MapPin, Clock, Users, Plus, Filter, Ban, CheckCircle, Radio, ScanLine, ShieldCheck, ShieldOff, BarChart3, XOctagon, RotateCcw } from "lucide-react"
+import { Calendar, Search, MoreHorizontal, Edit, Copy, Trash2, MapPin, Clock, Users, Filter, Ban, CheckCircle, Radio, ScanLine, ShieldCheck, ShieldOff, BarChart3, XOctagon, RotateCcw, ChevronDown, Send, Lock, HandHeart, Ticket, Award } from "lucide-react"
+import Link from "next/link"
+import { listingEditHref, listingPublicHref, listingTypeLabel, listingTypeOf } from "@/lib/listings"
+import { money } from "@/components/listings/listing-preview"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
 import { EventRegistrationModal } from "@/components/modals/event-registration-modal"
@@ -60,6 +63,19 @@ function EventsPageContent() {
   const [policyChangeLoading, setPolicyChangeLoading] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<{ event: Event; intent: EventCancelIntent } | null>(null)
   const [cancelLoading, setCancelLoading] = useState(false)
+
+  const fetchSeqRef = useRef(0)
+
+  // ponytail: debounce keystrokes; seq guard drops out-of-order responses
+  useEffect(() => {
+    const t = setTimeout(() => {
+      fetchEvents()
+      if (user && !isAdmin) {
+        fetchUserRegistrations()
+      }
+    }, searchTerm ? 300 : 0)
+    return () => clearTimeout(t)
+  }, [searchTerm, categoryFilter, statusFilter, timeFilter, user, isAdmin, clubId, tab])
 
   useEffect(() => {
     if (!clubId) return
@@ -192,6 +208,13 @@ function EventsPageContent() {
     } catch {
       toast.error('Error processing refunds')
     }
+  }
+
+  const handleLifecycle = async (event: Event, action: "publish" | "close") => {
+    const res = action === "publish" ? await apiClient.publishEvent(event._id) : await apiClient.closeEvent(event._id)
+    if (!res.success) return void toast.error(res.message || res.error || `Failed to ${action}`)
+    toast.success(action === "publish" ? `"${event.title}" is live` : `"${event.title}" closed — existing entries are kept`)
+    fetchEvents()
   }
 
   const handleToggleStatus = async (eventId: string, currentStatus: boolean) => {
@@ -603,9 +626,13 @@ function EventsPageContent() {
                           <TableCell>
                             <div className="flex flex-col gap-1">
                               {event.cancellation ? (
-                                <Badge variant="destructive">{event.cancellation.status === 'refunded' ? 'Cancelled · Refunded' : 'Cancelled'}</Badge>
+                                <Badge variant="destructive" className={`${PILL} w-28`}>{event.cancellation.status === 'refunded' ? 'Cancelled · Refunded' : 'Cancelled'}</Badge>
+                              ) : isDraft ? (
+                                <Badge variant="outline" className={`${PILL} w-28`}>Draft</Badge>
+                              ) : isClosed ? (
+                                <Badge variant="secondary" className={`${PILL} w-28`}>Closed</Badge>
                               ) : !event.isActive && (
-                                <Badge variant="secondary">Inactive</Badge>
+                                <Badge variant="secondary" className={`${PILL} w-28`}>Inactive</Badge>
                               )}
                               {!isDraft && !isClosed && event.startTime && (() => {
                                 const now = new Date()
@@ -689,14 +716,14 @@ function EventsPageContent() {
                                     {!isDraft && (
                                     <>
                                     <DropdownMenuItem
-                                      disabled={Boolean(event.cancellation)}
+                                      disabled={!canEditEvents || Boolean(event.cancellation)}
                                       onClick={() => setCancelTarget({ event, intent: { kind: 'cancel', mode: 'cancel' } })}
                                     >
                                       <XOctagon className="w-4 h-4 mr-2" />
                                       Cancel Venue/Event
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                      disabled={event.cancellation?.status === 'refunded'}
+                                      disabled={!canEditEvents || event.cancellation?.status === 'refunded'}
                                       onClick={() => setCancelTarget({ event, intent: event.cancellation ? { kind: 'refund_all' } : { kind: 'cancel', mode: 'cancel_refund' } })}
                                     >
                                       <RotateCcw className="w-4 h-4 mr-2" />
@@ -706,7 +733,7 @@ function EventsPageContent() {
                                     )}
                                     </>
                                     )}
-                                    {!event.cancellation && !isDraft && !isClosed && (
+                                    {canEditEvents && !event.cancellation && !isDraft && !isClosed && (
                                     <DropdownMenuItem onClick={() => handleToggleStatus(event._id, event.isActive)}>
                                       {event.isActive ? (
                                         <>
@@ -721,6 +748,9 @@ function EventsPageContent() {
                                       )}
                                     </DropdownMenuItem>
                                     )}
+                                    {!isDonation && (
+                                    <>
+                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => { setRefundPolicyEvent(event); setRefundPolicyModalOpen(true) }}>
                                       {event.isRefundAllowed !== false && event.is_refund_allowed !== false ? (
                                         <>
@@ -745,6 +775,9 @@ function EventsPageContent() {
                                       <BarChart3 className="w-4 h-4 mr-2" />
                                       Refund Report
                                     </DropdownMenuItem>
+                                    </>
+                                    )}
+                                    {canEditEvents && (
                                     <DropdownMenuItem onClick={() => setCancelTarget({ event, intent: { kind: 'delete' } })}>
                                       <Trash2 className="w-4 h-4 mr-2" />
                                       Delete

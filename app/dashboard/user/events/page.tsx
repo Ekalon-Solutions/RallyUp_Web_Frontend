@@ -244,6 +244,8 @@ function UserEventsPageInner() {
   const [showVenueTierCartModal, setShowVenueTierCartModal] = useState(false);
   const [venueTierEvent, setVenueTierEvent] = useState<Event | null>(null);
   const [userRegistrations, setUserRegistrations] = useState<Map<string, any>>(new Map());
+  const validatedWaitlistLinkRef = useRef<string | null>(null);
+  const handledRefundLinkRef = useRef<string | null>(null);
   useEffect(() => {
     fetchEvents();
     if (user) {

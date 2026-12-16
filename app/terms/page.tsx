@@ -34,7 +34,7 @@ export default function TermsPage(): React.JSX.Element {
 
  <section className="space-y-6 text-secondary">
  <p>
- These Terms and Conditions of Service ("Terms") constitute a legally binding agreement between RallyUp Solutions Private Limited ("RallyUp Solutions,""we,""us,"or"our"), and you, the client, administrator, club, supporters' club, or end-user ("User,""you,"or"your") concerning your access to and use of our proprietary web application platform, Wingman Pro (the"Service"or"Wingman Pro"), and all associated services.
+ These Terms and Conditions of Service (&quot;Terms&quot;) constitute a legally binding agreement between RallyUp Solutions Private Limited (&quot;RallyUp Solutions,&quot; &quot;we,&quot; &quot;us,&quot; or &quot;our&quot;), and you, the client, administrator, club, supporters' club, or end-user (&quot;User,&quot; &quot;you,&quot; or &quot;your&quot;) concerning your access to and use of our proprietary web application platform, Wingman Pro (the &quot;Service&quot; or &quot;Wingman Pro&quot;), and all associated services.
  </p>
 
  <h2 className="text-xl font-semibold text-background">1. Acceptance of Terms</h2>
@@ -95,7 +95,7 @@ export default function TermsPage(): React.JSX.Element {
 
  <h2 className="text-xl font-semibold text-background">8. Limitations of Liability</h2>
  <ul className="list-disc pl-5 space-y-2">
- <li><strong>No Warranties:</strong> Wingman Pro is provided on an"as-is"and"as-available"basis. We expressly disclaim all warranties, express or implied, including, without limitation, the implied warranties of merchantability, fitness for a particular purpose, and non-infringement.</li>
+ <li><strong>No Warranties:</strong> Wingman Pro is provided on an &quot;as-is&quot; and &quot;as-available&quot; basis. We expressly disclaim all warranties, express or implied, including, without limitation, the implied warranties of merchantability, fitness for a particular purpose, and non-infringement.</li>
  <li><strong>Limitation of Damages:</strong> Except in cases of our gross negligence or willful misconduct, in no event will RallyUp Solutions Private Limited, its directors, employees, or agents be liable to you or any third party for any direct, indirect, consequential, exemplary, incidental, special, or punitive damages, including lost profit, lost revenue, loss of data, or other damages arising from your use of Wingman Pro, even if we have been advised of the possibility of such damages.</li>
  <li><strong>Maximum Liability:</strong> Notwithstanding anything to the contrary contained herein, our liability to you for any cause whatsoever and regardless of the form of the action, will at all times be limited to the amount paid, if any, by you to us during the six (6) month period prior to any cause of action arising.</li>
  </ul>

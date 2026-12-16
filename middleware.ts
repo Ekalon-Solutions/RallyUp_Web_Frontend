@@ -271,7 +271,7 @@ export async function middleware(request: NextRequest) {
 
   // Public pages + static assets skip bot checks and rate limiting entirely.
   if (PUBLIC_BYPASS_PATHS.has(pathname) || isStaticOrInternalPath(pathname)) {
-    return finalize(pass())
+    return finalize(applySecurityHeaders(pass(), pathname))
   }
 
   const challengeSecret = process.env.CHALLENGE_COOKIE_SECRET?.trim()
@@ -288,8 +288,11 @@ export async function middleware(request: NextRequest) {
     return finalize(NextResponse.redirect(new URL('/challenge', request.url)))
   }
 
-  if (!isNextJsNavigationRequest(request)) {
-    const bucket = isDashboardPath(pathname) ? 'dashboard' : 'default'
+  {
+    const dash = isDashboardPath(pathname)
+    const bucket = isNextJsNavigationRequest(request)
+      ? (dash ? 'rscDashboard' : 'rsc')
+      : (dash ? 'dashboard' : 'default')
     const limit = await checkRateLimit(ip, bucket)
     if (!limit.allowed) {
       const retryAfterSec = Math.max(1, Math.ceil(limit.retryAfterMs / 1000))

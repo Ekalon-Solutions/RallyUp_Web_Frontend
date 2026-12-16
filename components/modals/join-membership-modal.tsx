@@ -126,33 +126,6 @@ const EMPTY_REGISTRATION = {
   club_member_id: "",
 }
 
-export const CLUB_MEMBER_ID_MANDATORY_TEAM_ID = "133604"
-
-export function extractClubTeamId(source?: any): string {
-  if (!source) return ""
-  const teamId =
-    source.sports?.teamId ??
-    source.data?.sports?.teamId ??
-    source.data?.data?.sports?.teamId ??
-    source.teamId ??
-    ""
-  return String(teamId).trim()
-}
-
-export const isClubMemberIdMandatory = (teamId?: string | number | null) =>
-  String(teamId ?? "").trim() === CLUB_MEMBER_ID_MANDATORY_TEAM_ID
-
-// ponytail: name-based single-club check — swap for a clubId/feature-flag lookup if more clubs need this.
-// Substring match (not exact equality) survives curly quotes / spacing / suffix tweaks in the club name.
-const TSHIRT_FIELD_CLUB_NAME_MATCH = "arsenal hyderabad"
-const TSHIRT_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "3XL"]
-const TSHIRT_COLOR_OPTIONS = ["Red", "White"]
-const TSHIRT_REFERENCE_IMAGES = [
-  { src: "/arsenal-hyderabad/tshirt-white.jpeg", alt: "White T-Shirt" },
-  { src: "/arsenal-hyderabad/tshirt-red.jpeg", alt: "Red T-Shirt" },
-  { src: "/arsenal-hyderabad/tshirt-size-chart.jpeg", alt: "Size Chart" },
-]
-
 const formatPrice = (price: number, currency: string) => formatMoney(price, currency)
 
 const formatPlanPeriod = (plan: JoinablePlan) => {
@@ -852,7 +825,7 @@ export function JoinMembershipModal({
           contact: prefillPhone,
         },
         method: razorpayCheckoutMethods(orderCurrency),
-        handler: async function (paymentResponse: any) {
+        handler: async function (paymentResponse: RazorpayPaymentResponse) {
           if (checkoutSettled) return
           checkoutSettled = true
           try {
@@ -932,7 +905,7 @@ export function JoinMembershipModal({
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setRazorpayOpen(false)

@@ -9,6 +9,7 @@ import { useTheme } from "next-themes"
 import { LoginModal, getSafeRedirectPath } from "@/components/login-modal"
 import { useAuth } from "@/contexts/auth-context"
 import { useRouter } from "next/navigation"
+import { asLooseUser } from "@/lib/loose-user"
 
 type SiteNavbarProps = {
   brandName?: string
@@ -32,6 +33,13 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
     }
     setLoginOpen(true)
   }, [isAuthenticated, isLoading, router])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mobileOpen])
 
   const handleLoginClick = () => {
     // If user is already authenticated, redirect to appropriate page
@@ -86,7 +94,7 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-8 text-slate-700 dark:text-slate-200 text-sm uppercase tracking-wider">
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-8 text-slate-700 dark:text-slate-200 text-sm uppercase tracking-wider">
             <Link href="/affiliations" className="text-white transition-all hover:-translate-y-0.5 decoration-primary decoration-2 hover:underline hover:underline-offset-8">Affiliations</Link>
             <Link href="/faqs" className="text-white transition-all hover:-translate-y-0.5 decoration-primary decoration-2 hover:underline hover:underline-offset-8">FAQs</Link>
             <Link href="/about" className="text-white transition-all hover:-translate-y-0.5 decoration-primary decoration-2 hover:underline hover:underline-offset-8">About Us</Link>
@@ -136,6 +144,7 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
                 variant="ghost"
                 size="icon"
                 aria-label="Menu"
+                aria-expanded={mobileOpen}
                 className="lg:hidden text-white h-11 w-11 rounded-xl hover:bg-white/10"
                 onClick={() => setMobileOpen(!mobileOpen)}
               >
@@ -146,9 +155,9 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
         </div>
 
         {mobileOpen && (
-          <div className="fixed inset-0 z-[100] flex justify-end lg:hidden transition-opacity">
+          <div role="dialog" aria-modal="true" aria-label="Navigation menu" className="fixed inset-0 z-[100] flex justify-end lg:hidden transition-opacity">
             {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+            <div aria-hidden="true" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
 
             {/* Sidebar */}
             <div className="relative w-[340px] max-w-[85vw] h-full flex flex-col justify-center px-10 animate-slide-up pointer-events-auto overflow-hidden">
@@ -169,6 +178,7 @@ export function SiteNavbar({ brandName = "Wingman Pro" }: SiteNavbarProps) {
               <div className="absolute top-[16px] right-[20px] z-10">
                 <Button
                   variant="ghost"
+                  aria-label="Close menu"
                   className="w-12 h-12 p-0 text-white hover:bg-white/10 rounded-full bg-white/5 flex items-center justify-center transition-colors"
                   onClick={() => setMobileOpen(false)}
                 >

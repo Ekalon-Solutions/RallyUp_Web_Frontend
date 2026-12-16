@@ -111,7 +111,7 @@ export function DonateForm({ clubId, eventId, presetAmounts: savedPresets, minAm
   onBusyChange?: (busy: boolean) => void
 }) {
   const { user } = useAuth()
-  const isMember = (user as any)?.role === "member"
+  const isMember = asLooseUser(user)?.role === "member"
   const initialAmount = quickAmounts(savedPresets, allowCustom, propMinAmount)[0]
   const [selected, setSelected] = useState<number | null>(initialAmount ?? null)
   // With a custom amount allowed, the preset chips just fill the amount box.

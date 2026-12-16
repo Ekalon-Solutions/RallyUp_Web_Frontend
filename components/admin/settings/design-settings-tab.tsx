@@ -140,10 +140,8 @@ export function DesignSettingsTab() {
         return
       }
 
-      // ponytail: inline base64 must fit the backend's 1MB JSON body limit (base64 adds ~33%).
-      // Raise only after logos move to storage uploads.
-      if (file.size > 700 * 1024) {
-        toast.error("File size must be less than 700KB")
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("File size must be less than 5MB")
         return
       }
 
@@ -339,7 +337,7 @@ export function DesignSettingsTab() {
                   className="cursor-pointer"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  PNG or JPG (max 700KB)
+                  PNG or JPG (max 5MB)
                 </p>
               </div>
             </div>

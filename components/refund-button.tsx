@@ -50,6 +50,7 @@ export function RefundButton({ sourceType, eventId, orderId, onRefundRequested }
     try {
       setLoading(true)
       const response = await apiClient.getRefundEstimate({ sourceType, eventId, orderId, attendeeId })
+      if (requestId !== latestRequestId.current) return // superseded by a newer request
       const payload = response.data as any
       const data = payload?.data ?? payload
 

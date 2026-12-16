@@ -81,6 +81,15 @@ export default function MerchandisePage() {
     setPage(1)
   }, [selectedClubId])
 
+  // Debounce typing and go back to page 1 in the same update so there's one request, not one per key.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchTerm)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [searchTerm])
+
   const formatCurrency = (amount: number, currencyCode: string = 'INR') => formatMoney(amount, currencyCode)
 
   useEffect(() => {

@@ -41,6 +41,7 @@ import {
   razorpayCheckoutMethods,
   razorpayPrefill,
 } from "@/lib/razorpay-presentment"
+import { asLooseUser, type RazorpayFailureResponse, type RazorpayPaymentResponse } from "@/lib/loose-types"
 
 declare global {
   interface Window { Razorpay: any } // shared global; must match app/dashboard/gallery/page.tsx
@@ -1174,7 +1175,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -1643,7 +1644,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)
@@ -1869,7 +1870,7 @@ export function VenueTierCartModal({ isOpen, onClose, event, onSuccess, onFailur
       })
       setRazorpayOpen(true)
       rzp.open()
-    } catch (err: any) {
+    } catch (err: unknown) {
       const fail = presentmentFailureMessage(err)
       toast.error(fail.message, fail.retryable ? { description: "Tap pay again to retry with an updated amount." } : undefined)
       setLoading(false)

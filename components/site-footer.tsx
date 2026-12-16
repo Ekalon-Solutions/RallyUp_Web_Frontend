@@ -41,7 +41,7 @@ export function SiteFooter({ brandName = "Wingman Pro" }: SiteFooterProps) {
         {/* Navigation */}
         <div className="flex flex-col gap-4">
           <h4 className="text-xs font-semibold text-[#0D0D0D] uppercase tracking-widest">Navigation</h4>
-          <nav className="flex flex-col gap-3 text-sm text-[#0D0D0D]/80">
+          <nav aria-label="Footer navigation" className="flex flex-col gap-3 text-sm text-[#0D0D0D]/80">
             <Link href="/" className="hover:text-[#0D0D0D] transition-colors">Home</Link>
             <Link href="/features" className="hover:text-[#0D0D0D] transition-colors">Features</Link>
             <Link href="/affiliations" className="hover:text-[#0D0D0D] transition-colors">Affiliations</Link>
@@ -53,7 +53,7 @@ export function SiteFooter({ brandName = "Wingman Pro" }: SiteFooterProps) {
         {/* Legal */}
         <div className="flex flex-col gap-4">
           <h4 className="text-xs font-semibold text-[#0D0D0D] uppercase tracking-widest">Legal</h4>
-          <nav className="flex flex-col gap-3 text-sm text-[#0D0D0D]/80">
+          <nav aria-label="Legal" className="flex flex-col gap-3 text-sm text-[#0D0D0D]/80">
             <Link href="/privacy" className="hover:text-[#0D0D0D] transition-colors">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-[#0D0D0D] transition-colors">Terms of Service</Link>
             <Link href="/refund" className="hover:text-[#0D0D0D] transition-colors">Refund Policy</Link>

@@ -23,9 +23,9 @@ export default function ContactPage() {
           {/* Left */}
           <div className="flex flex-col gap-8">
             <div>
-              <h2 className="text-4xl lg:text-5xl font-bold font-black flex flex-wrap gap-x-2 gap-y-1 mb-4">
+              <h1 className="text-4xl lg:text-5xl font-bold font-black flex flex-wrap gap-x-2 gap-y-1 mb-4">
                 <span className="text-[#1E1E2C]">Ready to <span className="text-secondary">Upgrade Your Club?</span></span>
-              </h2>
+              </h1>
               <p className="text-[#0D0D0D] text-lg leading-relaxed max-w-md">
                 Book a consultation or join the wait-list. Takes two minutes.
               </p>

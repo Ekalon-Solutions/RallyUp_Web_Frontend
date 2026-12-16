@@ -2181,11 +2181,6 @@ class ApiClient {
     preferred?: string;
   }): Promise<import('./display-currency').DisplayCurrencySession> {
     const { DEFAULT_DISPLAY_SESSION } = await import('./display-currency');
-    // Same-origin Vercel route; the backend can't see the visitor's geo header itself.
-    const ipCountry = await fetch('/api/geo')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.country || undefined)
-      .catch(() => undefined);
     const res = await this.get<{
       success?: boolean;
       data?: {
@@ -2203,7 +2198,7 @@ class ApiClient {
         fxMarkupPercent?: number;
         fallbackNotice?: string | null;
       };
-    }>('/currency/session', { params: { ...params, ipCountry } });
+    }>('/currency/session', { params });
     const payload = (res.data as any)?.data ?? res.data;
     if (!res.success || !payload?.currency) {
       return { ...DEFAULT_DISPLAY_SESSION };
@@ -2912,6 +2907,65 @@ class ApiClient {
 
   async refundAllEventTickets(id: string, refundBasis: 'policy' | 'full' = 'policy'): Promise<ApiResponse<{ message: string; data: { processed: number; failed: number; skipped: number; status: 'cancelled' | 'refunded' } }>> {
     return this.request(`/events/${id}/refund-all`, { method: 'POST', body: JSON.stringify({ refundBasis }) });
+  }
+
+  async publishEvent(id: string): Promise<ApiResponse<{ message: string; event: Event }>> {
+    return this.patch(`/events/${id}/publish`)
+  }
+
+  async closeEvent(id: string): Promise<ApiResponse<{ message: string; event: Event }>> {
+    return this.patch(`/events/${id}/close`)
+  }
+
+  // ---- Donations ----
+
+  async getDonationConfig(clubId: string, eventId?: string): Promise<ApiResponse<{
+    clubName: string; kind: 'monetary' | 'items'; currency: string; minAmount: number; presetAmounts: number[]
+    feeHandlingType?: 'pass_to_buyer' | 'absorb'; platformFeePercent?: number
+  }>> {
+    return this.get(`/donations/public/${clubId}/config`, { params: eventId ? { eventId } : undefined })
+  }
+
+  async createDonationOrder(payload: {
+    clubId: string; eventId?: string; amount: number; donor: { name?: string; email?: string; phone?: string }
+  }): Promise<ApiResponse<{ donationId: string; razorpayOrderId: string; keyId: string; amount: number; currency: string; clubName: string }>> {
+    return this.post('/donations/order', payload)
+  }
+
+  async verifyDonation(payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<ApiResponse<{ success: boolean; donationId: string; amount: number; currency: string }>> {
+    return this.post('/donations/verify', payload)
+  }
+
+  async getDonationStatus(donationId: string): Promise<ApiResponse<{ status: 'pending' | 'paid' | 'pledged' | 'cancelled'; amount?: number; currency?: string }>> {
+    return this.get(`/donations/status/${donationId}`)
+  }
+
+  async createItemPledge(payload: {
+    clubId: string; eventId: string; items: { name: string; quantity: number }[];
+    dropOffMethod: 'location' | 'next_event' | 'pickup'; pickupAddress?: string;
+    preferredSlot?: { day: number }; donor: { name?: string; email?: string; phone?: string }
+  }): Promise<ApiResponse<{ success: boolean; pledgeId: string }>> {
+    return this.post('/donations/pledge', payload)
+  }
+
+  async getClubDonations(clubId: string, eventId?: string): Promise<ApiResponse<{ donations: DonationRecord[]; totalRaised: number; count: number }>> {
+    return this.get('/donations/club', { params: { clubId, ...(eventId ? { eventId } : {}) } })
+  }
+
+  async validateFeeWaiver(code: string, clubId?: string): Promise<ApiResponse<{ code: string; percentOff: number }>> {
+    return this.get('/donations/waivers/validate', { params: { code, ...(clubId ? { clubId } : {}) } })
+  }
+
+  async getFeeWaivers(): Promise<ApiResponse<PlatformFeeWaiver[]>> {
+    return this.get('/donations/waivers')
+  }
+
+  async createFeeWaiver(payload: { code: string; percentOff: number; clubId?: string; maxUses?: number; expiresAt?: string }): Promise<ApiResponse<PlatformFeeWaiver>> {
+    return this.post('/donations/waivers', payload)
+  }
+
+  async setFeeWaiverActive(id: string, isActive: boolean): Promise<ApiResponse<PlatformFeeWaiver>> {
+    return this.patch(`/donations/waivers/${id}`, { isActive })
   }
 
   async toggleEventStatus(id: string, isActive: boolean): Promise<ApiResponse<{ message: string; event: Event }>> {
@@ -6749,17 +6803,9 @@ class ApiClient {
       planId?: string;
     } | null;
   }>> {
-    const verifiedPhone = typeof window !== 'undefined' ? sessionStorage.getItem('rallyup_guest_verified_phone') : null;
-    const suppliedPhone = data.phone?.replace(/\D/g, '');
-    const guestVerificationToken = verifiedPhone && suppliedPhone === verifiedPhone && typeof window !== 'undefined'
-      ? sessionStorage.getItem('rallyup_guest_verification_token')
-      : null;
-    const countryCode = typeof window !== 'undefined'
-      ? sessionStorage.getItem('rallyup_guest_verified_country_code') || data.countryCode
-      : data.countryCode;
     return this.request('/coupons/highest-eligible', {
       method: 'POST',
-      body: JSON.stringify({ ...data, countryCode, guestVerificationToken }),
+      body: JSON.stringify({ ...data, ...this.guestPhoneProof(data.phone, data.countryCode) }),
     });
   }
 
@@ -7613,6 +7659,13 @@ class ApiClient {
     const formData = new FormData()
     formData.append("image", file)
     return this.request('/upload/card-background', { method: 'POST', body: formData })
+  }
+
+  /** Club logo / hero image → storage URL (audit L7: never store these as data: URLs). */
+  async uploadClubDesignImage(file: Blob, kind: 'logo' | 'hero-image'): Promise<ApiResponse<{ url: string; filename: string }>> {
+    const formData = new FormData()
+    formData.append("image", file, file instanceof File ? file.name : `${kind}.jpg`)
+    return this.request(`/upload/${kind}`, { method: 'POST', body: formData })
   }
 
   async uploadWhatsAppHeaderImage(

@@ -208,6 +208,7 @@ function getPaymentStatusDisplay(status: string) {
 }
 
 type ChargedInfo = {
+  amountInr?: number
   chargedAmount?: number
   chargedCurrency?: string
   fx?: { rate?: number; markupPercent?: number; ratesAsOf?: string }
@@ -1239,7 +1240,7 @@ export default function OrdersPage() {
                             </div>
                             {paidInOtherCurrency(reg, reg.currencyAtPurchase || reg.currency) && (
                               <div className="text-xs text-muted-foreground">
-                                {(reg as any).paymentId ? 'Paid' : 'Quoted'} {formatChargedMoney(reg.chargedAmount!, reg.chargedCurrency)}
+                                {(reg as Record<string, unknown>).paymentId ? 'Paid' : 'Quoted'} {formatChargedMoney(reg.chargedAmount!, reg.chargedCurrency)}
                               </div>
                             )}
                           </TableCell>
@@ -1713,11 +1714,11 @@ export default function OrdersPage() {
                         <span>{formatCurrency(selectedOrder.finalAmount, selectedOrder.currency)}</span>
                       </div>
                     )}
-                    {(selectedOrder as any).chargedCurrency &&
-                      (selectedOrder as any).chargedCurrency !== (selectedOrder.currency || 'INR') && (
+                    {(selectedOrder as ChargedInfo).chargedCurrency &&
+                      (selectedOrder as ChargedInfo).chargedCurrency !== (selectedOrder.currency || 'INR') && (
                       <div className="flex justify-between text-muted-foreground">
                         <span>{selectedOrder.paymentStatus === 'paid' ? 'Customer paid:' : 'Customer price:'}</span>
-                        <span>{formatChargedMoney((selectedOrder as any).chargedAmount, (selectedOrder as any).chargedCurrency)}</span>
+                        <span>{formatChargedMoney((selectedOrder as ChargedInfo).chargedAmount!, (selectedOrder as ChargedInfo).chargedCurrency)}</span>
                       </div>
                     )}
                     {paidInOtherCurrency(selectedOrder as ChargedInfo, selectedOrder.currency) &&
@@ -1727,11 +1728,11 @@ export default function OrdersPage() {
                         <span>{fxSummary(selectedOrder as ChargedInfo, selectedOrder.currency)}</span>
                       </div>
                     )}
-                    {(selectedOrder as any).amountInr != null && (selectedOrder as any).chargedCurrency &&
-                      (selectedOrder as any).chargedCurrency !== 'INR' && (
+                    {(selectedOrder as ChargedInfo).amountInr != null && (selectedOrder as ChargedInfo).chargedCurrency &&
+                      (selectedOrder as ChargedInfo).chargedCurrency !== 'INR' && (
                       <div className="flex justify-between text-muted-foreground">
                         <span>{selectedOrder.paymentStatus === 'paid' ? 'INR received:' : 'INR (estimate):'}</span>
-                        <span>{formatChargedMoney((selectedOrder as any).amountInr, 'INR')}</span>
+                        <span>{formatChargedMoney((selectedOrder as ChargedInfo).amountInr!, 'INR')}</span>
                       </div>
                     )}
                   </div>
