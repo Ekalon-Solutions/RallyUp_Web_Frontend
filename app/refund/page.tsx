@@ -1,941 +1,307 @@
-import type React from "react"
-import {
-  CalendarDays,
-  Tag,
-  FileText,
-  Info,
-  Scale,
-  Percent,
-  Clock,
-  Layers,
-  Banknote,
-  ReceiptText,
-  Calculator,
-  Minus,
-  Equal,
-  Landmark,
-  TriangleAlert,
-  Mail,
-  UserRound,
-  MapPin,
-  Network,
-  ShieldCheck,
-  ChevronsRight,
-} from "lucide-react"
-import { SiteNavbar } from "@/components/site-navbar"
-import { SiteFooter } from "@/components/site-footer"
-import SvgIcon from "@/components/svg-icon"
+"use client"
 
-export const metadata = {
-  title: "Refund and Cancellation Policy | Wingman Pro",
-  description: "Wingman Pro Refund and Cancellation Policy",
-}
+import React, { useState } from "react"
+import { SiteNavbar } from "@/components/site-navbar" // check path
+import { SiteFooter } from "@/components/site-footer" // check path
 
-const tocItems = [
-  { id: "introduction", label: "Introduction" },
-  { id: "role-of-platform", label: "Role of Platform" },
-  { id: "eligibility", label: "Eligibility" },
-  { id: "non-refundable", label: "Non-Refundable Items" },
-  { id: "timelines", label: "Timelines" },
-  { id: "disputes", label: "Disputes" },
-  { id: "contact-support", label: "Contact Support" },
+// Mobile (390px) is the base, tablet uses md:, desktop (1024px and up) uses lg:.
+// Light and dark come from the CSS variables, so no dark: classes are needed.
+
+type Rich = string | [lead: string, text: string]
+type Block = { type: "p"; text: Rich }
+type Section = { id: string; title: string; blocks: Block[] }
+
+const TABS = ["Club Level", "One-Time Organizers"] as const
+
+const POLICY_INFO = {
+  "Club Level": {
+    intro: "",
+    meta: "Effective Date: 20 Oct 2026 · Version 1.1.0 · Last Updated: 18 Apr 2026",
+  },
+  "One-Time Organizers": {
+    intro:
+      "This policy explains how cancellations and refunds work for one-time events hosted on Wingman Pro, including who is responsible, what can be refunded and how long it takes.",
+    meta: "Effective Date: 20 Oct 2026 · Version 1.0",
+  },
+} as const
+
+const CLUBLEVEL: Section[] = [
+  {
+    id: "clublevel-1",
+    title: "1. Introduction",
+    blocks: [
+      { type: "p", text: "This Refund and Cancellation Policy (the \"Policy\") governs all transactions processed through the Wingman Pro platform (the \"Platform\"), owned and operated by RallyUp Solutions Private Limited (\"Company\", \"We\", \"Us\", or \"Our\")." },
+      { type: "p", text: "By purchasing memberships, event tickets, merchandise, donations, or other services on the Platform, you (the \"User\" or \"Member\") acknowledge and agree to the terms outlined below." },
+    ],
+  },
+  {
+    id: "clublevel-2",
+    title: "2. Role of the Platform",
+    blocks: [
+      { type: "p", text: "Wingman Pro acts as a technology facilitator and intermediary between the User and the respective Supporters' Club / Fan Group (the \"Club\"). We provide the infrastructure for Clubs to manage their operations, including the collection of fees. The Club you pay is the seller of the items you buy." },
+      { type: "p", text: ["Important:", "The decision to grant a refund rests primarily with the specific Club from which you purchased the service or product, subject to their individual policies and the terms agreed upon between the Company and the Club."] },
+    ],
+  },
+  {
+    id: "clublevel-3",
+    title: "3. Eligibility for Refunds",
+    blocks: [
+      { type: "p", text: "Refunds are not automatic. Eligibility is determined based on the following criteria:" },
+      { type: "p", text: ["3.1 Club Discretion:", "The availability of a refund is strictly subject to the associated Supporters' Club opting to provide such refunds for the specific event, membership, or product."] },
+      { type: "p", text: ["3.2 Partial vs. Complete Refunds:", "Refunds may be full or partial, depending on the specific policy configuration chosen by the Club for that transaction."] },
+      { type: "p", text: ["3.3 Time-Based Deductions:", "For event tickets or time-sensitive purchases, the quantum of a partial refund (if applicable) will depend on the date of purchase relative to the date of the refund request and the scheduled event date."] },
+      { type: "p", text: ["3.4 Donations:", "Donations are voluntary. Whether a donation can be refunded is decided by the Club and stated when you donate."] },
+      { type: "p", text: ["3.5 Merchandise and Delivery:", "Orders are shipped through Shiprocket and its courier partners. Cancellation before dispatch, and returns, replacements or refunds for damaged, wrong or undelivered items, follow the Club's policy shown at checkout. Merchandise return and cancellation rules, including who pays return shipping and whether shipping charges are refundable after dispatch are all controlled by Club Admins."] },
+      { type: "p", text: ["3.6 Discounts:", "If a discount was applied at checkout, your refund is based on the amount you actually paid."] },
+      { type: "p", text: ["3.7 Currency:", "Refunds are made in the currency you paid in, to the original payment method. Exchange-rate differences are not compensated in case you purchase in a currency different to the club's base country currency as set by the club admins."] },
+    ],
+  },
+  {
+    id: "clublevel-4",
+    title: "4. Non-Refundable Components",
+    blocks: [
+      { type: "p", text: "Regardless of the Club's decision to approve a refund, certain processing costs incurred during the initial transaction are strictly non-refundable." },
+      { type: "p", text: ["4.1 Platform Fees:", "Service charges levied by Wingman Pro for the use of the Platform."] },
+      { type: "p", text: ["4.2 Payment Gateway Fees:", "Transaction fees charged by our payment partner (RazorPay)."] },
+      { type: "p", text: ["4.3 Taxation:", "Any Goods and Services Tax (GST) or other applicable taxes collected on the Platform Fees and Gateway Fees."] },
+      { type: "p", text: ["Calculation:", "Refund Amount = (Total Paid Amount) - (Platform Fee + Gateway Fee + GST). If a Club absorbs these fees, nothing is deducted for them, and only the fees you actually paid are deducted."] },
+    ],
+  },
+  {
+    id: "clublevel-5",
+    title: "5. Processing and Timelines",
+    blocks: [
+      { type: "p", text: ["5.1 Payment Partner:", "All refunds are processed via our authorized payment gateway partner, RazorPay."] },
+      { type: "p", text: ["5.2 Timeline:", "Once a refund is approved by the Club and initiated by RallyUp Solutions, the processing time is subject to RazorPay's banking guidelines. Typically, funds are credited back to the source account within 24 hours to 7 working days. Refunds for payments in other currencies or on international cards can take longer (up to 14 working days)."] },
+      { type: "p", text: ["5.3 Delays:", "The Company shall not be liable for delays caused by the banking system or the User's card issuing bank."] },
+    ],
+  },
+  {
+    id: "clublevel-6",
+    title: "6. Club-Specific Policies",
+    blocks: [
+      { type: "p", text: ["6.1 Variance:", "Supporters' Clubs retain the right to draft and enforce their own specific Refund & Cancellation policies which may be stricter than the general terms of this Platform."] },
+      { type: "p", text: ["6.2 User Responsibility:", "Users are strictly advised to review the specific terms and conditions displayed by the Club on the checkout page before making a payment. In the event of a conflict, the Club's specific event/membership policy shall prevail regarding the eligibility of the refund, while this Policy shall prevail regarding the process and deductions."] },
+    ],
+  },
+  {
+    id: "clublevel-7",
+    title: "7. Fulfilment and Disputes",
+    blocks: [
+      { type: "p", text: ["7.1 Processing Authority:", "RallyUp Solutions Private Limited will process refunds only as explicitly agreed upon with our Club Partners during the contractual agreement. We do not process refunds unilaterally without the Club's authorization."] },
+      { type: "p", text: ["7.2 Disputes:", "Any dispute regarding the quality of the event, merchandise, or membership benefits must be taken up directly with the respective Supporters' Club. Wingman Pro is not responsible for the fulfilment of the service deliverables."] },
+    ],
+  },
+  {
+    id: "clublevel-8",
+    title: "8. Amendments to Policy",
+    blocks: [
+      { type: "p", text: ["8.1 Right to Modify:", "We may change this Policy. We will post the revised Policy with its new effective date, and changes take effect seven (7) days after posting, the same notice period as our Terms of Service. Changes may be made by: RallyUp Solutions Pvt. Ltd. (The Platform)"] },
+      { type: "p", text: "RazorPay (The Payment Gateway)" },
+      { type: "p", text: "The Supporters' Club (The Merchant)" },
+      { type: "p", text: ["8.2 Acceptance:", "Continued use of the Platform following any changes constitutes acceptance of those changes."] },
+    ],
+  },
+  {
+    id: "clublevel-9",
+    title: "9. Contact Information",
+    blocks: [
+      { type: "p", text: "If you have questions regarding a specific transaction or wish to initiate a refund request (subject to eligibility), please contact:" },
+      { type: "p", text: ["Primary Point of Contact:", "Wingman Pro Support"] },
+      { type: "p", text: ["Platform Email:", "support@wingman-pro.com"] },
+      { type: "p", text: ["Primary Point of Escalation:", "Ankit Ameria"] },
+      { type: "p", text: ["Platform Escalation:", "ankit@wingman-pro.com"] },
+      { type: "p", text: ["Escalation Mandate:", "Support Ticket Number is mandatory for any escalation."] },
+      { type: "p", text: ["Registered Office:", "Apna Ghar Unit no. 13 CHS L, Andheri, Mumbai- 400053, Maharashtra."] },
+    ],
+  },
 ]
 
-const eligibilityCards = [
+const ORGANIZER: Section[] = [
   {
-    icon: "/new-wingman/icons/cross-tick.svg",
-    title: "3.1 Club Discretion",
-    text: "Subject to the associated Supporters' Club opting to provide refunds for specific events or products.",
+    id: "organizer-1",
+    title: "1. Introduction",
+    blocks: [
+      { type: "p", text: "This Refund and Cancellation Policy for One-Time Organizers (the \"Policy\") governs transactions for events you host as a one-time organizer on the Wingman Pro platform (the \"Platform\"), owned and operated by RallyUp Solutions Private Limited (\"Company\", \"We\", \"Us\", or \"Our\")." },
+      { type: "p", text: "By hosting an event, and by buying tickets or making payments for it on the Platform, you (the \"Organizer\") and your attendees acknowledge and agree to the terms below." },
+    ],
   },
   {
-    icon: "/new-wingman/icons/split-view.svg",
-    title: "3.2 Partial Refunds",
-    text: "May be full or partial, depending on the specific policy configuration chosen by the Club.",
+    id: "organizer-2",
+    title: "2. Role of the Platform",
+    blocks: [
+      { type: "p", text: "Wingman Pro acts as a technology facilitator and intermediary between attendees and you, the Organizer. We provide the infrastructure to list your event and collect payments. The Organizer is the seller of the tickets and any other items attendees buy for the event." },
+      { type: "p", text: ["Important:", "The decision to grant a refund rests primarily with you as the Organizer, based on the refund policy you set for each event and the terms agreed between the Company and you."] },
+    ],
   },
   {
-    icon: "/new-wingman/icons/clock.svg",
-    title: "3.3 Time-Based",
-    text: "Refund quantum depends on the date of request relative to the scheduled event date.",
+    id: "organizer-3",
+    title: "3. Eligibility for Refunds",
+    blocks: [
+      { type: "p", text: "Refunds are not automatic. Eligibility is determined based on the following criteria:" },
+      { type: "p", text: ["3.1 Organizer Discretion:", "The availability of a refund is strictly subject to the Organizer choosing to offer refunds for the specific event or ticket."] },
+      { type: "p", text: ["3.2 Partial vs. Complete Refunds:", "Refunds may be full or partial, depending on the refund policy the Organizer chose for that event."] },
+      { type: "p", text: ["3.3 Time-Based Deductions:", "For event tickets, the amount of a partial refund (if applicable) depends on the date of purchase relative to the date of the refund request and the scheduled event date."] },
+      { type: "p", text: ["3.4 Contributions:", "Any voluntary contribution collected for an event, such as a fundraiser, is refundable only if the Organizer says so when the contribution is made."] },
+      { type: "p", text: ["3.5 Discounts:", "If a discount was applied at checkout, your refund is based on the amount you actually paid."] },
+      { type: "p", text: ["3.6 Currency:", "Refunds are made in the currency you paid in, to the original payment method. Exchange-rate differences are not compensated if you pay in a currency different from the event currency set by the Organizer."] },
+    ],
+  },
+  {
+    id: "organizer-4",
+    title: "4. Non-Refundable Components",
+    blocks: [
+      { type: "p", text: "Regardless of the Organizer's decision to approve a refund, certain processing costs incurred during the initial transaction are strictly non-refundable." },
+      { type: "p", text: ["4.1 Platform Fees:", "Service charges levied by Wingman Pro for the use of the Platform."] },
+      { type: "p", text: ["4.2 Payment Gateway Fees:", "Transaction fees charged by our payment partner (Razorpay)."] },
+      { type: "p", text: ["4.3 Taxation:", "Any Goods and Services Tax (GST) or other applicable taxes collected on the Platform Fees and Gateway Fees."] },
+      { type: "p", text: ["Calculation:", "Refund Amount = (Total Paid Amount) - (Platform Fee + Gateway Fee + GST). If the Organizer absorbs these fees, nothing is deducted for them, and only the fees you actually paid are deducted."] },
+    ],
+  },
+  {
+    id: "organizer-5",
+    title: "5. Processing and Timelines",
+    blocks: [
+      { type: "p", text: ["5.1 Payment Partner:", "All refunds are processed through our authorized payment gateway partner, Razorpay."] },
+      { type: "p", text: ["5.2 Timeline:", "Once a refund is approved by the Organizer and initiated by RallyUp Solutions, processing time follows Razorpay's banking guidelines. Typically, funds are credited back to the source account within 24 hours to 7 working days. Refunds for payments in other currencies or on international cards can take longer (up to 14 working days)."] },
+      { type: "p", text: ["5.3 Delays:", "The Company is not liable for delays caused by the banking system or the attendee's card issuing bank."] },
+    ],
+  },
+  {
+    id: "organizer-6",
+    title: "6. Event-Specific Policies",
+    blocks: [
+      { type: "p", text: ["6.1 Variance:", "Organizers may draft and enforce their own refund and cancellation policy for each event, which may be stricter than the general terms of this Platform."] },
+      { type: "p", text: ["6.2 Attendee Responsibility:", "Attendees are advised to review the terms shown by the Organizer on the checkout page before paying. If there is a conflict, the Organizer's event policy prevails on whether a refund is available, while this Policy prevails on the process and deductions."] },
+    ],
+  },
+  {
+    id: "organizer-7",
+    title: "7. Fulfilment and Disputes",
+    blocks: [
+      { type: "p", text: ["7.1 Processing Authority:", "RallyUp Solutions Private Limited processes refunds only as agreed with the Organizer when the Organizer registered. We do not process refunds unilaterally without the Organizer's authorization."] },
+      { type: "p", text: ["7.2 Disputes:", "Any dispute about the quality of the event or what was promised must be taken up directly with the Organizer. Wingman Pro is not responsible for delivering the event."] },
+    ],
+  },
+  {
+    id: "organizer-8",
+    title: "8. Amendments to Policy",
+    blocks: [
+      { type: "p", text: ["8.1 Right to Modify:", "We may change this Policy. We will post the revised Policy with its new effective date, and changes take effect seven (7) days after posting, the same notice period as our Terms of Service."] },
+      { type: "p", text: ["8.2 Acceptance:", "Continued use of the Platform after any changes means you accept them."] },
+    ],
+  },
+  {
+    id: "organizer-9",
+    title: "9. Contact Information",
+    blocks: [
+      { type: "p", text: "If you have questions about a specific transaction or want to start a refund request (subject to eligibility), please contact:" },
+      { type: "p", text: ["Primary Point of Contact:", "Wingman Pro Support"] },
+      { type: "p", text: ["Platform Email:", "support@wingman-pro.com"] },
+      { type: "p", text: ["Primary Point of Escalation:", "Ankit Ameria"] },
+      { type: "p", text: ["Platform Escalation:", "ankit@wingman-pro.com"] },
+      { type: "p", text: ["Escalation Mandate:", "A support ticket number is mandatory for any escalation."] },
+      { type: "p", text: ["Registered Office:", "Apna Ghar Unit no. 13 CHS L, Andheri, Mumbai- 400053, Maharashtra."] },
+    ],
   },
 ]
 
-const nonRefundable = [
-  { icon: "/new-wingman/icons/hexagon.svg", label: "4.1 Platform Fees" },
-  { icon: "/new-wingman/icons/cash.svg", label: "4.2 Payment Gateway Fees (RazorPay)" },
-  { icon: "/new-wingman/icons/wallet.svg", label: "4.3 Applicable Taxes (GST)" },
-]
-
-const bankingSteps = [
-  "Club Approval & Initiation",
-  "RazorPay Processing (Bank dependent)",
-  "24h — 7 Working Days to credit",
-]
-
-const card = "rounded-xl border border-white/10 bg-white/[0.02]"
-
-/* ---------- Mobile-only content (from mobile Figma frame) ---------- */
-const mobileCard = "rounded-[0.75rem] border border-[#FFFFFF1F] bg-[#12121299] p-6 backdrop-blur-[1.25rem]"
-
-const mobileEligibility = [
-  {
-    icon: "/new-wingman/icons/hammer.svg",
-    title: "3.1 Club Discretion",
-    text: "Refunds are subject to specific club options for events or memberships.",
-  },
-  {
-    icon: "/new-wingman/icons/split-view.svg",
-    title: "3.2 Partial Refunds",
-    text: "Refunds may be full or partial depending on club configuration.",
-  },
-  {
-    icon: "/new-wingman/icons/clock.svg",
-    title: "3.3 Time Deductions",
-    text: "Quantum depends on request date relative to event date.",
-  },
-]
-
-function SectionHeader({ number, title }: { number: string; title: string }): React.JSX.Element {
+function renderRich(value: Rich) {
+  if (typeof value === "string") return value
   return (
-    <div className="flex items-center gap-4">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-300/30 bg-[#0b2a2e] text-sm font-medium text-cyan-300">
-        {number}
-      </span>
-      <h2 className="text-2xl font-medium text-wingman-emphasis-text">{title}</h2>
-    </div>
+    <>
+      <strong className="font-body text-base font-semibold leading-normal tracking-normal text-muted-text">
+        {value[0]}
+      </strong>{" "}
+      {value[1]}
+    </>
   )
 }
 
 export default function RefundPage(): React.JSX.Element {
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Club Level")
+  const sections = activeTab === "Club Level" ? CLUBLEVEL : ORGANIZER
+  const info = POLICY_INFO[activeTab]
+
   return (
-    <main
-      className="min-h-screen overflow-x-clip bg-wingman-light-surface-text text-white"
-      style={{
-        backgroundImage: `
-                    radial-gradient(ellipse 30% 28.125rem at top left, #A8E8FF1A 0%, transparent 100%),
-                    radial-gradient(ellipse 30% 28.125rem at top right, #DFB7FF1A 0%, transparent 100%)
-                `,
-        backgroundRepeat: "no-repeat"
-      }}
-    >
+    <div className="min-h-screen bg-ink font-body text-muted-text">
       <SiteNavbar />
 
-      {/* Hero */}
-      <section className="relative">
-        <div className="pointer-events-none absolute left-1/2 top-0 h-[22.5rem] w-[56.25rem] max-w-full -translate-x-1/2 rounded-full" />
-
-        <div className="relative mx-auto flex max-w-8xl flex-col items-start gap-4 px-4 pb-6 pt-8 text-left mobile:items-center mobile:gap-6 mobile:px-8 mobile:pb-14 mobile:pt-14 mobile:text-center">
-          {/* Mobile heading */}
-          <h1 className="font-sf text-[1.5rem] font-bold leading-[2.25rem] mobile:hidden">
+      <main className="px-5 pb-10 md:px-8 md:pb-14 lg:mx-auto lg:max-w-[88rem] lg:px-0 lg:pb-20">
+        <header className="pt-8 text-center md:pt-12 lg:pt-16">
+          <h1 className="font-display text-[2.5rem] font-bold uppercase leading-none tracking-[0.01em] text-paper md:text-[3.25rem] lg:text-h1">
             Refund and Cancellation Policy
           </h1>
-
-          {/* Desktop heading */}
-          <h1 className="heading-main hidden mobile:block">
-            Refund and Cancellation Policy
-          </h1>
-
-          {/* Mobile meta */}
-          <div className="flex flex-col items-start gap-3 mobile:hidden">
-            <span className="flex h-[1.625rem] w-[8.125rem] items-center justify-center rounded-full border border-[#A8E8FF4D] font-sf-compact text-[0.75rem] font-[457] uppercase leading-[1rem] text-wingman-cyan">
-              Legal Document
-            </span>
-            <p className="font-sf-compact text-[0.875rem] font-[457] leading-[1.25rem] text-zinc-300">
-              Version 1.0.0 • Last Updated Feb 05, 2026
+          <span className="mt-4 inline-flex items-center justify-center border border-line bg-surface-2 px-4 pb-[3px] pt-[5px] text-center font-body text-label font-semibold uppercase leading-none tracking-[0.06em] text-lime-text">
+            Legal Transparency
+          </span>
+          {activeTab === "One-Time Organizers" && (
+            <p className="mt-5 font-body text-base font-normal leading-normal tracking-normal text-muted-text lg:mx-auto lg:max-w-2xl">
+              This policy explains how cancellations and refunds work for one-time events hosted on
+              Wingman Pro, including who is responsible, what can be refunded and how long it takes.
             </p>
-          </div>
-
-          {/* Desktop meta */}
-          <div className="hidden flex-wrap items-center justify-center gap-x-6 gap-y-2 font-sf-compact text-[0.875rem] font-[457] leading-[1.25rem] text-zinc-300 mobile:flex">
-            <span className="flex items-center gap-1.5">
-              <SvgIcon
-                src="/new-wingman/icons/calender2.svg"
-                className="h-[0.9375rem] w-[0.75rem] shrink-0 bg-cyan-300"
-              />
-              Last Updated: February 05, 2026
-            </span>
-            <span className="flex items-center gap-1.5">
-              <SvgIcon
-                src="/new-wingman/icons/verified-empty.svg"
-                className="h-[0.9375rem] w-[0.75rem] shrink-0 bg-cyan-300"
-              />
-              Version: 1.3.1
-            </span>
-            <span className="flex items-center gap-1.5">
-              <SvgIcon
-                src="/new-wingman/icons/document.svg"
-                className="h-[0.9375rem] w-[0.75rem] shrink-0 bg-cyan-300"
-              />
-              Effective Date: February 05, 2026
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= MOBILE ONLY BODY ================= */}
-      <div className="flex flex-col gap-4 px-4 pb-16 mobile:hidden">
-
-        {/* 1. Introduction */}
-        <section className={mobileCard}>
-          <h2 className="flex items-center gap-3 font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-            <SvgIcon
-              src="/new-wingman/icons/info.svg"
-              className="h-5 w-5 shrink-0 bg-wingman-cyan"
-            />
-1. Introduction
-          </h2>
-          <p className="mt-4 font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.625rem] text-wingman-secondary-text">
-            This Policy governs all transactions processed through the Wingman Pro platform, owned and operated
-            by RallyUp Solutions Private Limited. By using our services, you acknowledge and agree to these
-            terms.
+          )}
+          <p className="mt-5 font-body text-base font-semibold leading-normal tracking-normal text-lime-text">
+            {info.meta}
           </p>
-        </section>
+        </header>
 
-        {/* 2. Role of the Platform */}
-        <section className={mobileCard}>
-          <h2 className="flex items-start gap-3 font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-            <SvgIcon
-              src="/new-wingman/icons/network.svg"
-              className="mt-1 h-5 w-5 shrink-0 bg-wingman-cyan"
-            />
-2. Role of the Platform
-          </h2>
-          <p className="mt-4 font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.625rem] text-wingman-secondary-text">
-            Wingman Pro acts as a technology facilitator between the User and the respective Supporters&apos;
-            Club.
-          </p>
-          <div className="mt-4 rounded-[0.5rem] border border-[#DFB7FF33] bg-[#DFB7FF1A] p-5">
-            <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] italic leading-[1.5rem] text-[#DFB7FF]">
-              &ldquo;The decision to grant a refund rests primarily with the specific Club from which you
-              purchased the service or product.&rdquo;
-            </p>
-          </div>
-        </section>
-
-        {/* Refund Calculation */}
-        <section
-          className="rounded-[0.75rem] p-5 shadow-[0_0_0.9375rem_0_#A8E8FF4D]"
-          style={{ background: "linear-gradient(136.25deg, #A8E8FF 0%, #DFB7FF 100%)" }}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-light-surface-text">
-              Refund Calculation
-            </h2>
-            <SvgIcon
-              src="/new-wingman/icons/calculator.svg"
-              className="h-[1.6875rem] w-[1.6875rem] shrink-0 bg-wingman-light-surface-text/20"
-            />
-          </div>
-          <p className="mt-2 font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-light-surface-text">
-            Final amount back to your source account:
-          </p>
-
-          <div className="mt-4 rounded-[0.5rem] border border-[#FFFFFF33] bg-[#0505051A] p-4 backdrop-blur-[0.75rem]">
-            <p className="font-['SF_Pro',sans-serif] text-[1.125rem] font-semibold leading-[1.75rem] text-[#1C1B1B]">
-              Refund = (Total Paid) - (Platform + Gateway + GST)
-            </p>
-          </div>
-
-          <div className="mt-4 flex flex-col items-start gap-2">
-            <span className="flex h-[1.5rem] items-center rounded-[0.25rem] bg-wingman-light-surface-text px-3 font-['SF_Compact',sans-serif] text-[0.75rem] font-medium text-wingman-emphasis-text">
-              Non-refundable: Platform Fees
-            </span>
-            <span className="flex h-[1.5rem] items-center rounded-[0.25rem] bg-wingman-light-surface-text px-3 font-['SF_Compact',sans-serif] text-[0.75rem] font-medium text-wingman-emphasis-text">
-              Non-refundable: RazorPay Fees
-            </span>
-          </div>
-        </section>
-
-        {/* 3. Eligibility Criteria */}
-        <section className="mt-4 flex flex-col gap-4">
-          <h2 className="font-['SF_Pro',sans-serif] text-[1.375rem] font-[400] leading-[1.875rem] text-wingman-primary-text">
-3. Eligibility Criteria
-          </h2>
-          {mobileEligibility.map(({ icon, title, text }) => (
-            <div key={title} className="rounded-[0.75rem] border border-[#FFFFFF1F] bg-[#12121299] p-[1.3125rem] backdrop-blur-[1.25rem]">
-              <SvgIcon
-                src={icon}
-                className="h-[1.25rem] w-[1.25rem] shrink-0 bg-wingman-cyan text-wingman-cyan"
-              />
-              <h3 className="mt-3 font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-primary-text">
-                {title}
-              </h3>
-              <p className="mt-1 font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] leading-[1rem] text-wingman-secondary-text">
-                {text}
-              </p>
-            </div>
+        <div className="mt-12 flex justify-between gap-4 md:justify-start lg:mt-20 lg:px-12">
+          {TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={activeTab === tab}
+              onClick={() => setActiveTab(tab)}
+              className={`min-h-11 border-b-2 px-4 font-display text-[1.3125rem] font-bold uppercase leading-none tracking-[0.01em] ${activeTab === tab
+                  ? "border-[var(--club-brand,hsla(358,99%,47%,1))] text-paper"
+                  : "border-transparent text-muted-text"
+                }`}
+            >
+              {tab}
+            </button>
           ))}
-        </section>
-
-        {/* 5. Processing */}
-        {/* Note: Ensure 'mobileCard' is updated from the previous step to match the backdrop blur and bg color */}
-        <section className={`${mobileCard} mt-4`}>
-          <h2 className="flex items-center gap-3 font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-            <SvgIcon
-              src="/new-wingman/icons/bank.svg"
-              className="h-5 w-5 shrink-0 bg-wingman-cyan"
-            />
-5. Processing
-          </h2>
-
-          <div className="mt-4 flex items-center gap-3">
-            <span className="flex h-[2.875rem] w-[2.875rem] shrink-0 items-center justify-center rounded-full bg-[#2A2A2A]">
-              <SvgIcon
-                src="/new-wingman/icons/cash.svg"
-                className="h-[1rem] w-[1.375rem] shrink-0 bg-[#001F27]"
-              />
-            </span>
-            <div>
-              <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-primary-text">
-                Payment Partner
-              </p>
-              <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] leading-[1rem] text-wingman-secondary-text">
-                All refunds processed via RazorPay.
-              </p>
-            </div>
-          </div>
-
-          <ol className="ml-2 mt-6 flex flex-col gap-6 border-l border-white/15 pl-6">
-            <li className="relative">
-              <span className="absolute -left-[1.875rem] top-1.5 h-[0.75rem] w-[0.75rem] rounded-full bg-wingman-cyan" />
-              <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-cyan">
-                Initiation
-              </p>
-              <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] leading-[1rem] text-wingman-secondary-text">
-                Refund initiated after Club approval.
-              </p>
-            </li>
-            <li className="relative">
-              <span className="absolute -left-[1.875rem] top-1.5 h-[0.75rem] w-[0.75rem] rounded-full bg-[#DFB7FF]" />
-              <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-primary-text">
-                Processing
-              </p>
-              <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] leading-[1rem] text-wingman-secondary-text">
-                Funds credited within 24h to 7 working days.
-              </p>
-            </li>
-          </ol>
-        </section>
-
-
-        {/* 7. Disputes */}
-        <section className={mobileCard}>
-          <h2 className="flex items-center gap-3 font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-[#FFB4AB]">
-            <SvgIcon
-              src="/new-wingman/icons/alert-triangle.svg"
-              className="h-[1.1875rem] w-[1.375rem] shrink-0 bg-wingman-cyan"
-            />
-7. Disputes
-          </h2>
-          <p className="mt-4 font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.625rem] text-wingman-secondary-text">
-            Any dispute regarding quality of event, merchandise, or membership must be
-            taken up directly with the Supporters&apos; Club. Wingman Pro is not responsible for fulfilment.
-          </p>
-        </section>
-
-        {/* 9. Contact Support */}
-        <section
-          className="rounded-[1rem] border border-[#FFFFFF1F] p-6 backdrop-blur-[1.25rem]"
-          style={{ background: "linear-gradient(135deg, #121212 0%, #0E0E0E 100%)" }}
-        >
-          <h2 className="font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-9. Contact Support
-          </h2>
-
-          <div className="mt-4 flex flex-col gap-3">
-            {/* Primary Support Box */}
-            <div className="flex h-[4.625rem] items-center gap-3 rounded-[0.75rem] border border-[#FFFFFF1F] bg-[#1C1B1B] p-4">
-              <SvgIcon
-                src="/new-wingman/icons/mail.svg"
-                className="h-[1rem] w-[1.25rem] shrink-0 bg-wingman-cyan"
-              />              <div className="min-w-0">
-                <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] leading-[1rem] text-wingman-secondary-text">
-                  Primary Support
-                </p>
-                <a
-                  href="mailto:support@wingmanpro.tech"
-                  className="block truncate font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-primary-text"
-                >
-                  support@wingmanpro.tech
-                </a>
-              </div>
-            </div>
-
-            {/* Escalation Box */}
-            <div className="flex h-[4.625rem] items-center gap-3 rounded-[0.75rem] border border-[#FFFFFF1F] bg-[#1C1B1B] p-4">
-              <SvgIcon
-                src="/new-wingman/icons/shield-check.svg"
-                className="h-[1rem] w-[1.25rem] shrink-0 bg-wingman-cyan"
-              />              <div className="min-w-0">
-                <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] leading-[1rem] text-wingman-secondary-text">
-                  Escalation (Ankit Ameria)
-                </p>
-                <a
-                  href="mailto:ankit@wingmanpro.tech"
-                  className="block truncate font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-primary-text"
-                >
-                  ankit@wingmanpro.tech
-                </a>
-              </div>
-            </div>
-
-            {/* Ticket Number Mandatory Box */}
-            <div className="flex h-[3.125rem] items-center gap-2 rounded-[0.75rem] border border-[#FFB4AB33] bg-[#93000A1A] px-4">
-              <SvgIcon
-                src="/new-wingman/icons/arrow-right-2.svg"
-                className="h-[0.5625rem] w-[0.75rem] shrink-0 bg-[#FFB4AB]"
-              />              <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] uppercase leading-[1rem] text-[#FFB4AB]">
-                TICKET NUMBER IS MANDATORY
-              </p>
-            </div>
-          </div>
-
-          {/* Location */}
-          <div className="mt-5 flex items-start gap-3">
-            <SvgIcon
-              src="/new-wingman/icons/map-pin.svg"
-              className="mt-[0.125rem] h-[0.75rem] w-[0.5625rem] shrink-0 bg-wingman-secondary-text"
-            />            <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] italic leading-[1rem] text-wingman-secondary-text">
-              Apna Ghar Unit no. 13 CHS L, Andheri, Mumbai-400053, Maharashtra.
-            </p>
-          </div>
-        </section>
-      </div>
-
-      {/* Body (desktop, modified for grid layout responsiveness) */}
-      <div className="relative hidden mobile:block">
-        {/* Purple ambient glow behind lower sections */}
-        <div className="pointer-events-none absolute bottom-0 left-0 h-[37.5rem] w-[37.5rem] -translate-x-1/3 rounded-full bg-purple-900/20 blur-[8.75rem]" />
-
-        <div className="relative mx-auto grid max-w-8xl gap-10 px-4 pb-24 mobile:px-8 aside-hide:grid-cols-[17.375rem_minmax(0,1fr)] aside-hide:gap-20">
-
-          {/* Sticky contents (Hidden below 1024px) */}
-          <aside className="hidden aside-hide:block aside-hide:sticky aside-hide:top-28 aside-hide:self-start">
-            <div className="glass-panel h-[20.4375rem] w-[17.375rem] p-6">
-              <p className="mb-5 font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] uppercase leading-[1.25rem] tracking-[0.0875rem] text-wingman-cyan">
-                Contents
-              </p>
-              <nav className="flex flex-col gap-4">
-                {tocItems.map(({ id, label }) => (
-                  <a
-                    key={id}
-                    href={`#${id}`}
-                    className="group flex h-[1.25rem] w-[14.25rem] items-center gap-[0.5rem] font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-wingman-secondary-text transition-colors hover:text-wingman-cyan"
-                  >
-                    <span className="h-[1px] w-[1rem] bg-[#FFFFFF33] transition-all group-hover:w-[1.25rem] group-hover:bg-wingman-cyan" />
-                    {label}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </aside>
-
-          {/* Content (Takes full width below 1024px, right column above) */}
-          <div className="min-w-0 space-y-16">
-            {/* 1 Introduction */}
-            <section
-              id="introduction"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 1 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    1
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Introduction
-                </h2>
-              </div>
-
-              {/* Sub Content */}
-              <div className="flex w-full flex-col gap-5">
-                <p className="font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-secondary-text">
-                  This Refund and Cancellation Policy (the &ldquo;Policy&rdquo;) governs all transactions
-                  processed through the Wingman Pro platform (the &ldquo;Platform&rdquo;), owned and operated by
-                  RallyUp Solutions Private Limited (&ldquo;Company&rdquo;, &ldquo;We&rdquo;, &ldquo;Us&rdquo;, or
-                  &ldquo;Our&rdquo;).
-                </p>
-                <p className="font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-secondary-text">
-                  By purchasing memberships, event tickets, merchandise, or other services on the Platform, you
-                  (the &ldquo;User&rdquo; or &ldquo;Member&rdquo;) acknowledge and agree to the terms outlined
-                  below.
-                </p>
-              </div>
-            </section>
-
-            {/* 2 Role of the Platform */}
-            <section
-              id="role-of-platform"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 2 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    2
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Role of the Platform
-                </h2>
-              </div>
-
-              {/* Box 1: Glass Panel with 4px left border */}
-              <div className="glass-panel flex w-full flex-col gap-[0.25rem] rounded-[0.5rem] border border-[rgba(255,255,255,0.12)] border-l-[0.25rem] border-l-wingman-cyan p-[1.5rem] backdrop-blur-[1.25rem]">
-                <p className="font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-primary-text">
-                  Wingman Pro acts as a technology facilitator and intermediary between the User and the
-                  respective Supporters&apos; Club / Fan Group (the &ldquo;Club&rdquo;). We provide the infrastructure
-                  for Clubs to manage their operations, including the collection of fees.
-                </p>
-              </div>
-
-              {/* Box 2: Info Box */}
-              <div className="flex w-full items-start gap-[1rem] rounded-[0.75rem] border border-[#A8E8FF1A] bg-[#00D4FF0D] p-[1rem]">
-                <SvgIcon
-                  src="/new-wingman/icons/info.svg"
-                  className="mt-0.5 h-[1.25rem] w-[1.25rem] shrink-0 bg-wingman-cyan"
-                />
-                <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] italic leading-[1.5rem] text-wingman-secondary-text">
-                  Important: The decision to grant a refund rests primarily with the specific Club from which you
-                  purchased the service or product, subject to their individual policies and the terms agreed upon
-                  between the Company and the Club.
-                </p>
-              </div>
-            </section>
-
-            {/* 3 Eligibility */}
-
-            <section
-              id="eligibility"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 3 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    3
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Eligibility for Refunds
-                </h2>
-              </div>
-
-              {/* Sub Content */}
-              <p className="font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-secondary-text">
-                Refunds are not automatic. Eligibility is determined based on the following criteria:
-              </p>
-
-              {/* Cards Grid */}
-              <div className="grid w-full gap-4 md:grid-cols-3">
-                {eligibilityCards.map(({ icon, title, text }) => (
-                  <div key={title} className="glass-panel flex flex-col p-[1.5rem]">
-                    {/* Icon Container */}
-                    <span className="flex h-[2.5rem] w-[2.5rem] items-center justify-center rounded-full bg-[#A8E8FF33]">
-                      <SvgIcon
-                        src={icon}
-                        className="h-[1rem] w-[1.25rem] shrink-0 bg-wingman-cyan"
-                      />
-                    </span>
-
-                    {/* Card Title */}
-                    <h3 className="mt-4 font-['SF_Pro',sans-serif] text-[0.875rem] font-[400] leading-[1.25rem] text-wingman-primary-text">
-                      {title}
-                    </h3>
-
-                    {/* Card Text */}
-                    <p className="mt-2 font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-secondary-text">
-                      {text}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* 4 Non-Refundable */}
-            <section
-              id="non-refundable"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 4 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    4
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Non-Refundable Components
-                </h2>
-              </div>
-
-              {/* Sub Content */}
-              <p className="font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-secondary-text">
-                Regardless of the Club&apos;s decision to approve a refund, certain processing costs incurred
-                during the initial transaction are strictly non-refundable.
-              </p>
-
-              {/* 3 Box Items */}
-              <div className="flex w-full flex-col gap-[0.75rem]">
-                {nonRefundable.map(({ icon, label }) => (
-                  <div
-                    key={label}
-                    className="glass-panel flex h-[3.375rem] w-full flex-row items-center justify-between rounded-[0.75rem] border border-[#FFFFFF1A] px-[1rem]"
-                  >
-                    <div className="flex flex-row items-center gap-[0.5rem]">
-                      <SvgIcon
-                        src={icon}
-                        className="h-[1.25rem] w-[1.125rem] shrink-0 bg-[#DFB7FF]"
-                      />
-                      <span className="font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-wingman-primary-text">
-                        {label}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center justify-end">
-                      <span className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] uppercase leading-[1rem] tracking-[-0.0375rem] text-[#FFB4AB]">
-                        Non-Refundable
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Formula Container */}
-              <div
-                className="flex h-auto w-full flex-col rounded-[1.5rem] border border-[#FFFFFF1A] pt-[3rem] pb-[2rem] pl-[1rem] pr-[1rem] md:min-h-[14.625rem] min-[1280px]:pl-[2rem] min-[1280px]:pr-[2rem]"
-                style={{
-                  background: "linear-gradient(90deg, rgba(0, 212, 255, 0.2) 0%, rgba(157, 5, 255, 0.2) 100%)"
-                }}
-              >
-
-                {/* Formula Header */}
-                <div className="flex w-full items-center gap-[0.5rem]">
-                  <SvgIcon
-                    src="/new-wingman/icons/calculator.svg"
-                    className="h-[1.125rem] w-[1.125rem] shrink-0 bg-wingman-cyan"
-                  />
-                  <p className="font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-                    Refund Calculation Formula
-                  </p>
-                </div>
-
-                {/* Calculation Row (one line, boxes shrink) */}
-                <div className="mt-[1rem] flex w-full flex-nowrap items-center justify-center gap-[0.5rem] min-[1280px]:gap-[1rem]">
-
-                  {/* Total Paid */}
-                  <div className="flex min-h-[4.625rem] w-[9.770625rem] min-w-0 shrink flex-col items-center justify-center rounded-[0.75rem] border border-[#FFFFFF1A] bg-[#05050599] px-2">
-                    <span className="text-center font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-wingman-primary-text">
-                      Total Paid<br />Amount
-                    </span>
-                  </div>
-
-                  {/* Minus */}
-                  <div className="flex h-[2.25rem] w-[1.125rem] shrink-0 items-center justify-center font-['SF_Compact',sans-serif] text-[1.875rem] font-[457] leading-[2.25rem] text-wingman-secondary-text">
-                    −
-                  </div>
-
-                  {/* Fees Box */}
-                  <div className="flex min-h-[4.625rem] w-[15.973125rem] min-w-0 shrink flex-col items-center justify-center rounded-[0.75rem] border border-[#FFB4AB33] bg-[#FFB4AB1A] px-2">
-                    <span className="text-center font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-wingman-emphasis-text">
-                      (Platform Fee + Gateway Fee +<br />GST)
-                    </span>
-                  </div>
-
-                  {/* Equals */}
-                  <div className="flex h-[2.25rem] w-[1.125rem] shrink-0 items-center justify-center font-['SF_Compact',sans-serif] text-[1.875rem] font-[457] leading-[2.25rem] text-wingman-secondary-text">
-                    =
-                  </div>
-
-                  {/* Refund Amount */}
-                  <div className="flex min-h-[6rem] w-[12.593125rem] min-w-0 shrink flex-col items-center justify-center rounded-[0.75rem] bg-wingman-cyan px-2 shadow-[0_0_1.25rem_0_#A8E8FF66]">
-                    <span className="text-center font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-light-accent-text">
-                      Refund<br />Amount
-                    </span>
-                  </div>
-
-                </div>
-              </div>
-            </section>
-
-            {/* 5 Processing and Timelines */}
-            <section
-              id="timelines"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 5 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    5
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Processing and Timelines
-                </h2>
-              </div>
-
-              <div className="grid w-full gap-[1.5rem] md:grid-cols-[1.05fr_1fr]">
-
-                {/* Banking Timeline Box */}
-                <div className="glass-panel flex flex-col p-[1.5rem]">
-                  <div className="flex items-center gap-[0.75rem]">
-                    {/* Icon Container */}
-                    <div className="flex h-[3.125rem] w-[2.75rem] shrink-0 items-center justify-center rounded-[0.5rem] bg-[#A8E8FF1A] pt-[0.75rem] pr-[0.75rem] pb-[1.125rem] pl-[0.75rem]">
-                      <SvgIcon
-                        src="/new-wingman/icons/bank.svg"
-                        className="h-[1.25rem] w-[1.25rem] shrink-0 bg-wingman-cyan"
-                      />
-                    </div>
-                    {/* Heading */}
-                    <p className="font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-primary-text">
-                      Banking Timeline
-                    </p>
-                  </div>
-
-                  {/* Timeline List */}
-                  <ol className="mt-[1.5rem] flex flex-col gap-[1.25rem]">
-                    {bankingSteps.map((step, i) => (
-                      <li key={step} className="flex items-center gap-[0.75rem]">
-                        {/* Number Icon */}
-                        <span className="flex h-[2rem] w-[2rem] shrink-0 items-center justify-center rounded-full bg-wingman-cyan pt-[0.34375rem] pb-[0.40625rem] font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-wingman-light-accent-text">
-                          {i + 1}
-                        </span>
-                        {/* Text */}
-                        <span className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-secondary-text">
-                          {step}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                {/* Right side boxes */}
-                <div className="flex flex-col gap-[1rem]">
-
-                  {/* 5.1 Box */}
-                  <div
-                    className="glass-panel relative flex w-full flex-col gap-[0.5rem] overflow-hidden py-[1.25rem] pr-[1.25rem] pl-[1.5rem] backdrop-blur-[1.25rem]"
-                    style={{
-                      borderStyle: "solid",
-                      borderWidth: "1px 1px 1px 0px", // 0px on left
-                      borderColor: "rgba(255, 255, 255, 0.12)",
-                    }}
-                  >
-                    {/* 4px Gradient Left Border */}
-                    <div
-                      className="pointer-events-none absolute bottom-0 left-0 top-0 w-[0.25rem]"
-                      style={{
-                        background: "radial-gradient(64.78% 50% at 0% 50%, #DFB7FF 100%, rgba(255, 255, 255, 0.12) 100%)",
-                      }}
-                    />
-                    <p className="font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-[#DFB7FF]">
-                      5.1 Payment Partner
-                    </p>
-                    <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-secondary-text">
-                      All refunds are processed via our authorized payment gateway partner, RazorPay.
-                    </p>
-                  </div>
-
-                  {/* 5.3 Box */}
-                  <div
-                    className="glass-panel relative flex w-full flex-col gap-[0.5rem] overflow-hidden py-[1.25rem] pr-[1.25rem] pl-[1.5rem] backdrop-blur-[1.25rem]"
-                    style={{
-                      borderStyle: "solid",
-                      borderWidth: "1px 1px 1px 0px", // 0px on left
-                      borderColor: "rgba(255, 255, 255, 0.12)",
-                    }}
-                  >
-                    {/* 4px Gradient Left Border */}
-                    <div
-                      className="pointer-events-none absolute bottom-0 left-0 top-0 w-[0.25rem]"
-                      style={{
-                        background: "radial-gradient(77.12% 50% at 0% 50%, #FFB4AB 100%, rgba(255, 255, 255, 0.12) 100%)",
-                      }}
-                    />
-                    <p className="font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-[#FFB4AB]">
-                      5.3 Delays
-                    </p>
-                    <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-secondary-text">
-                      The Company shall not be liable for delays caused by the banking system or the User&apos;s card issuing bank.
-                    </p>
-                  </div>
-
-                </div>
-              </div>
-            </section>
-
-            {/* 7 Fulfilment and Disputes */}
-            <section
-              id="disputes"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 7 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    7
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Fulfilment and Disputes
-                </h2>
-              </div>
-
-              {/* Main Container */}
-              <div className="flex h-auto w-full flex-col justify-center gap-[1.5rem] rounded-[1rem] border border-[#FFFFFF0D] bg-[#121212] p-[2rem] md:h-[12.9375rem]">
-
-                {/* Primary Text */}
-                <p className="font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-secondary-text">
-                  Any dispute regarding the quality of the event, merchandise, or membership benefits
-                  must be taken up directly with the respective Supporters&apos; Club.
-                </p>
-
-                {/* Inner Warning Box */}
-                <div className="flex h-auto w-full items-center gap-[1rem] rounded-[0.5rem] border border-[#FFB4AB1A] bg-[#FFB4AB0D] p-[1rem] md:h-[3.625rem]">
-                  <SvgIcon
-                    src="/new-wingman/icons/alert-triangle.svg"
-                    className="h-[1.1875rem] w-[1.375rem] shrink-0 bg-[#FFB4AB]"
-                  />
-                  <p className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-wingman-secondary-text">
-                    Wingman Pro is not responsible for the fulfilment of the service deliverables.
-                  </p>
-                </div>
-
-              </div>
-            </section>
-
-            {/* 9 Contact Information */}
-            <section
-              id="contact-support"
-              className="scroll-mt-28 flex w-full flex-col gap-[1.5rem]"
-            >
-              {/* Header Container */}
-              <div className="flex items-center gap-4">
-                {/* 9 Box */}
-                <div className="flex h-[3rem] w-[3rem] shrink-0 items-center justify-center rounded-[0.5rem] border border-[#A8E8FF33] bg-[#00D4FF1A] pt-[0.40625rem] pb-[0.46875rem]">
-                  <span className="font-['SF_Pro',sans-serif] text-[1.25rem] font-semibold text-wingman-cyan">
-                    9
-                  </span>
-                </div>
-
-                {/* Main Heading */}
-                <h2 className="font-['SF_Pro',sans-serif] text-[2rem] font-[400] leading-[2.5rem] tracking-[-0.02rem] text-wingman-primary-text">
-                  Contact Information
-                </h2>
-              </div>
-
-              {/* Grid Container */}
-              <div className="grid w-full gap-[1.5rem] md:grid-cols-2">
-
-                {/* Support Channels Box */}
-                <div className="glass-panel flex w-full flex-col p-[2rem]">
-                  <h3 className="font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-                    Support Channels
-                  </h3>
-
-                  <ul className="mt-[2rem] flex flex-col gap-[2rem]">
-                    {/* Email Support */}
-                    <li className="flex gap-[1rem]">
-                      <SvgIcon
-                        src="/new-wingman/icons/mail.svg"
-                        className="mt-[0.25rem] h-[1rem] w-[1.25rem] shrink-0 bg-[#B4EBFF]"
-                      />
-                      <div className="flex flex-col">
-                        <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] uppercase leading-[1rem] text-wingman-secondary-text">
-                          Email Support
-                        </p>
-                        <a
-                          href="mailto:support@wingman-pro.com"
-                          className="mt-[0.25rem] font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.75rem] text-wingman-primary-text hover:text-wingman-cyan"
-                        >
-                          support@wingman-pro.com
-                        </a>
-                      </div>
-                    </li>
-
-                    {/* Escalation Manager */}
-                    <li className="flex gap-[1rem]">
-                      <SvgIcon
-                        src="/new-wingman/icons/profile.svg"
-                        className="mt-[0.25rem] h-[1rem] w-[1.25rem] shrink-0 bg-[#B4EBFF]"
-                      />
-                      <div className="flex flex-col">
-                        <p className="font-['SF_Compact',sans-serif] text-[0.75rem] font-[457] uppercase leading-[1rem] text-wingman-secondary-text">
-                          Escalation Manager
-                        </p>
-                        <p className="mt-[0.25rem] font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.75rem] text-wingman-primary-text">
-                          Ankit Ameria
-                        </p>
-                        <a
-                          href="mailto:ankit@wingman-pro.com"
-                          className="font-['SF_Compact',sans-serif] text-[1rem] font-[457] leading-[1.5rem] text-[#A8E8FFCC] hover:text-wingman-cyan"
-                        >
-                          ankit@wingman-pro.com
-                        </a>
-                      </div>
-                    </li>
-                  </ul>
-                </div>
-
-                {/* Office Address Box */}
-                <div className="glass-panel flex w-full flex-col p-[2rem]">
-                  <h3 className="font-['SF_Pro',sans-serif] text-[1.5rem] font-[400] leading-[2rem] text-wingman-cyan">
-                    Office Address
-                  </h3>
-
-                  <div className="mt-[2rem] flex gap-[1rem]">
-                    <SvgIcon
-                      src="/new-wingman/icons/map-pin.svg"
-                      className="mt-[0.25rem] h-[1.25rem] w-[1rem] shrink-0 bg-[#B4EBFF]"
-                    />
-                    <address className="not-italic font-['SF_Compact',sans-serif] text-[1.125rem] font-[457] leading-[1.828125rem] text-wingman-primary-text">
-                      Apna Ghar Unit no. 13 CHS L,
-                      <br />
-                      Andheri West,
-                      <br />
-                      Mumbai- 400053,
-                      <br />
-                      MH, India.
-                    </address>
-                  </div>
-
-                  {/* Bottom Inner Box - Now fully fluid and responsive */}
-                  <div className="mt-auto pt-[2rem]">
-                    <div className="flex h-auto w-full items-center rounded-[0.75rem] border border-[#FFFFFF1A] bg-[#2A2A2A] p-[1rem]">
-                      <p className="font-['SF_Compact',sans-serif] text-[0.875rem] font-[457] leading-[1.25rem] text-wingman-primary-text">
-                        <span className="text-wingman-cyan">Mandatory:</span> A Support Ticket Number is required for any escalation requests.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-            </section>
-          </div>
         </div>
-      </div>
+
+        <div className="lg:flex lg:gap-8 lg:pl-12 lg:pr-[5.5rem]">
+          <nav
+            aria-label="Table of contents"
+            className="mt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:w-[17.5rem] lg:shrink-0 lg:self-start lg:overflow-y-auto"
+          >
+            <ul className="space-y-3 md:space-y-4">
+              {sections.map((section) => (
+                <li key={section.id} className="border-l-2 border-lime-text pl-3">
+                  <a
+                    href={`#${section.id}`}
+                    className="block font-body text-base font-semibold uppercase leading-normal tracking-normal text-muted-text"
+                  >
+                    {section.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <article className="mt-12 text-base leading-normal md:mt-16 lg:mt-2 lg:min-w-0 lg:flex-1">
+            {sections.map((section, index) => (
+              <section
+                key={section.id}
+                id={section.id}
+                className={`scroll-mt-28 space-y-5 ${index === 0 ? "" : "mt-10 md:mt-8"}`}
+              >
+                <h2 className="font-display text-[2.125rem] font-bold uppercase leading-none tracking-[0.01em] text-paper md:text-[2.625rem]">
+                  {section.title}
+                </h2>
+                {section.blocks.map((block, i) => (
+                  <p key={i}>{renderRich(block.text)}</p>
+                ))}
+              </section>
+            ))}
+          </article>
+        </div>
+      </main>
 
       <SiteFooter />
-    </main>
+    </div>
   )
 }

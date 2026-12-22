@@ -1,275 +1,173 @@
-import type React from "react"
-import { ChevronDown, Mail } from "lucide-react"
-import { SiteNavbar } from "@/components/site-navbar"
-import { SiteFooter } from "@/components/site-footer"
-import SvgIcon from "@/components/svg-icon";
-import Button from "@/components/ui/button";
+import React from "react"
+import Link from "next/link"
+import { ChevronDown } from "lucide-react"
+import { SiteNavbar } from "@/components/site-navbar" // check path
+import { SiteFooter } from "@/components/site-footer" // check path
 
-export const metadata = {
-  title: "FAQs | Wingman Pro",
-  description: "Frequently asked questions about Wingman Pro",
-}
+// Mobile (390px) is the base, tablet uses md:, desktop (1024px and up) uses lg:.
+// Light and dark come from the CSS variables. Questions are native <details>
+// elements, open by default as in the designs, so no client code is needed.
 
-type Faq = { question: string; answer: string }
-
-type Category = {
-  id: string
-  title: string
-  description: string
-  accent: string
-  headingSide: "left" | "right"
-  faqs: Faq[]
-}
-
-const categories: Category[] = [
+const GROUPS: { id: string; title: string; items: [string, string][] }[] = [
   {
     id: "general-technical",
     title: "General & Technical",
-    description: "The foundation of Wingman Pro technology and infrastructure.",
-    accent: "from-wingman-cyan to-wingman-cyan/0",
-    headingSide: "left",
-    faqs: [
-      {
-        question: "What is Wingman Pro?",
-        answer:
-          "Wingman Pro is a digital hub that helps supporter groups and sports clubs manage members, deliver content, and run event engagement from a single platform.",
-      },
-      {
-        question: "Who is Wingman Pro designed for?",
-        answer:
-          "It is built for sports clubs, supporters' clubs, and their administrators and members who need a precise, reliable way to organise their community.",
-      },
-      {
-        question: "What technology does Wingman Pro use?",
-        answer:
-          "Wingman Pro is a modern web application with a companion mobile app, secured with OTP-based authentication and built on current data security best practices.",
-      },
-      {
-        question: "Does Wingman Pro replace our existing website?",
-        answer:
-          "Not necessarily. Wingman Pro can work alongside your current website as your members' hub, or serve as your club's main home on the web. It's your choice.",
-      },
+    items: [
+      ["What is Wingman Pro?", "It is an all-encompassing sports club management platform developed by RallyUp Solutions Pvt. Ltd. It centralizes member management, communications, events, and payments into one cohesive system, eliminating the need for fragmented tools."],
+      ["Who is Wingman Pro designed for?", "It is designed for sports club administrators, managers, and volunteer staff who need to streamline operations, reduce paperwork, improve member engagement, and grow their organization efficiently."],
+      ["What technology does Wingman Pro use?", "The core platform utilizes a robust, scalable technology stack designed for growth and reliability. We are the reliable partner that keeps your operations seamless and secure."],
+      ["Does Wingman Pro replace our existing website?", "Wingman Pro acts as your central operating system, replacing fragmented administrative tools. You can either use its dedicated interface as your primary web portal or easily integrate its key functions (like registration and store links) into your existing club website."],
     ],
   },
   {
     id: "onboarding-usage",
     title: "Onboarding & Usage",
-    description: "Smooth transitions and daily operational excellence.",
-    accent: "from-purple-500 to-transparent",
-    headingSide: "right",
-    faqs: [
-      {
-        question: "How do users log into the app?",
-        answer:
-          "Members sign in with a One-Time Password (OTP) sent to their registered email and mobile number. There is no password to remember.",
-      },
-      {
-        question: "How do we get our current member data onto Wingman Pro?",
-        answer:
-          "Club administrators can upload and manage member data directly within Wingman Pro. Our team can help you with the initial setup.",
-      },
-      {
-        question: "Can members update their own profile information?",
-        answer:
-          "Yes. Members can keep their own profile details up to date, while administrators retain control over access rights and enrollment.",
-      },
+    items: [
+      ["How do users log into the app?", "User access is secured via a mandatory OTP (One-Time Password) login, delivered instantly by email or WhatsApp, with SMS as a fallback."],
+      ["How do we get our current member data onto Wingman Pro?", "Our support team handles the secure data migration. You provide your existing member data in a standard format (like CSV or Excel), and we manage the mapping and secure transfer to your new Wingman Pro dashboard. We work with you to verify all data accuracy before going live."],
+      ["What kind of training is provided for our volunteers and administrators?", "We provide comprehensive, personalized training sessions tailored to your team's roles, including one-on-one sessions, dedicated after-sales support through our communication channels and easy-to-use self-help documentation."],
+      ["Can we track attendance for events and training sessions?", "Yes. The Event Management module includes Attendance Tracking functionality. You can quickly track check-ins for events, training, or meetings, providing valuable data for resource allocation and member engagement analysis."],
+      ["Can members update their own profile information?", "Yes. Members have direct, secure access to their profile and can update their personal contact details and preferences at any time. This ensures the data accuracy remains current, reducing the administrative burden on club staff."],
     ],
   },
   {
     id: "financial-commerce",
-    title: "Financial & Commerce",
-    description: "Precision management of revenue and member transactions.",
-    accent: "from-emerald-400 to-transparent",
-    headingSide: "left",
-    faqs: [
-      {
-        question: "Can Wingman Pro handle our merchandise sales?",
-        answer:
-          "Yes. Wingman Pro supports club commerce, so you can manage merchandise and member purchases alongside your other club activity.",
-      },
-      {
-        question: "Is there an extra fee for payment processing?",
-        answer:
-          "Payment processing fees depend on your plan and payment provider. Contact our team and we will walk you through the exact pricing for your club.",
-      },
+    title: "Financial & Commerce Management",
+    items: [
+      ["Can Wingman Pro handle our merchandise sales and ticketing?", "Yes. Wingman Pro includes fully integrated Store and Ticketing modules. You can list merchandise, manage inventory, sell event tickets (including recurring events), and consolidate all sales directly into centralized financial reports. Store orders are shipped through Shiprocket with tracking, members can pay in their own currency, and you can accept donations and apply discounts."],
+      ["Is there an extra fee for payment processing?", "We integrate with Razorpay, a secure and reputable payment gateway that also supports multi-currency and international payments. The standard transaction processing fee charged by the payment gateway itself will apply to each transaction. All fees are transparently outlined in your pricing package taken during the contract agreement. Clubs can choose to absorb these fees so members do not pay them."],
+      ["How does the system handle membership renewals?", "The platform gives you the option to automate this process. You can set up automated renewal reminders via in-app notification, email and SMS. The system automatically tracks member status (Active, Pending, Expired) and allows administrators to easily generate reports, minimizing manual administrative effort."],
     ],
   },
-]
-
-const mobileOnlyCategories: Category[] = [
   {
     id: "security-compliance",
     title: "Security & Compliance",
-    description: "How Wingman Pro protects your club's data.",
-    accent: "from-emerald-400 to-transparent",
-    headingSide: "left",
-    faqs: [
-      {
-        question: "How is my club's data protected?",
-        answer:
-          "Wingman Pro uses OTP-based authentication and follows current data security best practices to keep your club's and members' information safe.",
-      },
+    items: [
+      ["How is my club's data protected?", "We implement comprehensive technical and organizational safeguards, including data encryption, access controls, and regular security assessments. We are committed to global data protection principles."],
+      ["Is the platform compliant with international data laws?", "Yes. We adhere to the stringent DPDPA (India) and general principles of global frameworks like GDPR/UK GDPR by maintaining secure data practices and implementing robust data subject rights mechanisms."],
+      ["What role does RallyUp Solutions play in managing my members' data?", "The Club owns its member data and is the data fiduciary (controller). We act as the Club's data processor, providing the secure technology and following the Club's instructions. We are the data fiduciary only for data we handle for our own purposes, such as sign-in, our website, forms, ClutchLab and the Global League. The Club remains responsible for the accuracy and integrity of its members' data."],
+    ],
+  },
+  {
+    id: "engagement-data-security",
+    title: "Engagement & Data Security",
+    items: [
+      ["How does Wingman Pro help us engage with our members more effectively?", "The platform centralizes communication tools, allowing you to send targeted WhatsApp (opt-in), SMS and Email notifications for urgent updates, events, or announcements. Furthermore, features like the Leaderboard, Polls, and specialized Content sections (News/Events, Gallery), the Community Board, comments and the Global League encourage active participation, helping to strengthen community loyalty and engagement."],
+      ["What happens if a member withdraws their consent for data usage?", "As required by global data privacy laws (like the DPDPA and GDPR), Wingman Pro provides tools to manage consent withdrawal. If a member revokes their consent, our system enables administrators to instantly halt all processing of that user's non-essential personal data and securely erase it upon request (subject to necessary legal retention requirements). Members can also stop WhatsApp messages at any time and leave the Global League in their Game Settings."],
+    ],
+  },
+  {
+    id: "community-safety",
+    title: "Community & Safety",
+    items: [
+      ["Can members post and comment?", "Yes. Members can comment on gallery, event and news items, post on the Community Board and share links in Creator Space. Clubs can hide or remove content and remove members, and our safety team reviews flagged content."],
+      ["How do I report inappropriate content?", "Use the Report option on any content, or the Report a Violation page on our website. Child-safety reports are Priority 1: we acknowledge them within 24 hours and act within 72 hours."],
+      ["What is the minimum age?", "Wingman Pro is for adults aged 18 and over."],
+      ["Can I browse without an account?", "Yes. The Discovery page lets you browse clubs and events and follow a team on your device. Joining a Club, posting and other member features need an account."],
+      ["What is the Global League?", "It is an optional ranking across all clubs. You join only if you opt in. If you reach the Top 10, your full name, username, club name and game performance (points, rank and score history) are visible to all Wingman Pro users. Your contact details, profile picture and private profile links are never shown. You can leave at any time in Game Settings, and your name comes off the global leaderboard within 24 to 48 hours."],
+    ],
+  },
+  {
+    id: "customization-branding",
+    title: "Customization, Branding & Data Ownership",
+    items: [
+      ["Can we brand the platform with our club's colours and logo?", "Absolutely. Wingman Pro supports deep visual customization. Administrators can easily upload the club's logo, set primary and secondary colours, and configure branding elements to ensure the member interface is fully consistent with the club's identity."],
+      ["Who owns the data we upload to Wingman Pro?", "You retain full ownership of all User Content and member data uploaded to the platform. RallyUp Solutions acts as your data processor, providing the secure technology and hosting service. You can ask us to delete all of your Club's data at any time. We will never sell or misuse your member data, as strictly outlined in our Privacy Policy and Terms & Conditions."],
+      ["Can we export our data if we decide to leave the Wingman Pro platform?", "Yes. We ensure full data portability. Clubs maintain the right to receive a copy of their core data (member details, financial reports, etc.) in a standard, machine-readable format, guaranteeing a smooth transition if your needs ever change. You can also ask us to delete all of your Club's data at any time; we export it first and delete it within 30 days."],
     ],
   },
 ]
 
-function FaqItem({ faq }: { faq: Faq }): React.JSX.Element {
-  return (
-    <details className="group rounded-[0.75rem] border border-[#FFFFFF1A] bg-[#121212B2] backdrop-blur-[1.25rem] transition-colors hover:border-white/20 max-[767px]:rounded-[0.5rem]">
-      <summary className="flex min-h-[5.125rem] cursor-pointer list-none items-center justify-between gap-4 px-6 [&::-webkit-details-marker]:hidden max-[767px]:min-h-[3.75rem] max-[767px]:px-5">
-        <span className="max-w-[32.8125rem] font-sf text-[1.5rem] font-[590] leading-[2rem] tracking-[0rem] text-wingman-primary-text align-middle max-[767px]:font-sf-compact max-[767px]:font-[656] max-[767px]:text-[0.875rem] max-[767px]:leading-[1.25rem]">
-          {faq.question}
-        </span>
-        <SvgIcon
-          src="/new-wingman/icons/arrow-down.svg"
-          className="h-[0.4625rem] w-[0.75rem] shrink-0 bg-wingman-cyan transition-transform duration-200 group-open:rotate-180"
-        />
-      </summary>
-
-      <p className="px-6 pb-6 pt-2 font-sf-compact text-[0.9375rem] leading-6 text-zinc-400 max-[767px]:px-5 max-[767px]:pb-4 max-[767px]:pt-0 max-[767px]:text-[0.8125rem] max-[767px]:leading-[1.125rem]">
-        {faq.answer}
-      </p>
-    </details>
-  )
-}
-
-function CategorySection({ category }: { category: Category }): React.JSX.Element {
-  const headingRight = category.headingSide === "right"
-
-  return (
-    <section
-      id={category.id}
-      className="scroll-mt-28 flex flex-col gap-8 border-b border-white/10 py-14 last:border-b-0 mobile:gap-12 mobile:flex-row max-[767px]:gap-4 max-[767px]:border-none max-[767px]:py-6"
-    >
-      {/* Heading column */}
-      <div
-        className={`w-full shrink-0 mobile:w-[23.333rem] ${headingRight ? "mobile:order-2" : ""} max-[767px]:mb-2`}
-      >
-        <div className="flex items-center gap-3">
-          {/* Vertical line indicator for mobile */}
-          <div className="hidden h-[2rem] w-[0.25rem] rounded-full bg-wingman-cyan max-[767px]:block" />
-          <h2 className="font-sf text-[2rem] font-[700] leading-[2.5rem] tracking-[-0.02rem] text-wingman-emphasis-text align-middle max-[767px]:text-[1.5rem] max-[767px]:font-[590] max-[767px]:leading-[2rem] max-[767px]:text-wingman-primary-text">
-            {category.title}
-          </h2>
-        </div>
-        <p className="mt-3 font-sf-compact text-[1rem] font-[457] leading-[1.5rem] tracking-[0rem] text-wingman-secondary-text align-middle max-[767px]:hidden">
-          {category.description}
-        </p>
-        <div className={`mt-4 h-px w-[6rem] bg-gradient-to-r ${category.accent} max-[767px]:hidden`} />
-      </div>
-
-      {/* FAQ column */}
-      <div className={`flex-1 space-y-3 ${headingRight ? "mobile:order-1" : ""} max-[767px]:space-y-4`}>
-        {category.faqs.map((faq) => (
-          <FaqItem key={faq.question} faq={faq} />
-        ))}
-      </div>
-    </section>
-  )
-}
+const LABEL =
+  "font-body text-base font-semibold uppercase leading-normal tracking-normal text-lime-text"
+const BODY_TEXT =
+  "font-body text-base font-normal leading-normal tracking-normal text-muted-text"
+const SECTION_TITLE =
+  "font-display text-[2.125rem] font-bold uppercase leading-none tracking-[0.01em] text-paper md:text-[2.625rem]"
+const BIG_TITLE =
+  "font-display text-[2.5rem] font-bold uppercase leading-none tracking-[0.01em] text-paper md:text-[3.5rem] lg:text-[4.5625rem]"
+const CARD_TITLE =
+  "font-display text-[1.5rem] font-bold uppercase leading-none tracking-[0.01em] text-paper md:text-[1.9375rem]"
+const BUTTON =
+  "inline-flex min-h-12 items-center justify-center border-[3px] border-lime bg-lime px-8 font-display text-[1.3125rem] font-bold uppercase leading-none tracking-[0.01em] text-on-lime transition-opacity hover:opacity-90"
 
 export default function FAQsPage(): React.JSX.Element {
   return (
-    <main
-      className="min-h-screen overflow-x-clip bg-wingman-light-surface-text text-white"
-      style={{
-        backgroundImage: `
-          radial-gradient(ellipse 30% 28.125rem at top left, #A8E8FF1A 0%, transparent 100%),
-          radial-gradient(ellipse 30% 28.125rem at top right, #DFB7FF1A 0%, transparent 100%)
-        `,
-        backgroundRepeat: "no-repeat"
-      }}
-    >
+    <div className="min-h-screen bg-ink font-body text-muted-text">
       <SiteNavbar />
 
-      {/* Hero */}
-      <div className="relative">
-        <div className="pointer-events-none absolute left-1/2 top-0 h-[22.5rem] w-[56.25rem] max-w-full -translate-x-1/2 rounded-full" />
-
-        <div className="relative mx-auto max-w-8xl px-4 pb-16 pt-12 mobile:px-8 max-[767px]:pb-6 max-[767px]:pt-6">
-          <p className="font-sf-compact text-sm font-[656] tracking-[0.0875rem] align-middle uppercase text-wingman-cyan max-[767px]:hidden">Knowledge Base</p>
-
-          {/* Desktop Title Block */}
-          <div className="heading-group-desktop mx-auto mt-10 max-w-2xl text-center max-[767px]:hidden">
-            <h1 className="heading-main">
-              Frequently Asked Questions
-            </h1>
-            <p className="subheading-main">
-              Find answers to common questions about Wingman Pro. Precision-engineered solutions for
-              high-performance supporter groups and sports clubs.
-            </p>
+      <main className="mx-auto w-full max-w-[88rem] px-5 pb-16 md:px-8 md:pb-24 lg:px-12 lg:pb-32">
+        <header className="pt-8 text-center md:pt-12 lg:pt-16">
+          <p className={LABEL}>Knowledge Base</p>
+          <h1 className={`mx-auto mt-4 max-w-md md:max-w-xl lg:max-w-3xl ${BIG_TITLE}`}>
+            Frequently Asked Questions
+          </h1>
+          <p className={`mx-auto mt-5 max-w-xl ${BODY_TEXT}`}>
+            Find answers to common questions about Wingman Pro. Precision-engineered solutions for
+            high-performance supporter groups and sports clubs.
+          </p>
+          <div className="mt-8 flex flex-col items-center gap-3 md:flex-row md:justify-center md:gap-4">
+            <a href="#general-technical" className={BUTTON}>
+              Explore Categories
+            </a>
+            <Link href="/contact" className={BUTTON}>
+              Contact Support
+            </Link>
           </div>
+        </header>
 
-          {/* Mobile Title Block */}
-          <div className="heading-group-mobile hidden max-[767px]:flex my-4">
-            <h1 className="heading-main-mobile">Frequently Asked Questions</h1>
-
-            {/* green span can go here, gap stays the same */}
-
-            <p className="subheading-main-mobile">
-              Find answers to common questions about Wingman Pro. Can't find what you're
-              looking for? Contact us and we'll be happy to help.
-            </p>
-          </div>
-
-          {/* Desktop Buttons */}
-          <div className="mt-[4.375rem] flex flex-wrap items-center justify-start gap-4 max-[767px]:hidden">
-            <Button className="h-[2.875rem] w-[11.25rem]">Explore Categories</Button>
-            <Button className="h-[2.875rem] w-[11.25rem]">Contact Support</Button>
-
-          </div>
-        </div>
-      </div>
-
-      {/* Categories */}
-      <div className="mx-auto max-w-8xl px-4 mobile:px-8 my-[2rem] max-[767px]:my-0">
-        {categories.map((category) => (
-          <CategorySection key={category.id} category={category} />
-        ))}
-
-        {/* Small screens only */}
-        <div className="hidden max-[767px]:block">
-          {mobileOnlyCategories.map((category) => (
-            <CategorySection key={category.id} category={category} />
+        <div className="mt-12 lg:mt-20">
+          {GROUPS.map((group, index) => (
+            <section
+              key={group.id}
+              id={group.id}
+              className={`scroll-mt-28 py-10 md:py-12 lg:grid lg:gap-8 lg:py-14 ${
+                index === 0 ? "" : "border-t border-line"
+              } ${index % 2 === 0 ? "lg:grid-cols-[1fr_2fr]" : "lg:grid-cols-[2fr_1fr]"}`}
+            >
+              <h2
+                className={`${SECTION_TITLE} lg:self-start ${
+                  index % 2 === 0 ? "" : "lg:order-2"
+                }`}
+              >
+                {group.title}
+              </h2>
+              <ul className={`mt-6 space-y-4 lg:mt-0 ${index % 2 === 0 ? "" : "lg:order-1"}`}>
+                {group.items.map(([question, answer]) => (
+                  <li key={question}>
+                    <details
+                      open
+                      className="group rounded-2xl border-[3px] border-paper bg-surface p-5 md:p-6"
+                    >
+                      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
+                        <h3 className={CARD_TITLE}>{question}</h3>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="mt-1 h-5 w-5 shrink-0 text-paper transition-transform group-open:rotate-180"
+                        />
+                      </summary>
+                      <p className={`mt-3 ${BODY_TEXT}`}>{answer}</p>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
 
-        {/* Contact Block */}
-        <div className="relative mx-auto my-16 flex h-[26.625rem] w-full max-w-[74rem] flex-col items-center overflow-hidden rounded-[1.5rem] border border-white/10 bg-black pt-[6.0625rem] text-center max-[767px]:my-12 max-[767px]:h-auto max-[767px]:min-h-0 max-[767px]:rounded-[1rem] max-[767px]:glass-panel max-[767px]:py-10 max-[767px]:px-6 max-[767px]:items-center">
-          <div className="pointer-events-none absolute left-1/2 top-0 h-48 w-96 -translate-x-1/2 rounded-full max-[767px]:hidden" />
-
-          <div className="relative z-10 flex h-[10.5rem] w-full max-w-[73.875rem] flex-col items-center justify-between px-4 max-[767px]:h-auto max-[767px]:gap-3 max-[767px]:px-0 max-[767px]:items-center">
-            {/* Desktop content */}
-            <h2 className="font-sf text-[2.5rem] mobile:text-[4rem] font-[860] leading-[1.1] mobile:leading-[4.5rem] tracking-[-0.08rem] text-wingman-emphasis-text align-middle max-[767px]:hidden">
-              Still have questions?
-            </h2>
-            <p className="mx-auto h-[3.5rem] w-[34.375rem] max-w-full font-sf-compact text-[1.125rem] font-[457] leading-[1.75rem] tracking-[0rem] text-wingman-secondary-text align-middle max-[767px]:hidden">
-              We&apos;re here to help. Reach out to our strategy team and we&apos;ll get back to you right away.
-            </p>
-
-            {/* Mobile Content */}
-            <h2 className="hidden max-[767px]:block font-sf text-[1.75rem] font-[700] leading-[2.25rem] text-center align-middle text-wingman-emphasis-text">
-              We're Here To Help.
-            </h2>
-            <p className="hidden max-[767px]:block w-[16.875rem] max-w-full font-sf-compact text-[1rem] font-[457] leading-[1.5rem] text-center align-middle text-wingman-secondary-text">
-              Reach out to our strategy team and we'll get back to you right away.
-            </p>
-          </div>
-
-          <Button
-            variant="primary"
-            href="mailto:response@wingman-pro.com"
-            className="
-    relative z-10 mt-[2.5rem] h-[4rem] w-[13.5625rem]
-    max-[767px]:mt-6 max-[767px]:h-[3.25rem] max-[767px]:w-[13.3125rem]
-  "
-          >
+        <section className="mt-6 rounded-3xl border-[3px] border-paper bg-surface px-6 py-12 text-center md:px-8 md:py-16 lg:py-20">
+          <h2 className={BIG_TITLE}>Still have questions?</h2>
+          <p className={`mx-auto mt-4 max-w-md ${BODY_TEXT}`}>
+            We&apos;re Here To Help. Reach out to our strategy team and we&apos;ll get back to you
+            right away.
+          </p>
+          <Link href="/contact" className={`mt-8 ${BUTTON}`}>
             Contact Us
-          </Button>
-        </div>
-      </div>
+          </Link>
+        </section>
+      </main>
 
       <SiteFooter />
-    </main>
+    </div>
   )
 }

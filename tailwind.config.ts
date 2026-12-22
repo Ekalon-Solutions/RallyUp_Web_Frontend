@@ -12,6 +12,36 @@ const config: Config = {
 	theme: {
 		extend: {
 			colors: {
+
+				// new final website colors
+				ink: 'hsl(var(--ink) / <alpha-value>)',
+				paper: 'hsl(var(--paper) / <alpha-value>)',
+				// nested so Tailwind's built-in lime-50...950 still work
+				lime: {
+					DEFAULT: 'hsl(var(--lime) / <alpha-value>)',
+					text: 'hsl(var(--lime-text) / <alpha-value>)',
+				},
+				'on-lime': 'hsl(var(--on-lime) / <alpha-value>)',
+				surface: 'hsl(var(--surface) / <alpha-value>)',
+				'surface-2': 'hsl(var(--surface-2) / <alpha-value>)',
+				subtle: 'hsl(var(--subtle) / <alpha-value>)',
+				danger: 'hsl(var(--danger) / <alpha-value>)',
+				'danger-tint': 'hsl(var(--danger-tint) / <alpha-value>)',
+				warning: 'hsl(var(--warning) / <alpha-value>)',
+				'warning-tint': 'hsl(var(--warning-tint) / <alpha-value>)',
+				'disabled-fill': 'hsl(var(--disabled-fill) / <alpha-value>)',
+				'disabled-text': 'hsl(var(--disabled-text) / <alpha-value>)',
+				scrim: 'hsl(var(--scrim) / <alpha-value>)',
+				'on-image': 'hsl(var(--on-image) / <alpha-value>)',
+				'on-image-muted': 'hsl(var(--on-image-muted) / <alpha-value>)',
+				'muted-text': 'hsl(var(--muted-text) / <alpha-value>)',
+				line: 'hsl(var(--line) / <alpha-value>)',
+				// 
+
+
+
+
+
 				'wingman-orange': 'hsl(var(--wingman-orange) / <alpha-value>)',
 				// defined by aryan
 				'wingman-primary-text': 'hsl(var(--wingman-primary-text) / <alpha-value>)',//#E5E2E1
@@ -90,15 +120,31 @@ const config: Config = {
 					ring: 'hsl(var(--sidebar-ring))'
 				}
 			},
+			// new website font sizes
+			fontSize: {
+				h1: ['4.5625rem', { lineHeight: '1', fontWeight: '700' }],       // 73px
+				h2: ['2.625rem', { lineHeight: '1.1', fontWeight: '700' }],      // 42px
+				h3: ['1.9375rem', { lineHeight: '1.1', fontWeight: '700' }],     // 31px
+				body: ['1rem', { lineHeight: '1.5', fontWeight: '400' }],        // 16px
+				small: ['0.875rem', { lineHeight: '1.5', fontWeight: '400' }],   // 14px
+				label: ['0.75rem', { lineHeight: '1.4', fontWeight: '600' }],    // 12px
+				button: ['1.3125rem', { lineHeight: '1', fontWeight: '700' }],   // 21px
+			},
 			fontFamily: {
 				sans: ['var(--font-poppins)', 'sans-serif'],
 				sf: ['"SF Pro Display"', '"SF Pro Text"', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
 				'sf-compact': ['"SF Compact"', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+
+				// new final website
+				display: ['var(--font-teko)', 'sans-serif'],
+				body: ['var(--font-hind)', 'sans-serif'],
+				// 
 			},
 			borderRadius: {
 				lg: 'var(--radius)',
 				md: 'calc(var(--radius) - 2px)',
-				sm: 'calc(var(--radius) - 4px)'
+				sm: 'calc(var(--radius) - 4px)',
+				
 			},
 			keyframes: {
 				'accordion-down': {
@@ -191,7 +237,7 @@ const config: Config = {
 			},
 			screens: {
 				'desk': '768px',    // not in use
-				'mobile': '768px',  
+				'mobile': '768px',
 				'aside-hide': '1024px'
 			}
 		}

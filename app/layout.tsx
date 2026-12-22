@@ -16,7 +16,12 @@ import { DashboardThemeProvider } from "@/components/dashboard-theme-provider"
 import { AppUpdateWatcher } from "@/components/app-update-watcher"
 import Script from "next/script"
 import { CANONICAL_ORIGIN } from "@/lib/canonical-host"
+import { Teko, Hind } from "next/font/google" // merge with your existing import
 
+// new final website
+const teko = Teko({ subsets: ["latin"], weight: ["700"], variable: "--font-teko" })
+const hind = Hind({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-hind" })
+// 
 const poppins = Poppins({
   subsets: ["latin"],
   display: 'swap',
@@ -127,7 +132,7 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
       </head>
 
-      <body className={`${poppins.className} ${poppins.variable} ${purplePurse.variable} bg-background text-foreground min-h-screen`} suppressHydrationWarning>
+      <body className={`${poppins.className} ${poppins.variable} ${purplePurse.variable} ${teko.variable} ${hind.variable} bg-background text-foreground min-h-screen`} suppressHydrationWarning>
         <Script
           strategy="afterInteractive"
           src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-SRLNL9FQ0G"}`}
@@ -146,7 +151,7 @@ export default function RootLayout({
         {/* <DashboardThemeProvider /> */}
         <ThemeProvider
           defaultTheme="dark"
-          forcedTheme="dark"
+          // forcedTheme="dark"
           attribute="class"
           // defaultTheme="system"
           // enableSystem

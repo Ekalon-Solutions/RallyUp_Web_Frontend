@@ -42,6 +42,30 @@ input[type="number"] {
 
 @layer base {
   :root {
+    /* new final website colors */
+    --ink: 60 21.4% 94.5%;
+    --paper: 240 14% 5%;
+    --lime: 76.4 100% 59%;
+    --lime-text: 240 10% 11%;
+    --on-lime: 240 20% 4.9%;
+    --surface: 0 0% 100%;
+    --surface-2: 60 10% 92%;
+    --subtle: 97.5 7.7% 40.8%;
+    --danger: 0 66.4% 46.7%;
+    --danger-tint: 0 74.2% 93.9%;
+    --warning: 39.1 100% 27.1%;
+    --warning-tint: 42.1 100% 90.8%;
+    --disabled-fill: 60 11.9% 83.5%;
+    --disabled-text: 100 4.8% 48.6%;
+    --scrim: 0 0% 0%;
+    --on-image: 60 21.4% 94.5%;
+    --on-image-muted: 110 14.8% 76.1%;
+    /* these two has changed from muted -> muted-text and from border -> line */
+    --muted-text: 102.9 9.1% 30.2%;
+    --line: 60 7% 81%;
+
+
+    /*  */
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -79,6 +103,29 @@ input[type="number"] {
     --success-foreground: 0 0% 100%;
   }
   .dark {
+    /* new final website colors */
+    --ink: 0 0% 0%;
+    --paper: 60 21.4% 94.5%;
+    --lime: 76.4 100% 59%;
+    --lime-text: 240 17% 91%;
+    --on-lime: 240 20% 4.9%;
+    --surface: 240 12% 10%;
+    --surface-2: 240 11% 15%;
+    --subtle: 112 6.7% 56.3%;
+    --danger: 0 100% 71%;
+    --danger-tint: 342.2 30.3% 17.5%;
+    --warning: 40.1 90.2% 60%;
+    --warning-tint: 43.3 54.5% 12.9%;
+    --disabled-fill: 221.4 25.7% 22.2%;
+    --disabled-text: 112 6.7% 56.3%;
+    --scrim: 0 0% 0%;
+    --on-image: 60 21.4% 94.5%;
+    --on-image-muted: 110 14.8% 76.1%;
+    /* these two has changed from muted -> muted-text and from border -> line */
+    --muted-text: 240 8% 74%;
+    --line: 240 9% 25%;
+    /*  */
+
     --wingman-primary-text: 15 7% 89%;
     --wingman-secondary-text: 198 17% 77%;
     --wingman-light-accent-text: 191 100% 13%;
@@ -121,37 +168,6 @@ input[type="number"] {
     --sidebar-ring: 217.2 91.2% 59.8%;
     --success: 142 65% 42%;
     --success-foreground: 0 0% 100%;
-  }
-
-  /* by aryan */
-  /* Below 768px: mobile design (390px Figma) */
-  /* html {
-    font-size: min(calc(100vw / 390 * 16), 17px);
-  } */
-
-  /* 1. Below 390px: Scales down proportionally with the screen */
-  html {
-    font-size: calc(100vw / 390 * 16);
-  }
-
-  /* 2. From 390px to 767px: Scales smoothly from 16px to exactly 18px */
-  @media (min-width: 390px) {
-    html {
-      font-size: calc(16px + 2 * (100vw - 390px) / 378);
-    }
-  }
-  /* @media (min-width: 390px) {
-    html {
-      font-size: 16px;
-    }
-  } */
-
-  /* 768px and above: desktop design (1280px Figma) */
-  @media (min-width: 768px) {
-    html {
-      font-size: clamp(16px, calc(100vw / 1280 * 16), 20px);
-      /* below 1120px fixed size.  */
-    }
   }
 }
 

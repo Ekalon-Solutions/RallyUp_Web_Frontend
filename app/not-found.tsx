@@ -1,76 +1,52 @@
-import type React from "react"
+import React from "react"
 import Image from "next/image"
-import type { Metadata } from "next"
-import { SiteNavbar } from "@/components/site-navbar"
-import { SiteFooter } from "@/components/site-footer"
-import Button from "@/components/ui/button"
-
-export const metadata: Metadata = {
-  title: "Page Not Found | Wingman Pro",
-  description: "The page you're looking for was tackled out of bounds.",
-}
+import Link from "next/link"
+import { SiteNavbar } from "@/components/site-navbar" // check path
+import { SiteFooter } from "@/components/site-footer" // check path
 
 export default function NotFound(): React.JSX.Element {
   return (
-    <main className="min-h-screen overflow-x-clip bg-wingman-light-surface-text text-white">
+    <div className="flex min-h-screen flex-col bg-ink font-body text-muted-text">
       <SiteNavbar />
 
-      <section className="relative flex flex-col mobile:min-h-[49rem]">
-        {/* Image + 404 heading */}
-        <div className="relative h-[33.5rem] w-full overflow-hidden mobile:absolute mobile:inset-0 mobile:h-auto">
-          {/* Mobile image */}
-          <Image
-            src="/new-wingman/images/404-page-2.jpg"
-            alt="Football pitch on a coastal island"
-            fill
-            sizes="100vw"
-            className="object-cover object-bottom mobile:hidden"
-          />
+      <main className="relative flex w-full flex-1 flex-col items-center overflow-hidden bg-black">
+        {/* Background photo (replace with your asset path) */}
+        <Image
+          src="/new-wingman/images/404-page-2.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-bottom"
+        />
 
-          {/* Desktop image */}
-          <Image
-            src="/new-wingman/images/404-page-1.png"
-            alt="Football pitch on a coastal island"
-            fill
-            priority
-            sizes="100vw"
-            className="hidden object-cover object-bottom mobile:block"
-          />
+        {/* Dark overlay: heavier at the top so the text stays readable */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/70 via-black/30 to-black/20" />
 
-          {/* Heading block: full width on mobile & desktop, no curve */}
-          <div className="relative z-10 w-full mobile:mx-auto mobile:max-w-[80rem]">
-            <div className="relative flex w-full flex-col items-center gap-[1rem] rounded-none border border-[#FFFFFF1F] bg-[#E5E2E11A] px-[1.75rem] py-[2.5rem] text-center backdrop-blur-[1.25rem] mobile:min-h-[19.875rem] mobile:justify-center mobile:gap-[1.25rem] mobile:rounded-none mobile:border-[#FFFFFF1F] mobile:bg-[#1212121A] mobile:px-[4.5rem] mobile:py-[3.5rem] mobile:backdrop-blur-[1.25rem]">
-              <h1 className="bg-[linear-gradient(90deg,#00D4FF_0%,#9D05FF_100%)] bg-clip-text font-sf text-[4.5rem] font-[1000] leading-[1] tracking-[-0.125rem] text-transparent drop-shadow-[0_0_1.25rem_#00D4FF4D] mobile:text-[10rem] mobile:font-[1000] mobile:leading-[1] mobile:tracking-[-0.1875rem]">
-                404
-              </h1>
+        <section className="relative z-10 flex w-full max-w-[60rem] flex-col items-center px-5 pb-28 pt-14 text-center md:px-8 md:pb-36 md:pt-16 lg:pb-44 lg:pt-20">
+          <h1 className="font-display text-[7.5rem] font-bold uppercase leading-[1.05] tracking-[0.01em] text-on-image md:text-[11rem] lg:text-[13rem]">
+            404
+          </h1>
 
-              <p className="mx-auto w-full font-sf-compact text-[1.75rem] font-[1000] leading-[1] tracking-[0] text-[#00000099] mobile:max-w-none mobile:text-[2.25rem] mobile:font-[1000] mobile:leading-[1] mobile:tracking-[0] mobile:text-wingman-primary-text">
-                Offside! You&apos;ve drifted off the pitch.
-              </p>
-            </div>
-          </div>
-        </div>
+          <h2 className="mt-6 max-w-[20rem] font-display text-[2.125rem] font-bold uppercase leading-[1.1] tracking-[0.01em] text-on-image md:mt-16 md:max-w-[42rem] md:text-[2.625rem] lg:mt-10 lg:max-w-[36rem]">
+            Offside! You&apos;ve drifted off the pitch.
+          </h2>
 
-        {/* Message + button */}
-        <div className="relative z-10 -mt-2 flex w-full flex-col items-center gap-[1rem] rounded-[1.5rem] border border-[#FFFFFF1F] bg-[#E5E2E11A] px-[1.75rem] py-[2.5rem] text-center backdrop-blur-[1.25rem] mobile:absolute mobile:inset-x-0 mobile:bottom-0 mobile:mx-auto mobile:mt-0 mobile:min-h-[8.375rem] mobile:w-full mobile:max-w-[80rem] mobile:justify-center mobile:gap-[0.75rem] mobile:rounded-none mobile:border mobile:border-[#FFFFFF1F] mobile:bg-[#1212121A] mobile:px-[4.5rem] mobile:py-[1.25rem] mobile:backdrop-blur-[1.25rem]">
-          <p className="w-full font-sf-compact text-[0.9375rem] font-[1000] leading-[1] tracking-[0] text-wingman-cyan mobile:max-w-none mobile:text-[1.5rem] mobile:font-[1000] mobile:leading-[1] mobile:tracking-[0] mobile:text-wingman-cyan">
-            The page you&apos;re looking for was tackled out of bounds. Let&apos;s get you back in the game.
+          <p className="mt-5 max-w-[21rem] font-body text-base font-normal leading-normal tracking-normal text-on-image md:mt-6 md:max-w-none">
+            The page you&apos;re looking for was tackled out of bounds. Let&apos;s get you back in
+            the game.
           </p>
 
-          <Button
-            variant="primary"
-            href="/"
-            className="
-              h-[3.25rem] w-[13.875rem] mobile:w-[13.5rem]
-              mobile:!font-sf-compact mobile:!text-[1rem] mobile:!leading-[1.5rem] mobile:!text-wingman-emphasis-text
-            "
+          <Link
+            href="/discovery"
+            className="mt-8 inline-flex min-h-12 items-center justify-center border-[3px] border-lime bg-lime px-8 font-display text-[1.3125rem] font-bold uppercase leading-none tracking-[0.01em] text-on-lime transition-opacity hover:opacity-90 md:mt-10"
           >
             Back to Discovery
-          </Button>
-        </div>
-      </section>
+          </Link>
+        </section>
+      </main>
 
       <SiteFooter />
-    </main>
+    </div>
   )
 }
