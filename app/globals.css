@@ -116,6 +116,50 @@ input[type='number'] {
   }
 }
 
+/* OTO Approvals (System Owner). Also set on its dialogs and menus, which render outside the page. */
+.oto-theme {
+  --card: 0 0% 100%;
+  --popover: 0 0% 100%;
+  --primary: 0 0% 3.9%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 46.7 22% 92%; /* #EFEDE6 */
+  --muted-foreground: 0 0% 32.2%; /* #525252 */
+  --accent: 46.7 22% 92%;
+  --input: 46.4 9% 47.8%; /* #85806F */
+  --destructive: 0 73.7% 41.8%; /* #B91C1C */
+  --destructive-foreground: 0 0% 100%;
+  --oto-tag: 45 20.7% 88.6%; /* #E8E5DC */
+  --oto-border-strong: 42.4 13.6% 75.5%; /* #C9C4B8 */
+  --oto-warning: 22.7 82.5% 31.4%; /* #92400E */
+  --oto-warning-bg: 26 90.5% 37.1% / 0.12;
+  --oto-error: 0 73.7% 41.8%;
+  --oto-error-bg: 0 73.7% 41.8% / 0.1;
+  --oto-success: 142.8 64.2% 24.1%; /* #166534 */
+  --oto-success-bg: 142.4 71.8% 29.2% / 0.12;
+  font-family: var(--font-hind), sans-serif;
+}
+.dark .oto-theme,
+.dark.oto-theme {
+  --foreground: 0 0% 100%;
+  --card: 0 0% 6.7%; /* #111111 */
+  --popover: 0 0% 6.7%;
+  --primary: 0 0% 100%;
+  --primary-foreground: 0 0% 3.9%;
+  --muted: 0 0% 9%;
+  --muted-foreground: 0 0% 63.1%; /* #A1A1A1 */
+  --accent: 0 0% 9%;
+  --input: 0 0% 47.8%; /* #7A7A7A */
+  --destructive: 9.8 67.9% 47.6%; /* #CC4227 */
+  --oto-tag: 0 0% 9%;
+  --oto-border-strong: 0 0% 22.7%; /* #3A3A3A */
+  --oto-warning: 36.1 87.6% 59%; /* #F2A93B */
+  --oto-warning-bg: 36.1 87.6% 59% / 0.2;
+  --oto-error: 11.9 90.3% 59.6%; /* #F5603B */
+  --oto-error-bg: 12.6 88.5% 55.7% / 0.2;
+  --oto-success: 137.5 72.2% 59%; /* #4BE277 */
+  --oto-success-bg: 137.5 72.2% 59% / 0.2;
+}
+
 html.public-page,
 html.public-page.dark,
 .public-theme {

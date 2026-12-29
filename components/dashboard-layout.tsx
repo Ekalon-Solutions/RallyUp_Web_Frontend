@@ -77,7 +77,7 @@ import { getModuleAccess } from "@/lib/adminPermissions"
 import { ClubFeaturesProvider } from "@/contexts/club-features-context"
 import { useFcmRegistration } from "@/hooks/useFcmRegistration"
 import { ChevronDown, ChevronRight } from "lucide-react"
-import { MessageSquare, BadgePercent } from "lucide-react"
+import { MessageSquare, BadgePercent, ClipboardCheck } from "lucide-react"
 
 const ROLE_LABELS: Record<string, string> = {
   member: 'Member',
@@ -164,8 +164,11 @@ const adminNavigation = [
   { name: "Admin Settings", href: "/dashboard/admin-settings", icon: Settings },
 ]
 
+const OTO_HREF = "/dashboard/oto-approvals"
+
 const systemOwnerNavigation = [
   { name: "Club Management", href: "/dashboard/club-management", icon: Building },
+  { name: "OTO Approvals", href: OTO_HREF, icon: ClipboardCheck },
   { name: "Service Matrix", href: "/dashboard/feature-matrix", icon: Grid3X3 },
   { name: "Reporting & Analytics", href: "/dashboard/reports", icon: FileBarChart },
   { name: "Audit Logs", href: "/dashboard/admin-audit", icon: Shield },
@@ -289,7 +292,7 @@ function DashboardSidebar({
   const activeRowClass = (href: string) =>
     cn(
       "flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200 group relative w-full text-left",
-      (href === FORUM_HREF ? pathname.startsWith(href) : pathname === href)
+      (href === FORUM_HREF || href === OTO_HREF ? pathname.startsWith(href) : pathname === href)
         ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-[1.02]"
         : "text-muted-foreground hover:text-foreground hover:bg-muted/80 hover:translate-x-1",
     )
@@ -317,7 +320,7 @@ function DashboardSidebar({
         {/* ── Active / enabled nav items ─────────────────────── */}
         {navigation.map((item) => {
           const forumOpen = item.href === FORUM_HREF && pathname.startsWith(FORUM_HREF)
-          const rowActive = item.href === FORUM_HREF ? forumOpen : pathname === item.href
+          const rowActive = item.href === FORUM_HREF ? forumOpen : pathname === item.href || (item.href === OTO_HREF && pathname.startsWith(OTO_HREF))
           return (
           <Fragment key={item.name}>
           <Link
