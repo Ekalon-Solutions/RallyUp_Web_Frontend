@@ -231,6 +231,7 @@ function paginateEntries<T>(items: T[], page: number, limit: number): { slice: T
 
 const ACTION_LABELS: Record<string, string> = {
   PROMOTE_TO_ADMIN:                  "Promote to Admin",
+  OTO_DECISION:                      "One-Time Organizer Decision",
   DEMOTE_ADMIN:                      "Demote Admin",
   PERMISSION_CHANGE:                 "Permission Change",
   ADMIN_ACTIVATED:                   "Admin Activated",

@@ -1,16 +1,15 @@
 "use client"
 
 import type React from "react"
-import { useFormContext, type FieldPath } from "react-hook-form"
+import { useFormContext } from "react-hook-form"
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import type { OtoFormValues } from "./oto-form-schema"
 import { otoTheme } from "./oto-ui"
 
 interface FieldProps {
-  name: FieldPath<OtoFormValues>
+  name: string
   label: string
   hint?: React.ReactNode
   disabled?: boolean
@@ -18,7 +17,7 @@ interface FieldProps {
 }
 
 export function TextField({ name, label, hint, className, rows, ...input }: FieldProps & Omit<React.ComponentProps<"input">, "name"> & { rows?: number }) {
-  const { control } = useFormContext<OtoFormValues>()
+  const { control } = useFormContext()
   return (
     <FormField
       control={control}
@@ -30,9 +29,9 @@ export function TextField({ name, label, hint, className, rows, ...input }: Fiel
             <FormLabel>{label}</FormLabel>
             <FormControl>
               {rows ? (
-                <Textarea {...field} value={value} rows={rows} disabled={input.disabled} placeholder={input.placeholder} className="bg-card" />
+                <Textarea {...field} value={value} rows={rows} disabled={input.disabled} placeholder={input.placeholder} className="bg-background" />
               ) : (
-                <Input {...input} {...field} value={value} disabled={input.disabled} className="bg-card" />
+                <Input {...input} {...field} value={value} disabled={input.disabled} className="bg-background" />
               )}
             </FormControl>
             {hint && <FormDescription className="text-xs">{hint}</FormDescription>}
@@ -48,7 +47,7 @@ export interface OptionGroup { label?: string; options: { value: string; label: 
 export const plainOptions = (values: string[]): OptionGroup[] => [{ options: values.map((value) => ({ value, label: value })) }]
 
 export function SelectField({ name, label, hint, disabled, className, placeholder, groups }: FieldProps & { placeholder?: string; groups: OptionGroup[] }) {
-  const { control } = useFormContext<OtoFormValues>()
+  const { control } = useFormContext()
   return (
     <FormField
       control={control}
@@ -58,7 +57,7 @@ export function SelectField({ name, label, hint, disabled, className, placeholde
           <FormLabel>{label}</FormLabel>
           <Select value={String(field.value ?? "")} onValueChange={field.onChange} disabled={disabled}>
             <FormControl>
-              <SelectTrigger ref={field.ref} onBlur={field.onBlur} className="bg-card"><SelectValue placeholder={placeholder} /></SelectTrigger>
+              <SelectTrigger ref={field.ref} onBlur={field.onBlur} className="bg-background"><SelectValue placeholder={placeholder} /></SelectTrigger>
             </FormControl>
             <SelectContent className={otoTheme}>
               {groups.map((group, i) => (

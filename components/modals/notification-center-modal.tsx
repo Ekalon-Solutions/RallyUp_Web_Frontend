@@ -20,7 +20,7 @@ type NotificationsResponse = {
   pagination: { page: number; limit: number; total: number; pages: number }
 }
 
-export function NotificationCenterModal() {
+export function NotificationCenterModal({ className, icon }: { className?: string; icon?: React.ReactNode } = {}) {
   const router = useRouter()
   const { activeClubId } = useAuth()
   const [open, setOpen] = useState(false)
@@ -139,10 +139,10 @@ export function NotificationCenterModal() {
       <SheetTrigger asChild>
         <button
           type="button"
-          className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 bg-background hover:bg-muted/40 transition-colors"
+          className={cn("relative inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 bg-background hover:bg-muted/40 transition-colors", className)}
           aria-label="Open notifications"
         >
-          <Bell className="h-5 w-5" />
+          {icon ?? <Bell className="h-5 w-5" />}
           {unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-extrabold flex items-center justify-center">
               {unreadCount > 99 ? "99+" : unreadCount}

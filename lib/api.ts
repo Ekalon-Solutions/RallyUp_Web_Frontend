@@ -880,13 +880,19 @@ export interface PlatformFeeWaiver {
   createdAt: string;
 }
 
-export type OtoStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended';
+export type OtoStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended' | 'cancel_requested' | 'cancelled';
+export type OtoOrganizerStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended';
 export type OtoFlag = 'report' | 'bank' | 'edit';
-export type OtoTrustStatus = 'new' | 'trusted' | 'revoked';
+export type OtoIdentityDocument = 'government_id' | 'passport';
 
-/** One-time organizer application, as listed in the System Owner's queue. */
-export interface OtoApplicationRow {
+export interface OtoHistoryEntry { action: string; at: string; attempt: number; byName?: string; reason?: string; note?: string; check?: string }
+export interface OtoReport { reason: string; details?: string; at: string; eventTitle?: string }
+
+/** A one-time organizer's event, as listed under Event approvals. */
+export interface OtoEventRow {
   _id: string;
+  /** Sent back with a decision, so a change made mid-review is never decided unseen. */
+  version: string;
   status: OtoStatus;
   attempt: number;
   maxAttempts: number;
@@ -894,98 +900,162 @@ export interface OtoApplicationRow {
   flags: OtoFlag[];
   reportCount: number;
   scheduleNote?: string;
-  /** Price before an unreviewed edit, e.g. "INR 600.00". */
-  previousPrice?: string;
-  organizer: { _id: string; name: string; country: string; trustStatus: OtoTrustStatus };
+  rejections: number;
+  organizer: {
+    _id: string;
+    name: string;
+    city?: string;
+    country: string;
+    status: OtoOrganizerStatus;
+    trusted: boolean;
+    feePercent?: number;
+    detailsUnverified: boolean;
+  };
   event: {
     title: string;
     category: string;
     listingType: ListingType;
     startTime: string;
+    endTime?: string;
     ticketPrice: number;
     currency: string;
+    ticketsSold: number;
+    salesPaused: boolean;
+    refunded: boolean;
   };
 }
+export interface OtoEventList { events: OtoEventRow[]; averageReviewMs: number | null }
 
-export interface OtoReviewList {
-  queue: OtoApplicationRow[];
-  approved: OtoApplicationRow[];
-  stats: { approvedThisMonth: number; approvedLastMonth: number; averageReviewMs: number | null };
+export interface OtoPayoutSummary {
+  country: string;
+  accountHolder: string;
+  bankName?: string;
+  accountLast4: string;
+  routingLabel: string;
+  routingCode: string;
+  verified: boolean;
+  changed: boolean;
 }
 
-export interface OtoReview extends Omit<OtoApplicationRow, 'organizer' | 'event'> {
-  /** Sent back with an approval, so a change made mid-review is never approved unseen. */
-  version: string;
+export interface OtoEventDetail extends Omit<OtoEventRow, 'organizer' | 'event'> {
   submittedAt: string;
+  cancelReason?: string;
   changes: { field: string; approved: string; now: string }[];
-  reports: { reason: string; details?: string; at: string }[];
-  history: { action: string; at: string; attempt: number; byName?: string; reason?: string; note?: string }[];
-  rejections: number;
-  platformFeePercent: number;
-  refundsPending: boolean;
-  event: OtoApplicationRow['event'] & {
+  reports: OtoReport[];
+  history: OtoHistoryEntry[];
+  platformFeePercent: number | null;
+  sales: {
+    buyers: number;
+    collected: number;
+    platformFee: number;
+    refunded: { tickets: number; amount: number };
+    refunding: { tickets: number; amount: number };
+  };
+  event: OtoEventRow['event'] & {
     description: string;
     venue: string;
-    endTime?: string;
-    bookingEndTime?: string;
     maxAttendees?: number;
     image?: string;
     feeHandlingType: 'pass_to_buyer' | 'absorb';
     isRefundAllowed: boolean;
     refundCutoffHours: number;
-    ticketsSold: number;
-    salesPaused: boolean;
   };
-  organizer: OtoApplicationRow['organizer'] & {
-    email?: string;
-    phone?: string;
-    avatar?: string;
-    joinedAt?: string;
+  organizer: OtoEventRow['organizer'] & {
     clubOrTeam?: string;
-    identityDocument: 'government_id' | 'passport';
-    identityVerified: boolean;
-    trustedSince?: string;
-    eventAccess: string[];
-    payout: {
-      country: string;
-      accountHolder: string;
-      bankName?: string;
-      accountNumber: string;
-      routingLabel: string;
-      routingCode: string;
-      verified: boolean;
-    };
+    approvedAt?: string;
+    identityDocument: OtoIdentityDocument;
+    payout: OtoPayoutSummary;
     eventsPublished: number;
-    ticketsSold: number;
     reports: number;
   };
 }
 
-/** `emailSent` is null when no email was asked for. */
-export interface OtoDecisionResult {
+/** A one-time organizer, as listed under Profiles. */
+export interface OtoOrganizerRow {
+  _id: string;
+  version: string;
+  status: OtoOrganizerStatus;
+  trusted: boolean;
+  attempt: number;
+  maxAttempts: number;
+  waitingSince: string;
+  updatedAt: string;
+  approvedAt?: string;
+  reportCount: number;
+  name: string;
+  city?: string;
+  country: string;
+  clubOrTeam?: string;
+  wantsToRun: string[];
+  feePercent: number | null;
+}
+export interface OtoOrganizerDetail extends OtoOrganizerRow {
+  email?: string;
+  phone?: string;
+  firstEventIdea?: string;
+  links: string[];
+  identityDocument: OtoIdentityDocument;
+  identityVerified: boolean;
+  payout: OtoPayoutSummary;
+  decidedAt?: string;
+  reports: OtoReport[];
+  history: OtoHistoryEntry[];
+  events: {
+    _id: string;
+    status: OtoStatus;
+    title: string;
+    startTime: string;
+    endTime?: string;
+    ticketsSold: number;
+    salesPaused: boolean;
+    refunded: boolean;
+  }[];
+  totals: { events: number; ticketsSold: number };
+}
+
+export type OtoEventDecision = 'approve' | 'reject' | 'unpublish' | 'confirm-cancellation' | 'keep-live' | 'resume-sales' | 'refund';
+export type OtoOrganizerDecision =
+  | 'approve' | 'dismiss-reports' | 'reject' | 'suspend' | 'reinstate' | 'trust' | 'fee' | 'move-to-pending';
+export interface OtoRefundResult { processed: number; failed: number | null; error?: string }
+/** `emailSent` is null when no email belongs to the decision. */
+export interface OtoDecisionResult extends Partial<OtoRefundResult> {
   emailSent?: boolean | null;
   closed?: boolean;
   refunds?: OtoRefundResult;
+  /** Titles of live events that could not be taken down. */
+  failedEvents?: string[];
 }
-export interface OtoRefundResult { processed: number; failed: number | null; error?: string }
 
-/** The signed-in organizer's own details. The full account number never leaves the API. */
+/** The signed-in organizer's own profile. The full account number never leaves the API. */
 export interface OtoOrganizer {
+  status: OtoOrganizerStatus;
+  attempt: number;
+  maxAttempts: number;
+  waitingSince: string;
+  feePercent?: number;
+  city?: string;
   country: string;
   clubOrTeam?: string;
-  identityDocument: 'government_id' | 'passport';
+  wantsToRun: string[];
+  firstEventIdea?: string;
+  links: string[];
+  identityDocument: OtoIdentityDocument;
   identityVerifiedAt?: string;
   payoutVerifiedAt?: string;
-  trustStatus: OtoTrustStatus;
-  eventAccess: string[];
-  payout: {
-    country: string;
-    accountHolder: string;
-    bankName?: string;
-    accountLast4: string;
-    routingLabel: string;
-    routingCode: string;
-  };
+  trustStatus: 'new' | 'trusted' | 'revoked';
+  payout: Omit<OtoPayoutSummary, 'verified' | 'changed'>;
+  history: Omit<OtoHistoryEntry, 'byName' | 'check'>[];
+}
+
+export interface OtoOrganizerInput {
+  city: string;
+  country: string;
+  clubOrTeam: string;
+  wantsToRun: string[];
+  firstEventIdea: string;
+  links: string[];
+  identityDocument: OtoIdentityDocument;
+  payout: Pick<OtoPayoutSummary, 'country' | 'accountHolder' | 'bankName' | 'routingLabel' | 'routingCode'> & { accountNumber: string };
 }
 
 export interface OtoMyApplication {
@@ -996,7 +1066,7 @@ export interface OtoMyApplication {
   waitingSince: string;
   flags: OtoFlag[];
   scheduleNote?: string;
-  history: { action: string; at: string; attempt: number; reason?: string; note?: string }[];
+  history: Omit<OtoHistoryEntry, 'byName' | 'check'>[];
   event: {
     title: string;
     category: string;
@@ -1033,10 +1103,6 @@ export interface OtoApplicationInput {
     feeHandlingType: 'pass_to_buyer' | 'absorb';
     /** From uploadOtoImage. Leave out to keep the current cover, null to remove it. */
     eventImageKey?: string | null;
-  };
-  /** Leave out to keep the details on file. */
-  organizer?: Pick<OtoOrganizer, 'country' | 'clubOrTeam' | 'identityDocument'> & {
-    payout: Omit<OtoOrganizer['payout'], 'accountLast4'> & { accountNumber: string };
   };
 }
 
@@ -3149,32 +3215,42 @@ class ApiClient {
     return { ...res, data: res.success ? res.data?.data : undefined }
   }
 
-  async getOtoApplications(): Promise<ApiResponse<OtoReviewList>> {
+  async getOtoEvents(): Promise<ApiResponse<OtoEventList>> {
     return this.oto(this.get('/system-owner/oto-applications'))
   }
 
-  async getOtoApplication(id: string): Promise<ApiResponse<OtoReview>> {
+  async getOtoEvent(id: string): Promise<ApiResponse<OtoEventDetail>> {
     return this.oto(this.get(`/system-owner/oto-applications/${id}`))
   }
 
-  async approveOtoApplication(id: string, payload: { version: string; overviewReviewed: boolean; applicantVerified: boolean }): Promise<ApiResponse<OtoDecisionResult>> {
-    return this.oto(this.post(`/system-owner/oto-applications/${id}/approve`, payload))
+  async decideOtoEvent(id: string, decision: OtoEventDecision, payload: object = {}): Promise<ApiResponse<OtoDecisionResult>> {
+    return this.oto(this.post(`/system-owner/oto-applications/${id}/${decision}`, payload))
   }
 
-  async rejectOtoApplication(id: string, payload: { reason: string; note?: string; notify: boolean }): Promise<ApiResponse<OtoDecisionResult>> {
-    return this.oto(this.post(`/system-owner/oto-applications/${id}/reject`, payload))
+  /** What waits for a decision, for the sidebar. */
+  async getOtoWaiting(): Promise<ApiResponse<{ events: number; organizers: number }>> {
+    return this.oto(this.get('/system-owner/oto-applications/waiting'))
   }
 
-  async unpublishOtoApplication(id: string, payload: { reason: string; note?: string; revokeTrust: boolean }): Promise<ApiResponse<OtoDecisionResult>> {
-    return this.oto(this.post(`/system-owner/oto-applications/${id}/unpublish`, payload))
+  async getOtoOrganizers(): Promise<ApiResponse<OtoOrganizerRow[]>> {
+    return this.oto(this.get('/system-owner/oto-organizers'))
   }
 
-  async retryOtoRefunds(id: string): Promise<ApiResponse<OtoRefundResult>> {
-    return this.oto(this.post(`/system-owner/oto-applications/${id}/refund`))
+  async getOtoOrganizer(id: string): Promise<ApiResponse<OtoOrganizerDetail>> {
+    return this.oto(this.get(`/system-owner/oto-organizers/${id}`))
   }
 
-  async revokeOtoTrust(id: string): Promise<ApiResponse<OtoDecisionResult>> {
-    return this.oto(this.post(`/system-owner/oto-applications/${id}/revoke-trust`))
+  async decideOtoOrganizer(id: string, decision: OtoOrganizerDecision, payload: object): Promise<ApiResponse<OtoDecisionResult>> {
+    return this.oto(this.post(`/system-owner/oto-organizers/${id}/${decision}`, payload))
+  }
+
+  /** Asks to become an organizer, asks again after a rejection, or changes the saved details. */
+  async saveOtoOrganizer(payload: OtoOrganizerInput): Promise<ApiResponse<unknown>> {
+    return this.oto(this.put('/oto/organizer', payload))
+  }
+
+  async requestOtoCancellation(id: string, reason: string): Promise<ApiResponse<OtoReceipt>> {
+    return this.oto(this.post(`/oto/applications/${id}/cancel`, { reason }))
   }
 
   async getMyOtoApplications(): Promise<ApiResponse<OtoMine>> {
@@ -3185,7 +3261,7 @@ class ApiClient {
     return this.oto(this.post('/oto/applications', payload))
   }
 
-  /** Resubmits a rejected application, or edits a live event (which pauses its sales). */
+  /** Resubmits a rejected event, or edits a live one (which pauses its sales). */
   async updateOtoApplication(id: string, payload: OtoApplicationInput): Promise<ApiResponse<OtoReceipt>> {
     return this.oto(this.put(`/oto/applications/${id}`, payload))
   }

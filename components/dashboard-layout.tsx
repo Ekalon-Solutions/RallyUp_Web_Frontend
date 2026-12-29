@@ -74,8 +74,10 @@ import { ClubFeaturesProvider } from "@/contexts/club-features-context"
 import { useFcmRegistration } from "@/hooks/useFcmRegistration"
 import { ChevronDown, ChevronRight } from "lucide-react"
 import { MessageSquare, BadgePercent } from "lucide-react"
-import { navIcon } from "@/components/nav-icon"
-import { displayFont, otoTheme } from "@/components/oto/oto-ui"
+import { Icon } from "@/components/nav-icon"
+import { displayFont } from "@/components/oto/oto-ui"
+import { OwnerHeader } from "@/components/owner/owner-header"
+import { OwnerNav } from "@/components/owner/owner-nav"
 
 const ROLE_LABELS: Record<string, string> = {
   member: 'Member',
@@ -85,13 +87,13 @@ const ROLE_LABELS: Record<string, string> = {
   vendor: 'Vendor / Crew',
 }
 
-const GearIcon = navIcon("gear")
+const CrownIcon = ({ className }: { className?: string }) => <Icon name="crown" className={className} />
 
 const ROLE_ICONS: Record<string, React.ElementType> = {
   member: User,
   admin: Shield,
   super_admin: ShieldCheck,
-  system_owner: navIcon("crown"),
+  system_owner: CrownIcon,
   vendor: ScanLine,
 }
 
@@ -164,29 +166,9 @@ const adminNavigation = [
   { name: "Admin Settings", href: "/dashboard/admin-settings", icon: Settings },
 ]
 
-const OTO_HREF = "/dashboard/oto-approvals"
 const HOST_HREF = "/dashboard/user/host-events"
-/** Items that stay highlighted on their sub-pages. */
-const PREFIX_HREFS = [OTO_HREF, HOST_HREF]
-
-// Consecutive items with the same `group` share one collapsible heading.
-const systemOwnerNavigation = [
-  { name: "Club Management", href: "/dashboard/club-management", icon: navIcon("club"), group: "Account Management" },
-  { name: "OTO Approvals", href: OTO_HREF, icon: navIcon("logistics"), group: "Account Management" },
-  { name: "Service Matrix", href: "/dashboard/feature-matrix", icon: navIcon("matrix"), group: "Account Management" },
-  { name: "Sports", href: "/dashboard/sports", icon: navIcon("sports"), group: "Account Management" },
-  { name: "Audit Logs", href: "/dashboard/admin-audit", icon: navIcon("audit"), group: "Account Management" },
-  { name: "Reporting & Analytics", href: "/dashboard/reports", icon: navIcon("reports") },
-  { name: "WhatsApp / AiSensy", href: "/dashboard/whatsapp-config", icon: navIcon("wa"), group: "WhatsApp" },
-  { name: "WhatsApp Opt-In Log", href: "/dashboard/whatsapp-marketing-logs", icon: navIcon("wa"), group: "WhatsApp" },
-  { name: "WhatsApp Billing", href: "/dashboard/whatsapp-billing", icon: navIcon("billing"), group: "WhatsApp" },
-  { name: "WhatsApp Safety Log", href: "/dashboard/whatsapp-safety", icon: navIcon("safety"), group: "WhatsApp" },
-  { name: "Billing Auditor", href: "/dashboard/billing-auditor", icon: navIcon("billing"), group: "Billing & Store" },
-  { name: "Fee Waiver Codes", href: "/dashboard/fee-waivers", icon: BadgePercent, group: "Billing & Store" },
-  { name: "Logistics", href: "/dashboard/logistics", icon: navIcon("logistics"), group: "Billing & Store" },
-  { name: "Settings", href: "/dashboard/settings", icon: navIcon("settings") },
-  { name: "Help", href: "/dashboard/help", icon: navIcon("help") },
-]
+/** The System Owner's organizer pages lay out their own edges, for a footer across the full width. */
+const ORGANIZERS_HREF = "/dashboard/organizers/"
 
 const superAdminNavigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -260,7 +242,7 @@ interface DashboardLayoutProps {
 // re-fetching roles/settings/features) on every client-side navigation.
 const DashboardChromeContext = createContext(false)
 
-type NavItem = { name: string; href: string; icon: React.ElementType; group?: string }
+type NavItem = { name: string; href: string; icon: React.ElementType }
 
 interface DashboardSidebarProps {
   mobile?: boolean
@@ -296,16 +278,6 @@ function DashboardSidebar({
   const [addOnsOpen, setAddOnsOpen] = useState(false)
 
   const role = getEffectiveRole(user, activeClubId)
-  // Club roles keep their club's own colours and font; the System Owner uses the platform's.
-  const isOwner = role === 'system_owner'
-
-  const sections: { group?: string; items: NavItem[] }[] = []
-  for (const item of navigation) {
-    const last = sections[sections.length - 1]
-    if (last && last.group === item.group) last.items.push(item)
-    else sections.push({ group: item.group, items: [item] })
-  }
-
   const RoleIcon = getRoleIcon(role)
   const roleRowClass = "flex w-full items-center gap-2.5 rounded-[10px] px-3.5 py-2.5 text-left"
   const roleRow = (
@@ -319,17 +291,16 @@ function DashboardSidebar({
   )
 
   const renderItem = (item: NavItem) => {
-    const active = item.href === FORUM_HREF || PREFIX_HREFS.includes(item.href) ? pathname.startsWith(item.href) : pathname === item.href
+    const active = item.href === FORUM_HREF || item.href === HOST_HREF ? pathname.startsWith(item.href) : pathname === item.href
     return (
       <Fragment key={item.name}>
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "flex h-11 w-full shrink-0 items-center gap-3 rounded-lg pr-3.5 text-sm font-semibold leading-5 transition-colors lg:h-[38px]",
-            item.group ? "pl-[30px]" : "pl-3.5",
+            "flex h-11 w-full shrink-0 items-center gap-3 rounded-lg px-3.5 text-sm font-semibold leading-5 transition-colors lg:h-[38px]",
             active
-              ? cn("bg-primary", isOwner ? "text-background" : "text-primary-foreground")
+              ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
           onClick={() => mobile && onCloseMobile?.()}
@@ -355,7 +326,7 @@ function DashboardSidebar({
   }
 
   return (
-    <div className={cn("flex flex-col h-full min-h-0 w-full max-w-full bg-background", isOwner && otoTheme)}>
+    <div className="flex flex-col h-full min-h-0 w-full max-w-full bg-background">
       <Link href="/" className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 transition-opacity hover:opacity-90 sm:h-16 lg:h-[50px]">
         <div className="relative size-[34px] shrink-0 overflow-hidden rounded-full bg-white">
           <Image
@@ -373,15 +344,7 @@ function DashboardSidebar({
       </Link>
 
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-y-contain px-[19px] py-[21px] custom-scrollbar">
-        {sections.map(({ group, items }) => group ? (
-          <details key={group} open className="group/nav shrink-0">
-            <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3.5 pb-1 pt-3 text-xs font-semibold leading-4 text-muted-foreground/85 hover:text-foreground [&::-webkit-details-marker]:hidden">
-              {group}
-              <ChevronDown aria-hidden strokeWidth={2.4} className="size-4 -rotate-90 transition-transform group-open/nav:rotate-0" />
-            </summary>
-            <div className="mt-0.5 flex flex-col gap-0.5">{items.map(renderItem)}</div>
-          </details>
-        ) : items.map(renderItem))}
+        {navigation.map(renderItem)}
 
         {/* ── Available Add-ons ──────────────────────────────── */}
         {addOnNavigation.length > 0 && (
@@ -518,7 +481,6 @@ function DashboardSidebar({
               </div>
             )
           })()}
-          {isOwner && availableRoles.length === 0 && <div className={roleRowClass}>{roleRow}</div>}
           {availableRoles.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -569,7 +531,7 @@ function DashboardSidebar({
                   <span className="block truncate">{user?.name || 'User Account'}</span>
                   <span className="mt-px block truncate uppercase text-muted-foreground">{formatRoleLabel(role)}</span>
                 </span>
-                <GearIcon className="text-gray-500" />
+                <Icon name="gear" className="text-gray-500" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64 p-2 rounded-2xl shadow-2xl border-2">
@@ -753,6 +715,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
   const isAdminRole = user?.role === 'admin' || user?.role === 'super_admin'
   const isVendorRole = isVendor || user?.role === 'vendor'
   const isAuthenticated = Boolean(user)
+  const isOwner = getEffectiveRole(user, clubId) === 'system_owner'
 
   // Members also need the resolved feature flags so feature-gated nav items
   // (e.g. Wingman Predictor) are hidden when disabled for the club.
@@ -922,9 +885,6 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
 
     let nav = []
     switch (effectiveRole) {
-      case 'system_owner':
-        nav = systemOwnerNavigation
-        break
       case 'vendor':
         nav = vendorNavigation
         break
@@ -1070,6 +1030,14 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
     <DashboardChromeContext.Provider value={true}>
     {/* h-dvh keeps the shell inside the visible mobile viewport (avoids iOS 100vh jump) */}
     <div className="flex h-dvh max-h-dvh bg-background overflow-hidden w-full max-w-[100vw]">
+      {isOwner ? (
+        <OwnerNav
+          pathname={pathname}
+          menuOpen={sidebarOpen}
+          onMenuOpenChange={setSidebarOpen}
+          account={{ user, roles: availableRoles, roleLabel: formatRoleLabel, onRoleSwitch: handleRoleSwitch, onLogout: logout }}
+        />
+      ) : (<>
       <div className="hidden lg:flex lg:flex-col lg:w-[250px] lg:shrink-0 min-h-0">
         <DashboardSidebar
           navigation={activeNav}
@@ -1110,9 +1078,10 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
           />
         </SheetContent>
       </Sheet>
+      </>)}
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0 w-full">
-        <header className="flex items-center justify-between gap-2 px-3 sm:px-4 border-b lg:px-8 min-h-14 sm:min-h-16 lg:min-h-[50px] lg:max-h-[50px] py-2 bg-background/80 backdrop-blur-md sticky top-0 z-40 shrink-0 w-full" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
+        {isOwner ? <OwnerHeader pathname={pathname} onOpenMenu={() => setSidebarOpen(true)} /> : <header className="flex items-center justify-between gap-2 px-3 sm:px-4 border-b lg:px-8 min-h-14 sm:min-h-16 lg:min-h-[50px] lg:max-h-[50px] py-2 bg-background/80 backdrop-blur-md sticky top-0 z-40 shrink-0 w-full" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
           <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
             <Button variant="ghost" size="icon" className="lg:hidden h-10 w-10 shrink-0" onClick={() => setSidebarOpen(true)}>
               <Menu className="w-6 h-6" />
@@ -1145,7 +1114,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
               <span className="sr-only sm:hidden">Logout</span>
             </Button>
           </div>
-        </header>
+        </header>}
 
         <main className="flex-1 overflow-auto bg-muted/5 relative">
           {/* ClubFeaturesProvider gives all children a single shared config
@@ -1156,7 +1125,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
           <ClubFeaturesProvider key={clubId ?? "no-club"} clubId={isAdminRole ? clubId : undefined}>
             <div
               inert={isExpiredMemberForActiveClub && !isExemptFromExpiredOverlay(pathname) ? true : undefined}
-              className={cn(
+              className={isOwner && pathname.startsWith(ORGANIZERS_HREF) ? "flex min-h-full w-full flex-col" : cn(
               "mx-auto px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 lg:px-10 lg:py-10 max-w-[1600px] relative min-h-full transition-all duration-300 w-full min-w-0 box-border",
               isExpiredMemberForActiveClub && !isExemptFromExpiredOverlay(pathname) && "pointer-events-none select-none filter blur-md opacity-35"
             )}>

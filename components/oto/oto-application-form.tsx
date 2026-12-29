@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { EventImageUploader } from "@/components/events/event-image-uploader"
-import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { Label } from "@/components/ui/label"
 import { apiClient, type OtoMyApplication, type OtoOrganizer, type OtoReceipt } from "@/lib/api"
@@ -13,8 +12,7 @@ import { getUserTimezone } from "@/lib/timezone"
 import { feeHandlingLabel } from "./oto-format"
 import { plainOptions, SelectField, TextField } from "./oto-form-fields"
 import { CURRENCIES, formDefaults, otoFormSchema, toPayload, TYPE_GROUPS, type OtoFormOutput, type OtoFormValues } from "./oto-form-schema"
-import { OrganizerFields } from "./oto-organizer-fields"
-import { OtoCard, outlineButton } from "./oto-ui"
+import { OtoButton, OtoCard } from "./oto-ui"
 
 const FEE_OPTIONS = [{ options: ["pass_to_buyer", "absorb"].map((value) => ({ value, label: feeHandlingLabel(value) })) }]
 const grid = "grid gap-4 sm:grid-cols-2"
@@ -22,16 +20,15 @@ const grid = "grid gap-4 sm:grid-cols-2"
 interface Props {
   /** null for a new application. */
   application: OtoMyApplication | null
-  organizer: OtoOrganizer | null
-  hasLiveEvents: boolean
+  organizer: OtoOrganizer
   onSaved: (receipt: OtoReceipt) => void
   onCancel: () => void
 }
 
-export function OtoApplicationForm({ application, organizer, hasLiveEvents, onSaved, onCancel }: Props) {
+export function OtoApplicationForm({ application, organizer, onSaved, onCancel }: Props) {
   const form = useForm<OtoFormValues, unknown, OtoFormOutput>({
     resolver: zodResolver(otoFormSchema),
-    defaultValues: formDefaults(application, organizer),
+    defaultValues: formDefaults(application),
   })
   const [cover, setCover] = useState<File | null>(null)
   const [savedCover, setSavedCover] = useState(application?.event.eventImage)
@@ -41,13 +38,12 @@ export function OtoApplicationForm({ application, organizer, hasLiveEvents, onSa
 
   const live = application?.status === "approved" || application?.status === "flagged"
   const { isSubmitting } = form.formState
-  const [listingType, category] = form.watch("type").split(":")
+  const [listingType] = form.watch("type").split(":")
   const publishesNow =
     !application &&
-    !form.watch("organizer") &&
-    organizer?.trustStatus === "trusted" &&
-    Boolean(organizer.identityVerifiedAt && organizer.payoutVerifiedAt) &&
-    organizer.eventAccess.includes(category)
+    organizer.status === "approved" &&
+    organizer.trustStatus === "trusted" &&
+    Boolean(organizer.identityVerifiedAt && organizer.payoutVerifiedAt)
 
   const coverKey = async (): Promise<string | null | undefined> => {
     if (!cover) return application?.event.eventImage && !savedCover ? null : undefined
@@ -73,7 +69,7 @@ export function OtoApplicationForm({ application, organizer, hasLiveEvents, onSa
     }
   }
 
-  const action = live ? "Save changes" : application ? "Resubmit application" : publishesNow ? "Publish event" : "Submit application"
+  const action = live ? "Save changes" : application ? "Send again" : publishesNow ? "Publish event" : "Send for review"
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(submit)} noValidate className="flex max-w-[860px] flex-col gap-[22px]">
@@ -118,20 +114,18 @@ export function OtoApplicationForm({ application, organizer, hasLiveEvents, onSa
             <TextField name="ticketPrice" label="Ticket price" inputMode="decimal" hint="Enter 0 for a free event." />
             <SelectField name="currency" label="Currency" groups={plainOptions(CURRENCIES)} disabled={live} hint={live ? "The currency cannot change after approval." : undefined} />
             <TextField name="maxAttendees" label="Capacity" inputMode="numeric" />
-            <SelectField name="feeHandlingType" label="Fees" groups={FEE_OPTIONS} hint="Platform 6% + 18% GST, payment gateway 2% + 18% GST." />
+            <SelectField name="feeHandlingType" label="Fees" groups={FEE_OPTIONS} hint={`Platform ${organizer.feePercent ?? 6}% + 18% GST, payment gateway 2% + 18% GST.`} />
           </div>
           <p className="text-sm text-muted-foreground">Ticket sales close when the event starts. Buyers can get a refund until 24 hours before that.</p>
         </OtoCard>
 
-        <OrganizerFields saved={organizer} hasLiveEvents={hasLiveEvents} />
-
         {error && <p role="alert" className="text-sm font-semibold text-[hsl(var(--oto-error))]">{error}</p>}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" className={outlineButton} disabled={isSubmitting} onClick={onCancel}>Cancel</Button>
-          <Button type="submit" className="font-semibold" disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}
+          <OtoButton type="button" tone="secondary" disabled={isSubmitting} onClick={onCancel}>Cancel</OtoButton>
+          <OtoButton type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {action}
-          </Button>
+          </OtoButton>
         </div>
       </form>
     </Form>
