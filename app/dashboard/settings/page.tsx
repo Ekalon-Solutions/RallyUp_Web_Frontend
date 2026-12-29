@@ -12,6 +12,7 @@ import { ProtectedRoute } from "@/components/protected-route"
 import { useAuth } from "@/contexts/auth-context"
 import { toast } from "sonner"
 import { User, Mail, Phone, Shield, Save, Building2, MapPin, Globe, Loader2, CheckCircle, XCircle } from "lucide-react"
+import Link from "next/link"
 import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
@@ -61,6 +62,8 @@ export default function SettingsPage() {
   const savedPhone = user?.phoneNumber || ""
   const savedCountry = user?.countryCode || "+91"
   const otpCountryCode = () => (savedCountry.startsWith('+') ? savedCountry : '+' + savedCountry)
+  // The System Owner signs in with these, so they change in My profile, with a code sent to the new one.
+  const contactLocked = user?.role === "system_owner"
   const phoneDirty = profileForm.phoneNumber !== savedPhone || profileForm.countryCode !== savedCountry
 
   useEffect(() => {
@@ -227,6 +230,7 @@ export default function SettingsPage() {
                       type="email"
                       value={profileForm.email}
                       onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                      disabled={contactLocked}
                       required
                     />
                   </div>
@@ -237,6 +241,7 @@ export default function SettingsPage() {
                       type="tel"
                       value={profileForm.phoneNumber}
                       onChange={(e) => setProfileForm({ ...profileForm, phoneNumber: e.target.value })}
+                      disabled={contactLocked}
                       required
                     />
                   </div>
@@ -246,8 +251,14 @@ export default function SettingsPage() {
                       id="countryCode"
                       value={profileForm.countryCode}
                       onValueChange={(value) => setProfileForm({ ...profileForm, countryCode: value })}
+                      disabled={contactLocked}
                     />
                   </div>
+                  {contactLocked && (
+                    <p className="text-sm text-muted-foreground">
+                      Change your email or phone in <Link href="/dashboard/user/profile" className="underline">My profile</Link>. We send a code to the new one first.
+                    </p>
+                  )}
                   <Button type="submit" disabled={loading} className="w-full">
                     {loading ? "Updating..." : "Update Profile"}
                     <Save className="w-4 h-4 ml-2" />
