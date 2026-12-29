@@ -116,7 +116,7 @@ input[type='number'] {
   }
 }
 
-/* OTO Approvals (System Owner). Also set on its dialogs and menus, which render outside the page. */
+/* System Owner sidebar and the one-time organizer pages. Also set on its dialogs and menus, which render outside the page. */
 .oto-theme {
   --card: 0 0% 100%;
   --popover: 0 0% 100%;

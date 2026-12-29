@@ -25,7 +25,6 @@ import {
   Shirt,
   LayoutDashboard,
   User,
-  Building,
   CreditCard,
   Building2,
   Heart,
@@ -40,14 +39,11 @@ import {
   Images,
   UserPlus,
   Lock,
-  Grid3X3,
-  Receipt,
   Repeat,
-  Crown,
-  Truck,
   ScanLine,
   FileBarChart,
   AlertTriangle,
+  CalendarPlus,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -77,7 +73,9 @@ import { getModuleAccess } from "@/lib/adminPermissions"
 import { ClubFeaturesProvider } from "@/contexts/club-features-context"
 import { useFcmRegistration } from "@/hooks/useFcmRegistration"
 import { ChevronDown, ChevronRight } from "lucide-react"
-import { MessageSquare, BadgePercent, ClipboardCheck } from "lucide-react"
+import { MessageSquare, BadgePercent } from "lucide-react"
+import { navIcon } from "@/components/nav-icon"
+import { displayFont, otoTheme } from "@/components/oto/oto-ui"
 
 const ROLE_LABELS: Record<string, string> = {
   member: 'Member',
@@ -87,11 +85,13 @@ const ROLE_LABELS: Record<string, string> = {
   vendor: 'Vendor / Crew',
 }
 
+const GearIcon = navIcon("gear")
+
 const ROLE_ICONS: Record<string, React.ElementType> = {
   member: User,
   admin: Shield,
   super_admin: ShieldCheck,
-  system_owner: Crown,
+  system_owner: navIcon("crown"),
   vendor: ScanLine,
 }
 
@@ -165,24 +165,27 @@ const adminNavigation = [
 ]
 
 const OTO_HREF = "/dashboard/oto-approvals"
+const HOST_HREF = "/dashboard/user/host-events"
+/** Items that stay highlighted on their sub-pages. */
+const PREFIX_HREFS = [OTO_HREF, HOST_HREF]
 
+// Consecutive items with the same `group` share one collapsible heading.
 const systemOwnerNavigation = [
-  { name: "Club Management", href: "/dashboard/club-management", icon: Building },
-  { name: "OTO Approvals", href: OTO_HREF, icon: ClipboardCheck },
-  { name: "Service Matrix", href: "/dashboard/feature-matrix", icon: Grid3X3 },
-  { name: "Reporting & Analytics", href: "/dashboard/reports", icon: FileBarChart },
-  { name: "Audit Logs", href: "/dashboard/admin-audit", icon: Shield },
-  { name: "Billing Auditor", href: "/dashboard/billing-auditor", icon: Receipt },
-  { name: "Fee Waiver Codes", href: "/dashboard/fee-waivers", icon: BadgePercent },
-  { name: "WhatsApp / AiSensy", href: "/dashboard/whatsapp-config", icon: MessageSquare },
-  { name: "WhatsApp Opt-in Log", href: "/dashboard/whatsapp-marketing-logs", icon: MessageSquare },
-  { name: "WhatsApp Billing", href: "/dashboard/whatsapp-billing", icon: Receipt },
-  { name: "WhatsApp Safety Log", href: "/dashboard/whatsapp-safety", icon: Shield },
-  { name: "Logistics", href: "/dashboard/logistics", icon: Truck },
-  // { name: "Browse Clubs", href: "/dashboard/user/clubs", icon: Building2 },
-  { name: "Sports", href: "/dashboard/sports", icon: Trophy },
-  { name: "Settings", href: "/dashboard/settings", icon: Settings },
-  { name: "Help", href: "/dashboard/help", icon: HelpCircle },
+  { name: "Club Management", href: "/dashboard/club-management", icon: navIcon("club"), group: "Account Management" },
+  { name: "OTO Approvals", href: OTO_HREF, icon: navIcon("logistics"), group: "Account Management" },
+  { name: "Service Matrix", href: "/dashboard/feature-matrix", icon: navIcon("matrix"), group: "Account Management" },
+  { name: "Sports", href: "/dashboard/sports", icon: navIcon("sports"), group: "Account Management" },
+  { name: "Audit Logs", href: "/dashboard/admin-audit", icon: navIcon("audit"), group: "Account Management" },
+  { name: "Reporting & Analytics", href: "/dashboard/reports", icon: navIcon("reports") },
+  { name: "WhatsApp / AiSensy", href: "/dashboard/whatsapp-config", icon: navIcon("wa"), group: "WhatsApp" },
+  { name: "WhatsApp Opt-In Log", href: "/dashboard/whatsapp-marketing-logs", icon: navIcon("wa"), group: "WhatsApp" },
+  { name: "WhatsApp Billing", href: "/dashboard/whatsapp-billing", icon: navIcon("billing"), group: "WhatsApp" },
+  { name: "WhatsApp Safety Log", href: "/dashboard/whatsapp-safety", icon: navIcon("safety"), group: "WhatsApp" },
+  { name: "Billing Auditor", href: "/dashboard/billing-auditor", icon: navIcon("billing"), group: "Billing & Store" },
+  { name: "Fee Waiver Codes", href: "/dashboard/fee-waivers", icon: BadgePercent, group: "Billing & Store" },
+  { name: "Logistics", href: "/dashboard/logistics", icon: navIcon("logistics"), group: "Billing & Store" },
+  { name: "Settings", href: "/dashboard/settings", icon: navIcon("settings") },
+  { name: "Help", href: "/dashboard/help", icon: navIcon("help") },
 ]
 
 const superAdminNavigation = [
@@ -214,6 +217,7 @@ const superAdminNavigation = [
 const userNavigation = [
   { name: "Feed", href: "/dashboard/user", icon: LayoutDashboard },
   { name: "Events", href: "/dashboard/user/events", icon: Ticket },
+  { name: "Host an Event", href: HOST_HREF, icon: CalendarPlus },
   { name: "Wingman Predictor", href: "/dashboard/user/guess-the-score", icon: Trophy },
   { name: "Gallery", href: "/dashboard/user/gallery", icon: Images },
   { name: "Club Chants", href: "/dashboard/user/chants", icon: Music },
@@ -256,9 +260,11 @@ interface DashboardLayoutProps {
 // re-fetching roles/settings/features) on every client-side navigation.
 const DashboardChromeContext = createContext(false)
 
+type NavItem = { name: string; href: string; icon: React.ElementType; group?: string }
+
 interface DashboardSidebarProps {
   mobile?: boolean
-  navigation: { name: string; href: string; icon: React.ElementType }[]
+  navigation: NavItem[]
   addOnNavigation: { name: string; href: string; icon: React.ElementType }[]
   pathname: string
   onCloseMobile?: () => void
@@ -289,72 +295,93 @@ function DashboardSidebar({
 }: DashboardSidebarProps) {
   const [addOnsOpen, setAddOnsOpen] = useState(false)
 
-  const activeRowClass = (href: string) =>
-    cn(
-      "flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200 group relative w-full text-left",
-      (href === FORUM_HREF || href === OTO_HREF ? pathname.startsWith(href) : pathname === href)
-        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-[1.02]"
-        : "text-muted-foreground hover:text-foreground hover:bg-muted/80 hover:translate-x-1",
-    )
+  const role = getEffectiveRole(user, activeClubId)
+  // Club roles keep their club's own colours and font; the System Owner uses the platform's.
+  const isOwner = role === 'system_owner'
 
-  // Fill the parent: a fixed w-72 overflowed the desktop wrapper (w-72 incl. its border-r) and painted over the border.
+  const sections: { group?: string; items: NavItem[] }[] = []
+  for (const item of navigation) {
+    const last = sections[sections.length - 1]
+    if (last && last.group === item.group) last.items.push(item)
+    else sections.push({ group: item.group, items: [item] })
+  }
+
+  const RoleIcon = getRoleIcon(role)
+  const roleRowClass = "flex w-full items-center gap-2.5 rounded-[10px] px-3.5 py-2.5 text-left"
+  const roleRow = (
+    <>
+      <RoleIcon className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-bold uppercase leading-4 text-muted-foreground">Logged in as</span>
+        <span className="mt-px block truncate text-sm font-bold leading-5">{formatRoleLabel(role)}</span>
+      </span>
+    </>
+  )
+
+  const renderItem = (item: NavItem) => {
+    const active = item.href === FORUM_HREF || PREFIX_HREFS.includes(item.href) ? pathname.startsWith(item.href) : pathname === item.href
+    return (
+      <Fragment key={item.name}>
+        <Link
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "flex h-11 w-full shrink-0 items-center gap-3 rounded-lg pr-3.5 text-sm font-semibold leading-5 transition-colors lg:h-[38px]",
+            item.group ? "pl-[30px]" : "pl-3.5",
+            active
+              ? cn("bg-primary", isOwner ? "text-background" : "text-primary-foreground")
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+          onClick={() => mobile && onCloseMobile?.()}
+        >
+          <item.icon className="size-4 shrink-0" />
+          <span className="truncate">{item.name}</span>
+        </Link>
+        {active && item.href === FORUM_HREF && FORUM_SUBNAV.map((sub) => (
+          <Link
+            key={sub.href}
+            href={sub.href}
+            onClick={() => mobile && onCloseMobile?.()}
+            className={cn(
+              "flex h-11 shrink-0 items-center rounded-lg pl-[42px] pr-3.5 text-sm font-semibold transition-colors lg:h-[38px]",
+              forumSubActive(pathname, sub.href) ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            )}
+          >
+            {sub.name}
+          </Link>
+        ))}
+      </Fragment>
+    )
+  }
+
   return (
-    <div className="flex flex-col h-full min-h-0 w-full max-w-full bg-background">
-      <Link href="/" className="flex items-center gap-2 h-14 sm:h-16 p-2 border-b hover:opacity-90 transition-opacity shrink-0">
-        <div className="relative w-9 h-9 sm:w-10 sm:h-10 overflow-hidden rounded-xl bg-white shadow-md border-2 ring-2 ring-primary/5 shrink-0">
+    <div className={cn("flex flex-col h-full min-h-0 w-full max-w-full bg-background", isOwner && otoTheme)}>
+      <Link href="/" className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 transition-opacity hover:opacity-90 sm:h-16 lg:h-[50px]">
+        <div className="relative size-[34px] shrink-0 overflow-hidden rounded-full bg-white">
           <Image
             src="/WingmanPro Logo (White BG).svg"
-            alt="Wingman Pro logo"
+            alt=""
             fill
-            sizes="40px"
+            sizes="34px"
             className="object-contain"
           />
         </div>
-        <div className="flex flex-col min-w-0">
-          <span className="text-lg sm:text-xl font-black leading-none truncate">Wingman Pro</span>
-          <span className="text-[10px] font-bold text-primary uppercase tracking-[0.2em] mt-1">Platform</span>
+        <div className="flex min-w-0 flex-col whitespace-nowrap">
+          <span className={cn(displayFont, "text-2xl leading-7")}>Wingman Pro</span>
+          <span className="text-xs font-bold uppercase leading-4 text-muted-foreground">Platform</span>
         </div>
       </Link>
 
-      <nav className="flex-1 p-3 sm:p-6 space-y-1.5 overflow-y-auto overscroll-y-contain custom-scrollbar min-h-0">
-        {/* ── Active / enabled nav items ─────────────────────── */}
-        {navigation.map((item) => {
-          const forumOpen = item.href === FORUM_HREF && pathname.startsWith(FORUM_HREF)
-          const rowActive = item.href === FORUM_HREF ? forumOpen : pathname === item.href || (item.href === OTO_HREF && pathname.startsWith(OTO_HREF))
-          return (
-          <Fragment key={item.name}>
-          <Link
-            href={item.href}
-            className={activeRowClass(item.href)}
-            onClick={() => mobile && onCloseMobile?.()}
-          >
-            <item.icon className={cn(
-              "w-5 h-5 flex-shrink-0 transition-transform duration-200 group-hover:scale-110",
-              rowActive
-                ? "text-primary-foreground"
-                : "text-muted-foreground group-hover:text-primary"
-            )} />
-            <span className="truncate flex-1">{item.name}</span>
-            {rowActive && (
-              <div className="absolute left-0 w-1 h-6 bg-primary-foreground rounded-r-full my-auto inset-y-0" />
-            )}
-          </Link>
-          {forumOpen && FORUM_SUBNAV.map((sub) => (
-            <Link
-              key={sub.href}
-              href={sub.href}
-              onClick={() => mobile && onCloseMobile?.()}
-              className={cn(
-                "block rounded-xl py-2.5 pl-12 pr-4 text-sm font-semibold transition-colors",
-                forumSubActive(pathname, sub.href) ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-              )}
-            >
-              {sub.name}
-            </Link>
-          ))}
-          </Fragment>
-          )
-        })}
+      <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-y-contain px-[19px] py-[21px] custom-scrollbar">
+        {sections.map(({ group, items }) => group ? (
+          <details key={group} open className="group/nav shrink-0">
+            <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3.5 pb-1 pt-3 text-xs font-semibold leading-4 text-muted-foreground/85 hover:text-foreground [&::-webkit-details-marker]:hidden">
+              {group}
+              <ChevronDown aria-hidden strokeWidth={2.4} className="size-4 -rotate-90 transition-transform group-open/nav:rotate-0" />
+            </summary>
+            <div className="mt-0.5 flex flex-col gap-0.5">{items.map(renderItem)}</div>
+          </details>
+        ) : items.map(renderItem))}
 
         {/* ── Available Add-ons ──────────────────────────────── */}
         {addOnNavigation.length > 0 && (
@@ -399,8 +426,8 @@ function DashboardSidebar({
         )}
       </nav>
 
-      <div className="p-3 sm:p-6 border-t bg-muted/20 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="space-y-3 sm:space-y-4">
+      <div className="shrink-0 px-[19px] pb-[max(21px,env(safe-area-inset-bottom))] pt-0.5">
+        <div className="space-y-0.5">
           {(() => {
             const matchedClub = activeClubId
               ? sidebarClubs.find((c) => c._id === activeClubId)
@@ -452,10 +479,10 @@ function DashboardSidebar({
                       role="button"
                       tabIndex={0}
                       aria-label="Switch club"
-                      className="px-3 py-2 rounded-xl bg-primary/5 border border-primary/10 cursor-pointer hover:bg-primary/10 transition-colors"
+                      className="cursor-pointer rounded-[10px] px-3.5 py-2.5 transition-colors hover:bg-muted"
                       title="Switch club"
                     >
-                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Selected Club</p>
+                      <p className="mb-px text-xs font-bold uppercase leading-4 text-muted-foreground">Selected Club</p>
                       {trigger}
                     </div>
                   </DropdownMenuTrigger>
@@ -485,35 +512,20 @@ function DashboardSidebar({
             }
 
             return (
-              <div className="px-3 py-2 rounded-xl bg-primary/5 border border-primary/10">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Selected Club</p>
+              <div className="px-3.5 py-2.5">
+                <p className="mb-px text-xs font-bold uppercase leading-4 text-muted-foreground">Selected Club</p>
                 {trigger}
               </div>
             )
           })()}
+          {isOwner && availableRoles.length === 0 && <div className={roleRowClass}>{roleRow}</div>}
           {availableRoles.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Switch role"
-                  className="px-3 py-2 rounded-xl bg-primary/5 border border-primary/10 cursor-pointer hover:bg-primary/10 transition-colors flex items-center justify-between gap-2"
-                  title="Switch role"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {(() => {
-                      const effectiveRole = getEffectiveRole(user, activeClubId)
-                      const CurrentIcon = getRoleIcon(effectiveRole)
-                      return <CurrentIcon className="w-4 h-4 text-primary flex-shrink-0" />
-                    })()}
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-0.5">Logged in as</p>
-                      <p className="text-sm font-bold text-foreground truncate">{formatRoleLabel(getEffectiveRole(user, activeClubId))}</p>
-                    </div>
-                  </div>
-                  <Repeat className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                </div>
+                <button type="button" title="Switch role" className={cn(roleRowClass, "transition-colors hover:bg-muted")}>
+                  {roleRow}
+                  <Repeat aria-hidden strokeWidth={1.8} className="size-4 shrink-0 text-gray-500" />
+                </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" side="right" className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-56 p-2 rounded-xl border-2 shadow-xl">
                 {availableRoles.map((account) => {
@@ -546,23 +558,19 @@ function DashboardSidebar({
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="w-full h-14 px-4 justify-start bg-card border-2 hover:bg-muted/50 transition-all rounded-2xl group shadow-sm">
-                <div className="flex items-center gap-3 min-w-0 w-full">
-                  <Avatar className="w-9 h-9 rounded-xl flex-shrink-0 ring-2 ring-primary/5 group-hover:scale-110 transition-transform">
-                    <AvatarImage src={(user as { profilePicture?: string })?.profilePicture} alt={user?.name ?? "User"} className="object-cover" />
-                    <AvatarFallback className="rounded-xl bg-primary/10 text-sm font-black text-primary">
-                      {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex flex-col items-start min-w-0 flex-1">
-                    <span className="text-sm font-bold truncate w-full">{user?.name || 'User Account'}</span>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wide truncate w-full">
-                      {formatRoleLabel(getEffectiveRole(user, activeClubId))}
-                    </span>
-                  </div>
-                  <Settings className="w-4 h-4 text-muted-foreground group-hover:rotate-90 transition-transform flex-shrink-0" />
-                </div>
-              </Button>
+              <button type="button" className="flex w-full items-center gap-3 rounded-xl border border-muted bg-card px-3 py-2.5 text-left transition-colors hover:border-border">
+                <Avatar className="size-9 shrink-0">
+                  <AvatarImage src={(user as { profilePicture?: string })?.profilePicture} alt="" className="object-cover" />
+                  <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">
+                    {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 flex-1 text-xs font-bold leading-4">
+                  <span className="block truncate">{user?.name || 'User Account'}</span>
+                  <span className="mt-px block truncate uppercase text-muted-foreground">{formatRoleLabel(role)}</span>
+                </span>
+                <GearIcon className="text-gray-500" />
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64 p-2 rounded-2xl shadow-2xl border-2">
               <DropdownMenuItem
@@ -853,6 +861,8 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
     if (path === '/dashboard/user' || path.startsWith('/dashboard/user/feed') || path.startsWith('/dashboard/feed')) return true
     // Profile pages & user settings
     if (path.startsWith('/dashboard/user/profile') || path.startsWith('/dashboard/profile') || path.startsWith('/dashboard/user-settings')) return true
+    // One-time organizers don't need a club plan
+    if (path.startsWith(HOST_HREF)) return true
     // Existing ticket requests stay reachable after the plan lapses.
     if (path.startsWith('/dashboard/user/external-ticketing') && existingTickets.hasRequests) return true
     return false
@@ -944,6 +954,10 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
         nav = adminNavigation
         break
       }
+      case 'guest':
+        // Signed up without a club, so club pages have nothing to show.
+        nav = userNavigation.filter((item) => item.href === HOST_HREF || item.href === "/dashboard/user/profile")
+        break
       default:
         nav = userNavigation
     }
@@ -1056,7 +1070,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
     <DashboardChromeContext.Provider value={true}>
     {/* h-dvh keeps the shell inside the visible mobile viewport (avoids iOS 100vh jump) */}
     <div className="flex h-dvh max-h-dvh bg-background overflow-hidden w-full max-w-[100vw]">
-      <div className="hidden lg:flex lg:flex-col lg:w-72 lg:shrink-0 lg:border-r bg-muted/5 min-h-0">
+      <div className="hidden lg:flex lg:flex-col lg:w-[250px] lg:shrink-0 min-h-0">
         <DashboardSidebar
           navigation={activeNav}
           addOnNavigation={[]}
@@ -1098,7 +1112,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
       </Sheet>
 
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0 w-full">
-        <header className="flex items-center justify-between gap-2 px-3 sm:px-4 border-b lg:px-8 min-h-14 sm:min-h-16 py-2 bg-background/80 backdrop-blur-md sticky top-0 z-40 shrink-0 w-full" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
+        <header className="flex items-center justify-between gap-2 px-3 sm:px-4 border-b lg:px-8 min-h-14 sm:min-h-16 lg:min-h-[50px] lg:max-h-[50px] py-2 bg-background/80 backdrop-blur-md sticky top-0 z-40 shrink-0 w-full" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
           <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
             <Button variant="ghost" size="icon" className="lg:hidden h-10 w-10 shrink-0" onClick={() => setSidebarOpen(true)}>
               <Menu className="w-6 h-6" />

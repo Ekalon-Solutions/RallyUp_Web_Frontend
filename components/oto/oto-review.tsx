@@ -82,6 +82,13 @@ export function ReviewHeader({ r }: { r: OtoReview }) {
 const head = "h-auto px-2 py-[11px] text-xs font-medium"
 const cell = "px-2 py-3"
 
+function ChangeValue({ field, value }: { field: string; value: string }) {
+  if (field === "Cover image" && value.startsWith("https://")) {
+    return <a href={value} target="_blank" rel="noopener noreferrer" className="underline">View image</a>
+  }
+  return <>{changeValue(field, value)}</>
+}
+
 export function EventCards({ r }: { r: OtoReview }) {
   const e = r.event
   return (
@@ -145,8 +152,8 @@ export function EventCards({ r }: { r: OtoReview }) {
               {r.changes.map((c) => (
                 <TableRow key={c.field} className="align-top hover:bg-transparent">
                   <TableCell className={cn(cell, "align-top font-semibold")}>{c.field}</TableCell>
-                  <TableCell className={cn(cell, "break-words align-top")}>{changeValue(c.field, c.approved)}</TableCell>
-                  <TableCell className={cn(cell, "break-words align-top font-semibold text-[hsl(var(--oto-error))]")}>{changeValue(c.field, c.now)}</TableCell>
+                  <TableCell className={cn(cell, "break-words align-top")}><ChangeValue field={c.field} value={c.approved} /></TableCell>
+                  <TableCell className={cn(cell, "break-words align-top font-semibold text-[hsl(var(--oto-error))]")}><ChangeValue field={c.field} value={c.now} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

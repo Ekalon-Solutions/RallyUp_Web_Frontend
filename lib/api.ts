@@ -969,6 +969,77 @@ export interface OtoDecisionResult {
 }
 export interface OtoRefundResult { processed: number; failed: number | null; error?: string }
 
+/** The signed-in organizer's own details. The full account number never leaves the API. */
+export interface OtoOrganizer {
+  country: string;
+  clubOrTeam?: string;
+  identityDocument: 'government_id' | 'passport';
+  identityVerifiedAt?: string;
+  payoutVerifiedAt?: string;
+  trustStatus: OtoTrustStatus;
+  eventAccess: string[];
+  payout: {
+    country: string;
+    accountHolder: string;
+    bankName?: string;
+    accountLast4: string;
+    routingLabel: string;
+    routingCode: string;
+  };
+}
+
+export interface OtoMyApplication {
+  _id: string;
+  status: OtoStatus;
+  attempt: number;
+  maxAttempts: number;
+  waitingSince: string;
+  flags: OtoFlag[];
+  scheduleNote?: string;
+  history: { action: string; at: string; attempt: number; reason?: string; note?: string }[];
+  event: {
+    title: string;
+    category: string;
+    listingType: ListingType;
+    description: string;
+    venue: string;
+    startTime: string;
+    endTime?: string;
+    maxAttendees?: number;
+    ticketPrice: number;
+    currency: string;
+    feeHandlingType: 'pass_to_buyer' | 'absorb';
+    eventImage?: string;
+    currentAttendees?: number;
+    salesPausedAt?: string;
+  };
+}
+export interface OtoMine { organizer: OtoOrganizer | null; applications: OtoMyApplication[] }
+export interface OtoReceipt { _id: string; eventId: string; status: OtoStatus; attempt: number; maxAttempts: number }
+
+export interface OtoApplicationInput {
+  scheduleNote: string;
+  event: {
+    listingType: string;
+    category: string;
+    title: string;
+    description: string;
+    venue: string;
+    startTime: string;
+    endTime?: string;
+    maxAttendees: number;
+    ticketPrice: number;
+    currency: string;
+    feeHandlingType: 'pass_to_buyer' | 'absorb';
+    /** From uploadOtoImage. Leave out to keep the current cover, null to remove it. */
+    eventImageKey?: string | null;
+  };
+  /** Leave out to keep the details on file. */
+  organizer?: Pick<OtoOrganizer, 'country' | 'clubOrTeam' | 'identityDocument'> & {
+    payout: Omit<OtoOrganizer['payout'], 'accountLast4'> & { accountNumber: string };
+  };
+}
+
 export interface Event {
   eventDate: string;
   eventTime: string;
@@ -1831,6 +1902,21 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  }
+
+  /** Sign-up without a club: email code, then the account. */
+  async sendSignupCode(data: { email: string; phoneNumber: string; countryCode: string }): Promise<ApiResponse<unknown>> {
+    return this.request('/otp/pre-register/send-email', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async verifySignupCode(data: { email: string; otp: string }): Promise<ApiResponse<{ guestToken: string }>> {
+    return this.request('/otp/pre-register/verify-email', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async registerGuest(data: {
+    fullName: string; email: string; phoneNumber: string; countryCode: string; date_of_birth: string; verificationToken: string;
+  }): Promise<ApiResponse<{ token: string; role: string }>> {
+    return this.request('/users/register-guest', { method: 'POST', body: JSON.stringify(data) });
   }
 
   async sendOtp(data: {
@@ -3057,7 +3143,7 @@ class ApiClient {
     return this.patch(`/donations/waivers/${id}`, { isActive })
   }
 
-  // One-time organizer approvals (System Owner). The API wraps its payload in { success, data }.
+  // One-time organizers: approvals (System Owner), then the organizer's own side. The API wraps its payload in { success, data }.
   private async oto<T>(call: Promise<ApiResponse<{ data: T }>>): Promise<ApiResponse<T>> {
     const res = await call
     return { ...res, data: res.success ? res.data?.data : undefined }
@@ -3089,6 +3175,25 @@ class ApiClient {
 
   async revokeOtoTrust(id: string): Promise<ApiResponse<OtoDecisionResult>> {
     return this.oto(this.post(`/system-owner/oto-applications/${id}/revoke-trust`))
+  }
+
+  async getMyOtoApplications(): Promise<ApiResponse<OtoMine>> {
+    return this.oto(this.get('/oto/applications'))
+  }
+
+  async submitOtoApplication(payload: OtoApplicationInput): Promise<ApiResponse<OtoReceipt>> {
+    return this.oto(this.post('/oto/applications', payload))
+  }
+
+  /** Resubmits a rejected application, or edits a live event (which pauses its sales). */
+  async updateOtoApplication(id: string, payload: OtoApplicationInput): Promise<ApiResponse<OtoReceipt>> {
+    return this.oto(this.put(`/oto/applications/${id}`, payload))
+  }
+
+  async uploadOtoImage(file: File): Promise<ApiResponse<{ key: string; url: string }>> {
+    const formData = new FormData()
+    formData.append('image', file)
+    return this.oto(this.request('/oto/images', { method: 'POST', body: formData }))
   }
 
   async toggleEventStatus(id: string, isActive: boolean): Promise<ApiResponse<{ message: string; event: Event }>> {
