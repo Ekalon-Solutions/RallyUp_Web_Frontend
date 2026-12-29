@@ -2,11 +2,10 @@
 
 import React, { useState, useEffect } from "react"
 import Image from "next/image"
-import Link from "next/link"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { User, Shield, Mail, Phone, UserPlus, LogIn, X, MessageCircle, MessageSquare } from "lucide-react"
+import { User, Shield, Mail, Phone, LogIn, X, MessageCircle, MessageSquare } from "lucide-react"
 import { useAuth } from "@/contexts/auth-context"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -14,6 +13,7 @@ import { apiClient } from "@/lib/api"
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth"
 import { auth } from "@/lib/firebase/config"
 import { COUNTRY_DIAL_CODES } from "@/lib/countryCodes"
+import { SignupForm } from "@/components/signup-form"
 
 // Extend window object for global variables
 type Tab = "user" | "admin"
@@ -78,6 +78,7 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
   }
 
   const [tab, setTab] = useState<Tab>("user")
+  const [signup, setSignup] = useState(false)
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
   const [countryCode, setCountryCode] = useState("+91")
@@ -103,6 +104,7 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
   useEffect(() => {
     if (open && typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search)
+      if (searchParams.get("signup")) setSignup(true)
       const urlEmail = searchParams.get("email")
       const urlPhone = searchParams.get("phone")
       if (urlEmail) setEmail((prev) => prev || urlEmail)
@@ -111,6 +113,7 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
   }, [open])
 
   const resetForm = () => {
+    setSignup(false)
     setEmail("")
     setPhone("")
     setOtp("")
@@ -312,17 +315,21 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
         </div>
 
         {/* Body */}
-        <div className="bg-white px-6 py-6 space-y-5">
+        <div className="max-h-[calc(90dvh-140px)] space-y-5 overflow-y-auto bg-white px-6 py-6">
           <div>
             <h2 className="text-2xl font-black text-secondary">
-              Welcome, <span className="text-primary">Champ!</span>
+              {signup ? "Create your " : "Welcome, "}<span className="text-primary">{signup ? "account" : "Champ!"}</span>
             </h2>
             <p className="text-sm text-secondary mt-1">
-              Login made easy! Enter your details and we'll send you a secure OTP.
+              {signup
+                ? "We'll email you a code to confirm it's you."
+                : "Login made easy! Enter your details and we'll send you a secure OTP."}
             </p>
           </div>
 
-          {!otpSent ? (
+          {signup ? (
+            <SignupForm onDone={() => void finishLogin()} onLogin={() => setSignup(false)} />
+          ) : !otpSent ? (
             <div className="space-y-4">
               {/* Email */}
               <div className="space-y-1.5">
@@ -468,15 +475,11 @@ export function LoginModal({ open, onOpenChange, onSuccess }: LoginModalProps) {
             </div>
           )}
 
-          {/* <Link href={`/login?tab=${tab}-register`} onClick={() => onOpenChange(false)}>
-            <Button
-              variant="outline"
-              className="border-secondary border w-full h-12 mt-1 rounded-xl bg-secondary text-white hover:bg-[#4f4f8a] hover:text-white font-bold text-sm gap-2"
-            >
-              Create Account
-              <UserPlus className="w-4 h-4" />
-            </Button>
-          </Link> */}
+          {!signup && !otpSent && (
+            <p className="text-center text-xs text-secondary">
+              New here? <button type="button" onClick={() => setSignup(true)} className="font-bold underline">Create an account</button>
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>
