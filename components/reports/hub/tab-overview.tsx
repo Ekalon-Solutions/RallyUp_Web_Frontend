@@ -108,7 +108,7 @@ function topN(rows: Row[], label: (r: Row) => string, value: (r: Row) => number,
 
 const INK = "var(--ra-ink)"
 const MID = "var(--ra-mid)"
-const ACCENT = "var(--ra-accent)"
+const ACCENT = "var(--ra-mark, var(--ra-accent))"
 
 // ─── Tab views ────────────────────────────────────────────────────────────────
 
@@ -236,10 +236,10 @@ function build(tab: TabId, d: Sources): { kpis: Kpi[]; body: React.ReactNode } {
             <ChartSection title="Delivery status mix" subtitle="Share of shipments in each delivery state.">
               <Donut items={mix} centerLabel="shipments" />
             </ChartSection>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto owner:rounded-[20px] owner:border owner:bg-card owner:p-4">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-[var(--ra-line)] text-left text-[11px] uppercase tracking-wide text-[var(--ra-mid)]">
+                  <tr className="border-b border-[var(--ra-line)] text-left text-[11px] uppercase tracking-wide text-[var(--ra-mid)] owner:text-[13px] owner:normal-case owner:tracking-normal">
                     <th className="py-2 font-medium">Courier</th>
                     <th className="py-2 font-medium text-right">Shipments</th>
                     <th className="py-2 font-medium text-right">Delivered</th>
@@ -373,7 +373,7 @@ export function TabOverview({ tab, accessible, scope }: { tab: TabId; accessible
   const { data, loading } = useSources(tab, accessible, scope)
   const { kpis, body } = build(tab, data)
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 owner:space-y-3">
       <KpiStrip kpis={kpis} loading={loading} />
       <div className={loading ? "opacity-50 pointer-events-none transition-opacity" : "transition-opacity"}>{body}</div>
     </div>

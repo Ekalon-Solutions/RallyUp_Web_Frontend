@@ -1,3 +1,4 @@
+import plugin from "tailwindcss/plugin";
 import type { Config } from "tailwindcss";
 
 const config: Config = {
@@ -201,6 +202,10 @@ const config: Config = {
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
+	plugins: [
+		require("tailwindcss-animate"),
+		// `owner:` styles apply only while the System Owner's dashboard is on screen (see DashboardLayout).
+		plugin(({ addVariant }) => addVariant("owner", ":where(.owner-ui) &")),
+	],
 };
 export default config;

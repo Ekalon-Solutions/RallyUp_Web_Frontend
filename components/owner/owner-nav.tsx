@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils"
 import { AccountMenu, type AccountProps } from "./owner-account-menu"
 
 type Waiting = { events: number; organizers: number }
-interface Page { name: string; href: string; count?: keyof Waiting }
+/** `also`: other addresses that belong to the page, such as its tabs. */
+interface Page { name: string; href: string; count?: keyof Waiting; also?: string[] }
 
 export const OWNER_GROUPS: { name: string; icon: string; pages: Page[] }[] = [
   {
@@ -36,10 +37,7 @@ export const OWNER_GROUPS: { name: string; icon: string; pages: Page[] }[] = [
     name: "Integrations",
     icon: "plug",
     pages: [
-      { name: "WhatsApp / AiSensy", href: "/dashboard/whatsapp-config" },
-      { name: "WhatsApp Opt-In Log", href: "/dashboard/whatsapp-marketing-logs" },
-      { name: "WhatsApp Billing", href: "/dashboard/whatsapp-billing" },
-      { name: "WhatsApp Safety Log", href: "/dashboard/whatsapp-safety" },
+      { name: "WhatsApp", href: "/dashboard/whatsapp-config", also: ["/dashboard/whatsapp-marketing-logs", "/dashboard/whatsapp-billing", "/dashboard/whatsapp-safety"] },
       { name: "Logistics", href: "/dashboard/logistics" },
     ],
   },
@@ -53,8 +51,8 @@ export const OWNER_GROUPS: { name: string; icon: string; pages: Page[] }[] = [
   },
 ]
 
-const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`)
-const groupOf = (pathname: string) => OWNER_GROUPS.find((g) => g.pages.some((p) => isActive(pathname, p.href)))?.name
+export const isActive = (pathname: string, { href, also = [] }: Page) => [href, ...also].some((h) => pathname === h || pathname.startsWith(`${h}/`))
+const groupOf = (pathname: string) => OWNER_GROUPS.find((g) => g.pages.some((p) => isActive(pathname, p)))?.name
 
 /** Sent after a decision, so the numbers in the menu follow without a reload. */
 export const OTO_CHANGED = "oto:changed"
@@ -119,7 +117,7 @@ function Menu({ pathname, waiting, startGroup, onNavigate, account }: { pathname
                 <Icon name={expanded ? "chev-up" : "chev-down"} className="size-[18px]" />
               </button>
               {expanded && group.pages.map((page) => {
-                const active = isActive(pathname, page.href)
+                const active = isActive(pathname, page)
                 return (
                   <Link
                     key={page.href}

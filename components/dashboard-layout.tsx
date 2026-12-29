@@ -78,6 +78,7 @@ import { Icon } from "@/components/nav-icon"
 import { displayFont } from "@/components/oto/oto-ui"
 import { OwnerHeader } from "@/components/owner/owner-header"
 import { OwnerNav } from "@/components/owner/owner-nav"
+import { otoTheme } from "@/components/oto/oto-ui"
 
 const ROLE_LABELS: Record<string, string> = {
   member: 'Member',
@@ -168,7 +169,6 @@ const adminNavigation = [
 
 const HOST_HREF = "/dashboard/user/host-events"
 /** The System Owner's organizer pages lay out their own edges, for a footer across the full width. */
-const ORGANIZERS_HREF = "/dashboard/organizers/"
 
 const superAdminNavigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -716,6 +716,13 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
   const isVendorRole = isVendor || user?.role === 'vendor'
   const isAuthenticated = Boolean(user)
   const isOwner = getEffectiveRole(user, clubId) === 'system_owner'
+  // On <body>, because dialogs and menus render outside this layout.
+  useEffect(() => {
+    if (!isOwner) return
+    const classes = ["owner-ui", ...otoTheme.split(" ")]
+    document.body.classList.add(...classes)
+    return () => document.body.classList.remove(...classes)
+  }, [isOwner])
 
   // Members also need the resolved feature flags so feature-gated nav items
   // (e.g. Wingman Predictor) are hidden when disabled for the club.
@@ -1125,7 +1132,7 @@ function DashboardLayoutChrome({ children }: DashboardLayoutProps) {
           <ClubFeaturesProvider key={clubId ?? "no-club"} clubId={isAdminRole ? clubId : undefined}>
             <div
               inert={isExpiredMemberForActiveClub && !isExemptFromExpiredOverlay(pathname) ? true : undefined}
-              className={isOwner && pathname.startsWith(ORGANIZERS_HREF) ? "flex min-h-full w-full flex-col" : cn(
+              className={isOwner ? "flex min-h-full w-full min-w-0 flex-col bg-background px-4 pb-8 pt-4 [&:has([data-owner-page])]:!p-0 md:px-6 md:pt-7 lg:px-8" : cn(
               "mx-auto px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 lg:px-10 lg:py-10 max-w-[1600px] relative min-h-full transition-all duration-300 w-full min-w-0 box-border",
               isExpiredMemberForActiveClub && !isExemptFromExpiredOverlay(pathname) && "pointer-events-none select-none filter blur-md opacity-35"
             )}>

@@ -17,6 +17,8 @@
 import { TrendingUp, TrendingDown } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { useOwnerReport } from "./owner/context"
+import { OwnerKpis } from "./owner/owner-kpis"
 import type { SummaryCard } from "./types"
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -53,6 +55,11 @@ export function ReportSummaryCards({
   loading = false,
   cols = 4,
 }: ReportSummaryCardsProps) {
+  if (useOwnerReport()) {
+    const change = (c: SummaryCard) => (c.change === undefined || c.change === null ? undefined : `${c.change >= 0 ? "+" : ""}${c.change.toFixed(1)}%`)
+    return <OwnerKpis loading={loading} count={cols} items={cards.map((c) => ({ label: c.label, value: c.value, hint: [change(c), c.subLabel].filter(Boolean).join(" ") }))} />
+  }
+
   const gridClass = {
     2: "grid-cols-1 sm:grid-cols-2",
     3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",

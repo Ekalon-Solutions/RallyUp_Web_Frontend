@@ -18,7 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { MembershipRenewal } from "@/components/membership-renewal"
 import { useRouter } from "next/navigation"
 import { VolunteerSignUpModal } from "@/components/volunteer/volunteer-signup-modal"
-import { VolunteerProfile } from "@/lib/api"
+import { OwnerProfile } from "@/components/owner/profile/owner-profile"
+import type { SystemOwner, VolunteerProfile } from "@/lib/api"
 import { apiClient } from "@/lib/api"
 import { formatDisplayDate } from "@/lib/utils"
 import { CurrencyPreferenceCard } from "@/components/currency-preference"
@@ -48,6 +49,12 @@ function getClubMemberIdFromUser(u: any, clubId?: string | null): string {
 }
 
 export default function UserProfilePage() {
+  const { user } = useAuth()
+  if (user?.role !== "system_owner") return <SharedProfilePage />
+  return <ProtectedRoute><DashboardLayout><OwnerProfile user={user as SystemOwner} /></DashboardLayout></ProtectedRoute>
+}
+
+function SharedProfilePage() {
   const { user, updateProfile, checkAuth, activeClubId } = useAuth()
   const router = useRouter()
   const [loading, setLoading] = useState(false)

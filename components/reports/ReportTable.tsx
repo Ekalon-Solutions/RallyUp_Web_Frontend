@@ -21,6 +21,11 @@ import { useEffect, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { Empty } from "@/components/oto/review/list-parts"
+import { OtoButton } from "@/components/oto/oto-ui"
+import { ListSkeleton, Pager } from "@/components/owner/parts"
+import { useOwnerReport } from "./owner/context"
+import { PhoneRows, PhoneSort } from "./owner/phone-rows"
 import type { ReportColumn, ReportPaginationMeta } from "./types"
 
 // ─── Sort State ───────────────────────────────────────────────────────────────
@@ -103,6 +108,7 @@ export function ReportTable<T extends Record<string, unknown>>({
   onRowClick,
   showClubColumn,
 }: ReportTableProps<T>) {
+  const owner = useOwnerReport()
 
   // Only display columns not marked as exportOnly
   let visibleColumns = columns.filter((c) => !c.exportOnly)
@@ -185,16 +191,38 @@ export function ReportTable<T extends Record<string, unknown>>({
     return "text-left"
   }
 
+  const ownerEmpty = Boolean(owner) && !loading && data.length === 0
+
   return (
     <div className="flex flex-col">
+      {owner && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+          <p className="min-w-0 flex-1 text-sm leading-5 text-muted-foreground">
+            {loading ? "Loading…" : pagination && pagination.totalItems > 0
+              ? `${((pagination.page - 1) * pagination.limit + 1).toLocaleString()}–${Math.min(pagination.page * pagination.limit, pagination.totalItems).toLocaleString()} of ${pagination.totalItems.toLocaleString()}`
+              : `${data.length} record${data.length === 1 ? "" : "s"}`}
+          </p>
+          <PhoneSort columns={visibleColumns} sort={sort} onSortChange={onSortChange} />
+          {owner.actions}
+        </div>
+      )}
+      {owner && loading && <div className="border-t p-4 md:hidden"><ListSkeleton /></div>}
+      {owner && !loading && data.length > 0 && <PhoneRows columns={visibleColumns} rows={data} rowKey={getRowKey} cell={getCellValue} onRowClick={onRowClick} />}
+      {ownerEmpty && (
+        <div className="border-t p-4">
+          <Empty title="Nothing to show yet" text={emptyMessage}>
+            {owner?.reset && <OtoButton tone="secondary" small onClick={() => owner.reset?.current?.()}>Reset filters</OtoButton>}
+          </Empty>
+        </div>
+      )}
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="overflow-x-auto" ref={scrollRef}>
-        <table className="w-full text-sm table-fixed">
+      <div className={cn("overflow-x-auto", owner && "hidden border-t md:block", ownerEmpty && "md:hidden")} ref={scrollRef}>
+        <table className={cn("w-full text-sm table-fixed", owner && "text-[15px] leading-[22px]")}>
 
           {/* Header */}
           <thead>
-            <tr className="border-b border-border bg-muted/40">
+            <tr className={cn("border-b border-border", !owner && "bg-muted/40")}>
               {visibleColumns.map((col) => {
                 const overrideWidth = columnWidths[col.key]
                 return (
@@ -205,6 +233,7 @@ export function ReportTable<T extends Record<string, unknown>>({
                       alignClass(col.align),
                       !overrideWidth && col.width,
                       col.sortable && onSortChange && "cursor-pointer hover:text-foreground transition-colors",
+                      owner && "whitespace-normal py-2.5 align-bottom text-[13px] font-semibold leading-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground",
                     )}
                     style={overrideWidth ? { width: overrideWidth, minWidth: overrideWidth, maxWidth: overrideWidth } : undefined}
                     onClick={() => handleSortClick(col)}
@@ -293,6 +322,7 @@ export function ReportTable<T extends Record<string, unknown>>({
                         "px-4 py-3 whitespace-nowrap overflow-hidden",
                         alignClass(col.align),
                         !overrideWidth && col.width,
+                        owner && "ra-cell whitespace-normal [overflow-wrap:anywhere]",
                       )}
                       style={overrideWidth ? { width: overrideWidth, minWidth: overrideWidth, maxWidth: overrideWidth } : undefined}
                       >
@@ -308,7 +338,12 @@ export function ReportTable<T extends Record<string, unknown>>({
       </div>
 
       {/* ── Pagination ──────────────────────────────────────────────────── */}
-      {pagination && pagination.totalPages > 1 && (
+      {owner && pagination && !ownerEmpty && (
+        <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2.5">
+          <Pager page={pagination.page} pages={pagination.totalPages} busy={loading} onPage={(p) => onPageChange?.(p)} />
+        </div>
+      )}
+      {!owner && pagination && pagination.totalPages > 1 && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 px-3 sm:px-4 py-3 border-t border-border text-xs sm:text-sm text-muted-foreground">
           <span className="text-center sm:text-left">
             Showing{" "}

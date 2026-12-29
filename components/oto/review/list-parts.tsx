@@ -10,7 +10,7 @@ import { displaySemi, iconButton, menuContent, MenuItem, otoTheme, pageTitle } f
 /** Body of an organizer page, with an optional bar of decisions along the bottom. */
 export function OwnerPage({ footer, children }: { footer?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className={cn(otoTheme, "flex flex-1 flex-col bg-background")}>
+    <div data-owner-page className={cn(otoTheme, "flex min-w-0 flex-1 flex-col bg-background")}>
       <div className="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 pb-8 pt-4 md:gap-5 md:px-6 md:pt-7 lg:px-8">{children}</div>
       {footer}
     </div>
@@ -35,15 +35,20 @@ export function PageTitle({ title, subtitle }: { title: string; subtitle: string
   )
 }
 
-export function Kpis({ items }: { items: { label: string; value: string | number; hint: string }[] }) {
+export interface Kpi { label: string; value: string | number; hint?: string; tone?: "error" | "success" | "warning"; active?: boolean; onClick?: () => void }
+const KPI_TONES = { error: "text-[hsl(var(--oto-error))]", success: "text-[hsl(var(--oto-success))]", warning: "text-[hsl(var(--oto-warning))]" }
+
+/** `onClick` turns a figure into a filter. `phone` keeps them on a phone, two to a row; without it they start at tablet. */
+export function Kpis({ items, phone }: { items: Kpi[]; phone?: boolean }) {
   return (
-    <dl className="hidden grid-cols-2 gap-3 md:grid xl:grid-cols-4">
-      {items.map(({ label, value, hint }) => (
-        <div key={label} className="flex flex-col gap-0.5 rounded-[20px] border bg-card p-4">
+    <dl className={cn("grid-cols-2 gap-3", items.length === 3 ? "md:grid-cols-3" : "xl:grid-cols-4", phone ? "grid" : "hidden md:grid")}>
+      {items.map(({ label, value, hint, tone, active, onClick }) => (
+        <div key={label} className={cn("relative flex min-w-0 flex-col gap-0.5 rounded-[20px] border bg-card p-4", onClick && "transition-colors hover:border-foreground", active && "border-foreground")}>
           <dt className="text-sm leading-5 text-muted-foreground">{label}</dt>
           <dd className="contents">
-            <span className={cn(displaySemi, "text-[34px] leading-9")}>{value}</span>
-            <span className="text-[13px] leading-[18px] text-muted-foreground">{hint}</span>
+            <span className={cn(displaySemi, "text-[28px] leading-8 [overflow-wrap:anywhere] md:text-[34px] md:leading-9", tone && KPI_TONES[tone])}>{value}</span>
+            {hint && <span className="text-[13px] leading-[18px] text-muted-foreground">{hint}</span>}
+            {onClick && <button type="button" aria-label={`Filter by ${label}`} aria-pressed={active} onClick={onClick} className="absolute inset-0 rounded-[20px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground" />}
           </dd>
         </div>
       ))}
@@ -73,7 +78,7 @@ export function Tabs({ label, base, tabs, active, counts }: { label: string; bas
   )
 }
 
-function Chip({ label, icon, value, options, onChange }: { label: string; icon?: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+export function Chip({ label, icon, value, options, onChange }: { label: string; icon?: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={label} className="flex h-9 items-center gap-1.5 rounded-[18px] border border-input px-3.5 text-sm leading-5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground">

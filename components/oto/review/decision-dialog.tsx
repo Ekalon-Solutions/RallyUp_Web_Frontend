@@ -42,7 +42,7 @@ function FieldInput({ field: f, control, disabled }: { field: DecisionField; con
           return (
             <div className="space-y-1">
               <label htmlFor={id} className="flex cursor-pointer items-center gap-2.5 text-[15px] leading-[22px]">
-                <Checkbox {...shared} checked={value === true} onCheckedChange={(v) => onChange(v === true)} className="size-[22px] rounded-md border-input data-[state=checked]:border-primary" />
+                <Checkbox {...shared} checked={value === true} onCheckedChange={(v) => onChange(v === true)} className="size-[22px] rounded-[6px] border-input data-[state=checked]:border-primary" />
                 {f.label}
               </label>
               {help}
@@ -104,7 +104,7 @@ function DecisionDialog({ decision, onClose, onDone }: { decision: Decision; onC
           <div className="flex flex-col gap-3.5 px-6 py-[22px]">
             <div className="flex items-start gap-3">
               <DialogTitle className={cn(displayFont, "flex-1 text-[28px] leading-[30px] tracking-normal [overflow-wrap:anywhere]")}>{decision.title}</DialogTitle>
-              <DialogClose disabled={busy} aria-label="Close" className="rounded-md hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"><Icon name="x" className="size-6" /></DialogClose>
+              <DialogClose disabled={busy} aria-label="Close" className="rounded-[6px] hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"><Icon name="x" className="size-6" /></DialogClose>
             </div>
             <DialogDescription className="text-[15px] leading-[22px] [overflow-wrap:anywhere]">{decision.text}</DialogDescription>
             {fields.map((f) => <FieldInput key={f.name} field={f} control={form.control} disabled={busy} />)}

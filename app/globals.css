@@ -134,6 +134,9 @@ input[type='number'] {
   --input: 60 3.3% 59%; /* #9a9a93 */
   --destructive: 0 73.7% 41.8%; /* #b91c1c */
   --destructive-foreground: 0 0% 100%; /* #ffffff */
+  --secondary: 60 9.1% 91.4%; /* #ebebe7 */
+  --secondary-foreground: 0 0% 3.9%; /* #0a0a0a */
+  --ring: 0 0% 3.9%; /* #0a0a0a */
   --oto-border-strong: 60 3.3% 59%; /* #9a9a93 */
   --oto-paper: 48 38.5% 97.5%; /* #fbfaf6 */
   --oto-warning: 22.7 82.5% 31.4%; /* #92400e */
@@ -162,6 +165,9 @@ input[type='number'] {
   --input: 0 0% 47.8%; /* #7a7a7a */
   --destructive: 9.8 67.9% 47.6%; /* #cc4227 */
   --destructive-foreground: 0 0% 100%; /* #ffffff */
+  --secondary: 0 0% 9%; /* #171717 */
+  --secondary-foreground: 0 0% 100%; /* #ffffff */
+  --ring: 0 0% 100%; /* #ffffff */
   --oto-border-strong: 0 0% 22.7%; /* #3a3a3a */
   --oto-paper: 45 10% 7.8%; /* #161512 */
   --oto-warning: 36.1 87.6% 59%; /* #f2a93b */
@@ -170,6 +176,34 @@ input[type='number'] {
   --oto-error-bg: 12.6 88.5% 55.7% / 0.2; /* #f2542a */
   --oto-success: 137.5 72.2% 59%; /* #4be277 */
   --oto-success-bg: 137.5 72.2% 59% / 0.2; /* #4be277 */
+}
+
+/* On <body> while the System Owner's dashboard is open, so its dialogs and menus follow too. */
+.owner-ui {
+  --radius: 0.875rem;
+}
+.owner-ui.oto-theme { /* over the Poppins class on <body> */
+  font-family: var(--font-hind), sans-serif;
+}
+.owner-ui main h1:not([class*="font-teko"]) {
+  font-family: var(--font-teko);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: 0;
+}
+.owner-ui main h2:not([class*="font-teko"]) {
+  font-family: var(--font-teko);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+}
+@media (min-width: 768px) {
+  .owner-ui main h1:not([class*="font-teko"]) {
+    font-size: 40px;
+    line-height: 44px;
+  }
 }
 
 html.public-page,
@@ -511,4 +545,94 @@ html.dashboard-theme.dark,
   --ra-mid: #7A7A7A;
   --ra-soft: #2A2A2A;
   --ra-line: rgba(255, 255, 255, 0.1);
+}
+/* System Owner: ink and greys, no red accent. */
+.owner-ui .ra-scope {
+  --ra-ink: hsl(var(--foreground));
+  --ra-mid: hsl(var(--muted-foreground));
+  --ra-soft: hsl(var(--border));
+  --ra-line: hsl(var(--border));
+  --ra-accent: hsl(var(--foreground));
+  --ra-mark: hsl(var(--input)); /* chart series that is red for everyone else */
+}
+/* The report pages colour their badges and figures by hand; these map them to the System Owner tag tones. */
+.owner-ui .ra-scope :is(.bg-emerald-100, .bg-green-100) {
+  background-color: hsl(var(--oto-success-bg));
+  color: hsl(var(--oto-success));
+}
+.owner-ui .ra-scope :is(.bg-amber-100, .bg-orange-100, .bg-yellow-100) {
+  background-color: hsl(var(--oto-warning-bg));
+  color: hsl(var(--oto-warning));
+}
+.owner-ui .ra-scope :is(.bg-rose-100, .bg-red-100) {
+  background-color: hsl(var(--oto-error-bg));
+  color: hsl(var(--oto-error));
+}
+.owner-ui .ra-scope :is(.bg-blue-100, .bg-slate-100, .bg-gray-100, .bg-purple-100, .bg-teal-100) {
+  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+.owner-ui .ra-scope .text-emerald-600 { color: hsl(var(--oto-success)); }
+.owner-ui .ra-scope .text-rose-600 { color: hsl(var(--oto-error)); }
+.owner-ui .ra-scope :is(.text-blue-600, .text-purple-600) { color: inherit; }
+.owner-ui .ra-cell .text-xs:not(.rounded-full) {
+  font-size: inherit;
+  line-height: inherit;
+}
+.owner-ui .ra-cell :is(.text-\[10px\], .text-\[11px\]) {
+  font-size: 13px;
+  line-height: 18px;
+}
+.owner-ui .ra-cell .font-mono {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.owner-ui .ra-cell .truncate {
+  overflow: visible;
+  white-space: normal;
+}
+/* Report filters as chips: label and control on one line. */
+.owner-ui .ra-filters .space-y-1\.5 {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  max-width: min(100%, 320px);
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 18px;
+}
+.owner-ui .ra-filters .space-y-1\.5:focus-within {
+  box-shadow: 0 0 0 2px hsl(var(--foreground));
+}
+.owner-ui .ra-filters .space-y-1\.5 > * {
+  margin: 0;
+}
+.owner-ui .ra-filters .space-y-1\.5 label {
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.owner-ui .ra-filters .space-y-1\.5 :is(input, button) {
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px; /* iOS zooms in on anything smaller */
+}
+.owner-ui .ra-filters .space-y-1\.5 input[type="search"] {
+  width: 220px;
+}
+@media (min-width: 768px) {
+  .owner-ui .ra-filters .space-y-1\.5 :is(input, button) {
+    font-size: 14px;
+  }
 }

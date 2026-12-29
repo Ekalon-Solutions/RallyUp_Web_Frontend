@@ -16,7 +16,9 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { useAuth } from "@/contexts/auth-context"
 import { cn } from "@/lib/utils"
+import { OwnerReportShell } from "./owner/owner-report-shell"
 
 // ─── Category Colour Map ──────────────────────────────────────────────────────
 
@@ -71,6 +73,7 @@ export function ReportShell({
   actions,
   className,
 }: ReportShellProps) {
+  const { user } = useAuth()
   const embedded = useContext(EmbeddedReportContext)
   if (embedded) {
     return (
@@ -88,6 +91,10 @@ export function ReportShell({
         <div className="border-t border-[var(--ra-line)]">{children}</div>
       </div>
     )
+  }
+
+  if (user?.role === "system_owner") {
+    return <OwnerReportShell {...{ title, description, filters, summary, actions }}>{children}</OwnerReportShell>
   }
 
   const badgeColour =

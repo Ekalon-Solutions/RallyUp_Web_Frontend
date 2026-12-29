@@ -1,6 +1,7 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { Suspense, useMemo, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useClubSettings } from "@/hooks/useClubSettings"
 import Image from "next/image"
 import { toast } from "sonner"
@@ -16,10 +17,10 @@ import { authorizeReportAccess } from "@/hooks/useReportAuthorization"
 import { resolveExportClubId } from "@/lib/reportHelpers"
 import { apiClient } from "@/lib/api"
 import { DashboardLayout } from "@/components/dashboard-layout"
-import { SystemOwnerClubFilter } from "@/components/reports/SystemOwnerClubFilter"
 import { EmbeddedReportContext } from "@/components/reports/ReportShell"
 import { REPORT_TABS, type TabId } from "@/components/reports/hub/report-tabs"
 import { TabOverview, overviewStartDate } from "@/components/reports/hub/tab-overview"
+import { OwnerReportsHub, groupName } from "@/components/reports/owner/owner-hub"
 import { cn } from "@/lib/utils"
 
 type Download = (p: Record<string, any>) => Promise<{ success: boolean; error?: string }>
@@ -53,6 +54,10 @@ const DOWNLOADERS: Record<string, Download> = {
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
 
 export default function ReportsHubPage() {
+  return <Suspense><ReportsHub /></Suspense>
+}
+
+function ReportsHub() {
   const { user } = useAuth()
   const clubId = useRequiredClubId()
   const { selectedClubId, setSelectedClubId, isSystemOwner } = useSystemOwnerReportScope()
@@ -81,7 +86,9 @@ export default function ReportsHubPage() {
   const [reportByTab, setReportByTab] = useState<Partial<Record<TabId, string>>>({})
   const [exporting, setExporting] = useState(false)
 
-  const tab = tabs.find((t) => t.id === tabId) ?? tabs[0]
+  // A System Owner's reports are pages of their own, so their tab is in the address: Back returns to it.
+  const ownerTab = useSearchParams().get("tab")
+  const tab = tabs.find((t) => t.id === (isSystemOwner ? ownerTab : tabId)) ?? tabs[0]
   const report = tab?.reports.find((r) => r.id === reportByTab[tab.id]) ?? tab?.reports[0]
   const scope = useMemo(() => resolveExportClubId({ clubId, selectedClubId, isSystemOwner }), [clubId, selectedClubId, isSystemOwner])
 
@@ -102,14 +109,27 @@ export default function ReportsHubPage() {
 
   const exportAll = async () => {
     setExporting(true)
+    const toastId = isSystemOwner ? toast.loading(`Preparing all ${groupName(tab)} reports`) : undefined
     let failed = 0
     for (const r of tab.reports) {
       const res = await DOWNLOADERS[r.id]?.({ format: "xlsx", ...scope }).catch(() => ({ success: false }))
       if (!res?.success) failed++
     }
     setExporting(false)
-    if (failed) toast.error(`${failed} of ${tab.reports.length} exports failed`)
-    else toast.success(`Exported ${tab.reports.length} ${tab.label.toLowerCase()} report${tab.reports.length > 1 ? "s" : ""}`)
+    if (failed) toast.error(`${failed} of ${tab.reports.length} exports failed`, { id: toastId })
+    else toast.success(`Exported ${tab.reports.length} ${tab.label.toLowerCase()} report${tab.reports.length > 1 ? "s" : ""}`, { id: toastId })
+  }
+
+  const period = `${fmtDate(overviewStartDate())} – ${fmtDate(new Date().toISOString())}`
+
+  if (isSystemOwner) {
+    return (
+      <DashboardLayout>
+        <OwnerReportsHub {...{ tabs, tab, period, selectedClubId, exporting }} onClubChange={setSelectedClubId} onExportAll={exportAll}>
+          <TabOverview tab={tab.id} accessible={accessible} scope={scope} />
+        </OwnerReportsHub>
+      </DashboardLayout>
+    )
   }
 
   const pills = (
@@ -145,7 +165,6 @@ export default function ReportsHubPage() {
             <p className="mt-2 text-sm text-[var(--ra-mid)]">{tab.description}</p>
           </div>
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 w-full md:w-auto">
-            {isSystemOwner && <SystemOwnerClubFilter selectedClubId={selectedClubId} onChange={setSelectedClubId} />}
             <button
               type="button"
               onClick={exportAll}
@@ -178,7 +197,7 @@ export default function ReportsHubPage() {
         </div>
 
         <p className="text-xs text-[var(--ra-mid)]">
-          Overview covers {fmtDate(overviewStartDate())} – {fmtDate(new Date().toISOString())} · tables below accept their own filters
+          Overview covers {period} · tables below accept their own filters
         </p>
 
         {/* Overview: KPIs + charts, with the club logo watermark behind (shield if the club has no logo) */}

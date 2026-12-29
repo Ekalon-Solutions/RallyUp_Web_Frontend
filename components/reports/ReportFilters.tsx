@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useOwnerReport } from "./owner/context"
 import type { ReportFiltersState, FilterSelectOption } from "./types"
 
 interface ReportFiltersProps {
@@ -149,11 +150,14 @@ export function ReportFilters({
     }
   }
 
+  const ownerReset = useOwnerReport()?.reset
+  if (ownerReset) ownerReset.current = handleReset
+
   return (
-    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3 sm:gap-4 text-sm">
+    <div className="ra-filters flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3 sm:gap-4 text-sm owner:max-w-full owner:flex-row owner:flex-wrap owner:items-center owner:gap-2 owner:sm:items-center owner:sm:gap-2">
       {/* Date Range Filters (Immediate refresh on selection) */}
       {showDateRange && (
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:contents">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:contents owner:contents">
           <div className="space-y-1.5 min-w-0">
             <Label htmlFor="report-filter-from" className="text-xs text-muted-foreground">From Date</Label>
             <Input
@@ -204,10 +208,10 @@ export function ReportFilters({
 
       {/* Search Input (Debounced auto-search + immediate Enter search) */}
       {showSearch && (
-        <div className="space-y-1.5 flex-1 min-w-0 sm:min-w-[200px] w-full">
-          <Label htmlFor="report-filter-search" className="text-xs text-muted-foreground">Search</Label>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <div className="space-y-1.5 flex-1 min-w-0 sm:min-w-[200px] w-full owner:order-first">
+          <Label htmlFor="report-filter-search" className="text-xs text-muted-foreground owner:sr-only">Search</Label>
+          <div className="relative owner:flex owner:items-center owner:gap-1.5">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground owner:static owner:shrink-0 owner:text-foreground" />
             <Input
               id="report-filter-search"
               type="search"
@@ -229,8 +233,8 @@ export function ReportFilters({
       )}
 
       {/* Actions */}
-      <div className="flex items-center gap-2 sm:ml-auto w-full sm:w-auto">
-        <Button type="button" variant="ghost" size="sm" onClick={handleReset} className="flex-1 sm:flex-none">
+      <div className="flex items-center gap-2 sm:ml-auto w-full sm:w-auto owner:w-auto owner:sm:ml-0">
+        <Button type="button" variant="ghost" size="sm" onClick={handleReset} className="flex-1 sm:flex-none owner:h-9 owner:rounded-[18px] owner:border owner:border-input">
           <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
           Reset
         </Button>

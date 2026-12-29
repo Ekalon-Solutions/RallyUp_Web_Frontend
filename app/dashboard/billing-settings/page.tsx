@@ -12,15 +12,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
 import {
-  Settings2,
   Loader2,
   RefreshCw,
   RotateCcw,
   Save,
-  ShieldCheck,
-  IndianRupee,
-  LayoutGrid,
-  Sliders,
   Clock,
   AlertTriangle,
   ArrowLeft,
@@ -33,12 +28,6 @@ import { CONSTRAINT_KEYS, CONSTRAINT_LABELS } from "@/lib/billingConstraints"
 // ── Static reference data ─────────────────────────────────────────────────────
 
 const TIERS   = ["free", "starter", "pro", "enterprise"] as const
-const TIER_COLORS: Record<string, string> = {
-  free:       "text-slate-500",
-  starter:    "text-blue-500",
-  pro:        "text-violet-500",
-  enterprise: "text-amber-500",
-}
 
 const FEATURE_KEYS = [
   "events", "merchandise", "news", "gallery", "polls", "chants", "forum",
@@ -252,13 +241,12 @@ export default function BillingSettingsPage() {
   return (
     <ProtectedRoute>
       <DashboardLayout>
-        <div className="space-y-5 max-w-4xl mx-auto">
+        <div className="space-y-5">
 
           {/* ── Header ──────────────────────────────────────────────── */}
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-black flex items-center gap-2.5">
-                <Settings2 className="h-6 w-6 text-primary shrink-0" />
                 Billing Settings
               </h1>
               <p className="text-muted-foreground text-sm mt-1">
@@ -290,10 +278,10 @@ export default function BillingSettingsPage() {
           {/* ── Tabs ────────────────────────────────────────────────── */}
           <Tabs defaultValue="pricing">
             <TabsList className="h-9">
-              <TabsTrigger value="pricing"   className="text-xs gap-1.5"><IndianRupee className="h-3 w-3" />Pricing</TabsTrigger>
-              <TabsTrigger value="bundles"   className="text-xs gap-1.5"><LayoutGrid className="h-3 w-3" />Feature Bundles</TabsTrigger>
-              <TabsTrigger value="limits"    className="text-xs gap-1.5"><Sliders className="h-3 w-3" />Limits</TabsTrigger>
-              <TabsTrigger value="ops"       className="text-xs gap-1.5"><ShieldCheck className="h-3 w-3" />Operations</TabsTrigger>
+              <TabsTrigger value="pricing"   className="text-xs gap-1.5">Pricing</TabsTrigger>
+              <TabsTrigger value="bundles"   className="text-xs gap-1.5">Feature Bundles</TabsTrigger>
+              <TabsTrigger value="limits"    className="text-xs gap-1.5">Limits</TabsTrigger>
+              <TabsTrigger value="ops"       className="text-xs gap-1.5">Operations</TabsTrigger>
             </TabsList>
 
             {/* ── TAB: Pricing ─────────────────────────────────────── */}
@@ -320,7 +308,7 @@ export default function BillingSettingsPage() {
                   </Button>
                 </div>
 
-                <div className="rounded-xl border overflow-hidden">
+                <div className="rounded-[20px] border bg-card overflow-hidden">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-muted/40 border-b">
@@ -333,7 +321,7 @@ export default function BillingSettingsPage() {
                       {TIERS.map((tier) => (
                         <tr key={tier} className="hover:bg-muted/20 transition-colors">
                           <td className="px-4 py-3">
-                            <span className={cn("font-semibold capitalize", TIER_COLORS[tier])}>{tier}</span>
+                            <span className="font-semibold capitalize">{tier}</span>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1.5 max-w-[140px]">
@@ -386,7 +374,7 @@ export default function BillingSettingsPage() {
                   </Button>
                 </div>
 
-                <div className="rounded-xl border overflow-hidden">
+                <div className="rounded-[20px] border bg-card overflow-hidden">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-muted/40 border-b">
@@ -474,7 +462,7 @@ export default function BillingSettingsPage() {
                     <tr className="bg-muted/40 border-b">
                       <th className="text-left text-xs font-medium text-muted-foreground px-4 py-2.5 min-w-[200px]">Feature</th>
                       {TIERS.map((t) => (
-                        <th key={t} className={cn("text-center text-xs font-semibold px-3 py-2.5 w-24 capitalize", TIER_COLORS[t])}>
+                        <th key={t} className="text-center text-xs font-semibold px-3 py-2.5 w-24 capitalize">
                           {t}
                         </th>
                       ))}
@@ -503,7 +491,7 @@ export default function BillingSettingsPage() {
 
               <div className="flex items-center justify-between">
                 <p className="text-xs text-muted-foreground flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3 text-amber-500" />
+                  <AlertTriangle className="h-3 w-3 text-[hsl(var(--oto-warning))]" />
                   Removing a feature from a tier will affect existing clubs on that tier at next billing run.
                 </p>
                 <Button
@@ -533,7 +521,7 @@ export default function BillingSettingsPage() {
                     <tr className="bg-muted/40 border-b">
                       <th className="text-left text-xs font-medium text-muted-foreground px-4 py-2.5 min-w-[220px]">Constraint</th>
                       {TIERS.map((t) => (
-                        <th key={t} className={cn("text-center text-xs font-semibold px-3 py-2.5 w-28 capitalize", TIER_COLORS[t])}>
+                        <th key={t} className="text-center text-xs font-semibold px-3 py-2.5 w-28 capitalize">
                           {t}
                         </th>
                       ))}

@@ -5,13 +5,13 @@ import { NotificationCenterModal } from "@/components/modals/notification-center
 import { Icon } from "@/components/nav-icon"
 import { iconButton, otoTheme } from "@/components/oto/oto-ui"
 import { cn } from "@/lib/utils"
-import { OWNER_GROUPS } from "./owner-nav"
+import { isActive, OWNER_GROUPS } from "./owner-nav"
 
 const PAGES = OWNER_GROUPS.flatMap((g) => g.pages)
 
 export function OwnerHeader({ pathname, onOpenMenu }: { pathname: string; onOpenMenu: () => void }) {
   const { resolvedTheme, setTheme } = useTheme()
-  const title = PAGES.find((p) => pathname.startsWith(p.href))?.name ?? "Wingman Pro"
+  const title = PAGES.find((p) => isActive(pathname, p))?.name ?? "Wingman Pro"
   return (
     <header className={cn(otoTheme, "shrink-0 border-b bg-background pt-[env(safe-area-inset-top)]")}>
       <div className="flex h-14 items-center gap-2 px-3 md:h-16 md:px-7">

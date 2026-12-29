@@ -7,6 +7,8 @@ import {
 } from "recharts"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { useOwnerReport } from "../owner/context"
+import { OwnerKpis } from "../owner/owner-kpis"
 
 // ─── Formatting ───────────────────────────────────────────────────────────────
 
@@ -56,6 +58,7 @@ export interface Kpi {
 }
 
 export function KpiStrip({ kpis, loading }: { kpis: Kpi[]; loading?: boolean }) {
+  if (useOwnerReport()) return <OwnerKpis loading={loading} count={kpis.length} items={kpis.map((k) => ({ label: k.label, value: k.value, hint: k.sub }))} />
   return (
     <div className={cn("relative z-10 grid grid-cols-2 border-y border-[var(--ra-line)]", kpis.length > 2 ? "lg:grid-cols-4" : "lg:grid-cols-2")}>
       {kpis.map((k, i) => (
@@ -92,15 +95,15 @@ export function ChartSection({
   title, subtitle, legend, children, aside,
 }: { title: string; subtitle?: string; legend?: { label: string; color: string }[]; children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className={cn("grid gap-8", aside && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
-      <div className="min-w-0">
+    <div className={cn("grid gap-8 owner:gap-3", aside && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
+      <div className="min-w-0 owner:rounded-[20px] owner:border owner:bg-card owner:p-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
           <div>
-            <h3 className="text-lg font-black tracking-tight text-[var(--ra-ink)]">{title}</h3>
-            {subtitle && <p className="text-xs text-[var(--ra-mid)] mt-0.5">{subtitle}</p>}
+            <h3 className="text-lg font-black tracking-tight text-[var(--ra-ink)] owner:font-[family-name:var(--font-teko)] owner:text-xl owner:font-semibold owner:leading-[22px] owner:tracking-normal">{title}</h3>
+            {subtitle && <p className="text-xs text-[var(--ra-mid)] mt-0.5 owner:text-sm owner:leading-5">{subtitle}</p>}
           </div>
           {legend && (
-            <div className="flex flex-wrap gap-4 text-xs text-[var(--ra-mid)]">
+            <div className="flex flex-wrap gap-4 text-xs text-[var(--ra-mid)] owner:text-sm">
               {legend.map((l) => (
                 <span key={l.label} className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full" style={{ background: l.color }} />
@@ -124,21 +127,21 @@ export interface BarItem { label: string; value: number; display: string; note?:
 export function BarList({ title, meta, items, empty = "No data yet" }: { title: string; meta?: string; items: BarItem[]; empty?: string }) {
   const max = Math.max(1, ...items.map((i) => i.value))
   return (
-    <div className="relative z-10">
-      <div className="flex items-baseline justify-between gap-2 border-b border-[var(--ra-line)] pb-2 mb-3">
-        <h4 className="text-sm font-bold text-[var(--ra-ink)]">{title}</h4>
+    <div className="relative z-10 owner:rounded-[20px] owner:border owner:bg-card owner:p-4">
+      <div className="flex items-baseline justify-between gap-2 border-b border-[var(--ra-line)] pb-2 mb-3 owner:border-0 owner:pb-0">
+        <h4 className="text-sm font-bold text-[var(--ra-ink)] owner:font-[family-name:var(--font-teko)] owner:text-xl owner:font-semibold owner:leading-[22px]">{title}</h4>
         {meta && <span className="text-[11px] text-[var(--ra-mid)]">{meta}</span>}
       </div>
       {items.length === 0 && <p className="text-xs text-[var(--ra-mid)]">{empty}</p>}
       <div className="space-y-3.5">
         {items.map((it) => (
           <div key={it.label}>
-            <div className="flex items-baseline justify-between gap-2 text-xs">
-              <span className="font-semibold text-[var(--ra-ink)] truncate">{it.label}</span>
-              <span className={cn("tabular-nums shrink-0", it.alert ? "text-[var(--ra-accent)]" : "text-[var(--ra-mid)]")}>{it.display}</span>
+            <div className="flex items-baseline justify-between gap-2 text-xs owner:text-sm">
+              <span className="font-semibold owner:font-normal text-[var(--ra-ink)] truncate">{it.label}</span>
+              <span className={cn("tabular-nums shrink-0 owner:font-semibold owner:text-foreground", it.alert ? "text-[var(--ra-accent)]" : "text-[var(--ra-mid)]")}>{it.display}</span>
             </div>
-            <div className="mt-1.5 h-1 rounded-full bg-[var(--ra-line)]">
-              <div className="h-1 rounded-full" style={{ width: `${(it.value / max) * 100}%`, background: it.alert ? "var(--ra-accent)" : "var(--ra-ink)" }} />
+            <div className="mt-1.5 h-1 rounded-full bg-[var(--ra-line)] owner:h-2">
+              <div className="h-1 rounded-full owner:h-2" style={{ width: `${(it.value / max) * 100}%`, background: it.alert ? "var(--ra-accent)" : "var(--ra-ink)" }} />
             </div>
             {it.note && <p className="mt-1 text-[11px] text-[var(--ra-mid)]">{it.note}</p>}
           </div>
@@ -220,8 +223,8 @@ export function Donut({ items, centerLabel }: { items: { label: string; value: n
           </PieChart>
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xl font-black tabular-nums text-[var(--ra-ink)]">{num(total)}</span>
-          <span className="text-[10px] uppercase tracking-wide text-[var(--ra-mid)]">{centerLabel}</span>
+          <span className="text-xl font-black tabular-nums text-[var(--ra-ink)] owner:font-[family-name:var(--font-teko)] owner:text-[28px] owner:font-semibold owner:leading-7">{num(total)}</span>
+          <span className="text-[10px] uppercase tracking-wide text-[var(--ra-mid)] owner:text-[13px] owner:normal-case owner:tracking-normal">{centerLabel}</span>
         </div>
       </div>
       <div className="flex-1 min-w-0 divide-y divide-[var(--ra-line)]">

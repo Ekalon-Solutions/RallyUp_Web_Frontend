@@ -48,7 +48,7 @@ export interface OtoTagData { tone: keyof typeof TAGS; label: string }
 
 export function OtoTag({ tone, label }: OtoTagData) {
   return (
-    <span className={cn("inline-flex min-h-6 w-fit max-w-full items-center rounded-md px-2 py-px text-[13px] font-semibold leading-[18px]", TAGS[tone])}>{label}</span>
+    <span className={cn("inline-flex min-h-6 w-fit max-w-full items-center rounded-[6px] px-2 py-px [overflow-wrap:break-word] text-[13px] font-semibold leading-[18px]", TAGS[tone])}>{label}</span>
   )
 }
 
