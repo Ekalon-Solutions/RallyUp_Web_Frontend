@@ -120,6 +120,7 @@ function SharedProfilePage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const showSystemAdminProfile = user ? isSystemAdmin(user.role) : false
   const isVendorUser = !!(user && (user.role === "vendor" || (user as any).isVendor))
+  const managesClubs = showSystemAdminProfile || isVendorUser
   const showClubAndVolunteerCards = !showSystemAdminProfile && !isVendorUser
 
   // Derive current club for membership renewal (when applicable)
@@ -429,6 +430,16 @@ function SharedProfilePage() {
     const held = contactTokensRef.current
     const phoneReady = !diff.phoneChanged || (held.phoneToken && held.phoneContact === diff.phoneContact)
     const emailReady = !diff.emailChanged || (held.emailToken && held.email === diff.email)
+
+    // Accounts that manage clubs confirm each new contact with its own code
+    if (managesClubs && diff.phoneChanged && diff.emailChanged) {
+      const steps: ContactChannel[] = []
+      if (!phoneReady) steps.push("phone")
+      if (!emailReady) steps.push("email")
+      if (steps.length) await sendContactOtp(steps, 0)
+      else await saveProfile({ phone: held.phoneToken, email: held.emailToken })
+      return
+    }
 
     // Case 1: Both changed simultaneously -> send OTP ONLY to mobile number and verify it
     if (diff.phoneChanged && diff.emailChanged) {
@@ -798,7 +809,7 @@ function SharedProfilePage() {
                       {contactOtp ? (
                         <div className="rounded-lg border p-4 space-y-3 bg-muted/20">
                           <p className="text-sm">
-                            {memberContactDiff().phoneChanged && memberContactDiff().emailChanged ? (
+                            {!managesClubs && memberContactDiff().phoneChanged && memberContactDiff().emailChanged ? (
                               <>
                                 Both mobile number and email address are being updated. Enter the 6-digit verification code sent to your new mobile number <span className="font-semibold">{contactOtp.target}</span> to verify and save your changes.
                               </>

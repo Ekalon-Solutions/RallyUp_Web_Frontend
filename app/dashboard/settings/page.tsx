@@ -58,13 +58,9 @@ export default function SettingsPage() {
   const [sessionInfo, setSessionInfo] = useState<string | null>(null)
   const otpRole: "user" | "admin" | "system_owner" =
     user?.role === "system_owner" ? "system_owner" : user?.role === "admin" || user?.role === "super_admin" ? "admin" : "user"
-  // OTP must target the SAVED number, never unsaved form edits
   const savedPhone = user?.phoneNumber || ""
   const savedCountry = user?.countryCode || "+91"
   const otpCountryCode = () => (savedCountry.startsWith('+') ? savedCountry : '+' + savedCountry)
-  // The System Owner signs in with these, so they change in My profile, with a code sent to the new one.
-  const contactLocked = user?.role === "system_owner"
-  const phoneDirty = profileForm.phoneNumber !== savedPhone || profileForm.countryCode !== savedCountry
 
   useEffect(() => {
     if (user) {
@@ -80,10 +76,6 @@ export default function SettingsPage() {
   const handleSendOTP = async () => {
     if (!savedPhone) {
       toast.error("Please save a phone number first")
-      return
-    }
-    if (phoneDirty) {
-      toast.error("Save your profile changes before verifying your phone number")
       return
     }
 
@@ -158,9 +150,6 @@ export default function SettingsPage() {
     try {
       const result = await updateProfile({
         name: profileForm.name,
-        email: profileForm.email,
-        phoneNumber: profileForm.phoneNumber,
-        countryCode: profileForm.countryCode
       })
 
       if (result.success) {
@@ -229,9 +218,7 @@ export default function SettingsPage() {
                       id="email"
                       type="email"
                       value={profileForm.email}
-                      onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                      disabled={contactLocked}
-                      required
+                      disabled
                     />
                   </div>
                   <div className="space-y-2">
@@ -240,9 +227,7 @@ export default function SettingsPage() {
                       id="phone"
                       type="tel"
                       value={profileForm.phoneNumber}
-                      onChange={(e) => setProfileForm({ ...profileForm, phoneNumber: e.target.value })}
-                      disabled={contactLocked}
-                      required
+                      disabled
                     />
                   </div>
                   <div className="space-y-2">
@@ -250,15 +235,13 @@ export default function SettingsPage() {
                     <CountryCodeSelect
                       id="countryCode"
                       value={profileForm.countryCode}
-                      onValueChange={(value) => setProfileForm({ ...profileForm, countryCode: value })}
-                      disabled={contactLocked}
+                      onValueChange={() => {}}
+                      disabled
                     />
                   </div>
-                  {contactLocked && (
-                    <p className="text-sm text-muted-foreground">
-                      Change your email or phone in <Link href="/dashboard/user/profile" className="underline">My profile</Link>. We send a code to the new one first.
-                    </p>
-                  )}
+                  <p className="text-sm text-muted-foreground">
+                    Change your email or phone in <Link href="/dashboard/user/profile" className="underline">My profile</Link>. We send a code to the new one first.
+                  </p>
                   <Button type="submit" disabled={loading} className="w-full">
                     {loading ? "Updating..." : "Update Profile"}
                     <Save className="w-4 h-4 ml-2" />
