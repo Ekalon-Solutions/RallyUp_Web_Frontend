@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { SportsNewsFeed } from "@/components/sports-news-feed"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -222,7 +224,7 @@ function UserNewsPageInner() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold">News & Updates</h1>
-              <p className="text-muted-foreground text-sm sm:text-base">Stay informed with the latest news from your club</p>
+              <p className="text-muted-foreground text-sm sm:text-base">The latest from your club and the sports world</p>
             </div>
             {isAdmin && (
               <Button onClick={handleCreateNews} className="w-full sm:w-auto">
@@ -232,6 +234,13 @@ function UserNewsPageInner() {
             )}
           </div>
 
+          <Tabs defaultValue="club">
+          <TabsList>
+            <TabsTrigger value="club">Club news</TabsTrigger>
+            <TabsTrigger value="sports">Sports news</TabsTrigger>
+          </TabsList>
+          <TabsContent value="sports" className="mt-6"><SportsNewsFeed clubId={clubId} /></TabsContent>
+          <TabsContent value="club" className="mt-6 space-y-6">
           {/* Filters and Search */}
           <Card>
             <CardContent className="pt-6">
@@ -477,6 +486,8 @@ function UserNewsPageInner() {
               </div>
             </CardContent>
           </Card>
+          </TabsContent>
+          </Tabs>
         </div>
 
         {/* Create/Edit News Modal */}

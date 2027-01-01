@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { SportsNewsFeed } from "@/components/sports-news-feed"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
@@ -275,6 +277,16 @@ export default function ContentManagementPage() {
             </div>
           </div>
 
+          <Tabs defaultValue="club">
+          <TabsList>
+            <TabsTrigger value="club">Club news</TabsTrigger>
+            <TabsTrigger value="sports">Sports news</TabsTrigger>
+          </TabsList>
+          <TabsContent value="sports" className="mt-6 space-y-4">
+            <p className="text-sm text-muted-foreground">This is what your members see under News › Sports news. Wingman Pro manages its sources.</p>
+            <SportsNewsFeed clubId={clubId} />
+          </TabsContent>
+          <TabsContent value="club" className="mt-6 space-y-6">
           {/* Statistics */}
           {showStats && stats && (
             <Card>
@@ -603,6 +615,8 @@ export default function ContentManagementPage() {
               </CardContent>
             </Card>
           )}
+          </TabsContent>
+          </Tabs>
         </div>
 
         {/* Create/Edit News Modal */}

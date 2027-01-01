@@ -49,6 +49,9 @@ function SportsPick({ value, options, onChange, error }: { value: string[]; opti
 }
 
 /** Adds a source, or edits `source`. */
+/** In a short window the result would stay behind the buttons. */
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" })
+
 export function SourceDialog({ source, sports, onClose, onSaved }: { source?: NewsSource; sports: { value: string; label: string }[]; onClose: () => void; onSaved: () => void }) {
   const { register, control, handleSubmit, trigger, getValues, formState: { errors, isSubmitting } } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -98,9 +101,9 @@ export function SourceDialog({ source, sports, onClose, onSaved }: { source?: Ne
       <Controller control={control} name="every" render={({ field }) => <Pick label="Fetch every" value={field.value} options={EVERY} onChange={field.onChange} disabled={busy} />} />
       <Controller control={control} name="sports" render={({ field }) => <SportsPick value={field.value} options={sports} onChange={field.onChange} error={errors.sports?.message} />} />
       <div role="status" className="empty:hidden">
-        {test && (test.ok
+        {test && <div ref={reveal}>{test.ok
           ? <Notice icon="check" tone="success" title={`Test fetch worked: ${test.titles.length} of ${test.total} ${test.total === 1 ? "story" : "stories"}`}>{test.titles.join(" · ")}</Notice>
-          : <Notice icon="flag" tone="error" title="Couldn’t read this feed">{test.message}</Notice>)}
+          : <Notice icon="flag" tone="error" title="Couldn’t read this feed">{test.message}</Notice>}</div>}
       </div>
       {failure && <Notice role="alert" icon="alert" tone="error" title="That did not go through">{failure}</Notice>}
     </OwnerDialog>

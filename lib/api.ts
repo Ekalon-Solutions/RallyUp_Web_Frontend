@@ -920,6 +920,13 @@ export interface NewsPreview {
   note?: string;
   stories: { id: string; title: string; url: string; publishedAt: string; score: number; tag: string; sources: string[]; merged: number }[];
 }
+/** Outside sports news as one club's members see it. */
+export interface ClubNewsFeed {
+  /** The team the club's feed follows. */
+  teamName?: string;
+  pages: number;
+  stories: (NewsPreview['stories'][number] & { summary?: string; imageUrl?: string })[];
+}
 
 export type OtoStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended' | 'cancel_requested' | 'cancelled';
 export type OtoOrganizerStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended';
@@ -2685,6 +2692,10 @@ class ApiClient {
   async getNewsByUserClub(clubId?: string): Promise<ApiResponse<any>> {
     const endpoint = clubId ? `/news/my-club?clubId=${encodeURIComponent(clubId)}` : '/news/my-club';
     return this.request(endpoint);
+  }
+
+  async getClubNewsFeed(clubId: string, page = 1): Promise<ApiResponse<ClubNewsFeed>> {
+    return this.oto(this.get('/news/feed', { params: { clubId, page } }))
   }
 
   async getNewsById(id: string): Promise<ApiResponse<News>> {

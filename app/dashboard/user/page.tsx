@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DashboardLayout } from "@/components/dashboard-layout"
 import { ProtectedRoute } from "@/components/protected-route"
+import { SportsNewsFeed } from "@/components/sports-news-feed"
 import NewsReadMoreModal from "@/components/modals/news-readmore-modal"
 import { apiClient, Event, News, User, Admin } from "@/lib/api"
 import { toast } from "sonner"
@@ -1027,12 +1028,15 @@ export default function UserDashboardPage() {
           {/* Events and News Tabs - Only show if sections are visible */}
           {(isSectionVisible('events') || isSectionVisible('news')) && (
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className="grid w-full auto-cols-fr grid-flow-col">
                 {isSectionVisible('events') && (
                   <TabsTrigger value="events">Events ({ongoingRegisteredEvents.length})</TabsTrigger>
                 )}
                 {isSectionVisible('news') && (
-                  <TabsTrigger value="news">News & Updates ({news.filter(article => article.isPublished).length})</TabsTrigger>
+                  <>
+                    <TabsTrigger value="news">Club news ({news.filter(article => article.isPublished).length})</TabsTrigger>
+                    <TabsTrigger value="sports">Sports news</TabsTrigger>
+                  </>
                 )}
               </TabsList>
 
@@ -1278,6 +1282,8 @@ export default function UserDashboardPage() {
                   )}
                 </TabsContent>
               )}
+
+              {isSectionVisible('news') && <TabsContent value="sports"><SportsNewsFeed clubId={clubId} /></TabsContent>}
 
               {isSectionVisible('news') && (
                 <TabsContent value="news" className="space-y-4">
