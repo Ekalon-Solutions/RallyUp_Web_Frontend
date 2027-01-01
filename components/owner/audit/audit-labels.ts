@@ -1,6 +1,7 @@
 export const ACTION_LABELS: Record<string, string> = {
   PROMOTE_TO_ADMIN: "Promote to Admin",
   OTO_DECISION: "One-Time Organizer decision",
+  NEWS_FEED_CHANGED: "News feed changed",
   DEMOTE_ADMIN: "Demote Admin",
   PERMISSION_CHANGE: "Permission change",
   ADMIN_ACTIVATED: "Admin activated",

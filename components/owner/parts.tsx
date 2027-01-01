@@ -162,7 +162,7 @@ export function OwnerDialog({ title, description, tag, width = "sm", busy, onClo
             {description && <DialogDescription className="text-[15px] leading-[22px] [overflow-wrap:anywhere]">{description}</DialogDescription>}
             {children}
           </div>
-          {footer && <div className="flex shrink-0 justify-end gap-2.5 border-t px-6 py-3.5 max-sm:[&>*]:flex-1">{footer}</div>}
+          {footer && <div className="flex shrink-0 justify-end gap-2.5 border-t px-6 py-3.5 max-sm:flex-wrap max-sm:[&>*]:flex-1">{footer}</div>}
         </Body>
       </DialogContent>
     </Dialog>

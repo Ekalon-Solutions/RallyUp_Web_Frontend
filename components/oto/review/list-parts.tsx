@@ -86,7 +86,7 @@ export function Chip({ label, icon, value, options, onChange }: { label: string;
         {options.find((o) => o.value === value)?.label}
         <Icon name="chev-down" className="size-[18px]" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className={menuContent}>
+      <DropdownMenuContent align="start" className={cn(menuContent, "max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto")}>
         <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
           {options.map((o) => <DropdownMenuRadioItem key={o.value} value={o.value} className="h-11 cursor-pointer rounded-[10px] text-[15px]">{o.label}</DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>

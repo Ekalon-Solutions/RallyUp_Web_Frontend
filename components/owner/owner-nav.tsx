@@ -34,6 +34,11 @@ export const OWNER_GROUPS: { name: string; icon: string; pages: Page[] }[] = [
     ],
   },
   {
+    name: "Content",
+    icon: "news",
+    pages: [{ name: "News Feed", href: "/dashboard/news-feed" }],
+  },
+  {
     name: "Integrations",
     icon: "plug",
     pages: [

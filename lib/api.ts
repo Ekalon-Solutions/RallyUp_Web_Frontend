@@ -880,6 +880,47 @@ export interface PlatformFeeWaiver {
   createdAt: string;
 }
 
+export interface NewsSourceInput { name: string; url: string; type: 'rss' | 'json'; everyMinutes: number; sports: string[] }
+export interface NewsSource extends NewsSourceInput {
+  id: string;
+  active: boolean;
+  status: 'waiting' | 'healthy' | 'malformed' | 'offline';
+  /** Why the last fetch failed. */
+  problem?: string;
+  lastFetchAt?: string;
+  offlineSince?: string;
+  /** Added in the last 24 hours. */
+  stories: number;
+}
+export interface NewsOverview {
+  sources: NewsSource[];
+  stats: { added: number; yesterday: number; merging: boolean; merged: number; failed: number };
+  attention: number;
+  sports: { value: string; label: string }[];
+}
+export type NewsTest = { ok: true; total: number; titles: string[] } | { ok: false; message: string }
+export type NewsSignal = 'url' | 'entities' | 'time' | 'title'
+export interface NewsSettings {
+  club: number;
+  league: number;
+  general: number;
+  merge: boolean;
+  signals: NewsSignal[];
+  guestChips: boolean;
+  guestPrompt: boolean;
+  pageSize: number;
+  cacheSeconds: number;
+}
+export interface NewsFollow { teamId?: string; teamName: string; sport?: string; leagueName?: string }
+export interface NewsOverride extends Required<NewsFollow> { leagueId: string; changedAt: string }
+export interface NewsClub { id: string; name: string; active: boolean; assigned: NewsFollow | null; override: NewsOverride | null }
+export type NewsViewer = 'member' | 'guest' | 'no-team'
+export interface NewsPreviewInput { settings: NewsSettings; viewer: NewsViewer; clubId?: string; teamIds?: string[] }
+export interface NewsPreview {
+  note?: string;
+  stories: { id: string; title: string; url: string; publishedAt: string; score: number; tag: string; sources: string[]; merged: number }[];
+}
+
 export type OtoStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended' | 'cancel_requested' | 'cancelled';
 export type OtoOrganizerStatus = 'pending' | 'approved' | 'flagged' | 'rejected' | 'closed' | 'suspended';
 export type OtoFlag = 'report' | 'bank' | 'edit';
@@ -3230,6 +3271,64 @@ class ApiClient {
   /** What waits for a decision, for the sidebar. */
   async getOtoWaiting(): Promise<ApiResponse<{ events: number; organizers: number }>> {
     return this.oto(this.get('/system-owner/oto-applications/waiting'))
+  }
+
+  // Outside sports news (System Owner).
+  async getNewsFeed(): Promise<ApiResponse<NewsOverview>> {
+    return this.oto(this.get('/system-owner/news-feed'))
+  }
+
+  async testNewsSource(payload: Pick<NewsSourceInput, 'type' | 'url'>): Promise<ApiResponse<NewsTest>> {
+    return this.oto(this.post('/system-owner/news-feed/sources/test', payload))
+  }
+
+  /** Adds a source, or changes the one with this id. */
+  async saveNewsSource(payload: NewsSourceInput, id?: string): Promise<ApiResponse<unknown>> {
+    return id ? this.put(`/system-owner/news-feed/sources/${id}`, payload) : this.post('/system-owner/news-feed/sources', payload)
+  }
+
+  async switchNewsSource(id: string, active: boolean): Promise<ApiResponse<unknown>> {
+    return this.post(`/system-owner/news-feed/sources/${id}/switch`, { active })
+  }
+
+  async fetchNewsSource(id: string): Promise<ApiResponse<{ added: number; merged: number }>> {
+    return this.oto(this.post(`/system-owner/news-feed/sources/${id}/fetch`))
+  }
+
+  async removeNewsSource(id: string, reason: string): Promise<ApiResponse<unknown>> {
+    return this.post(`/system-owner/news-feed/sources/${id}/remove`, { reason })
+  }
+
+  async getNewsSettings(): Promise<ApiResponse<NewsSettings>> {
+    return this.oto(this.get('/system-owner/news-feed/settings'))
+  }
+
+  async saveNewsSettings(settings: NewsSettings): Promise<ApiResponse<unknown>> {
+    return this.put('/system-owner/news-feed/settings', settings)
+  }
+
+  async previewNews(payload: NewsPreviewInput): Promise<ApiResponse<NewsPreview>> {
+    return this.oto(this.post('/system-owner/news-feed/preview', payload))
+  }
+
+  async getNewsClubs(): Promise<ApiResponse<NewsClub[]>> {
+    return this.oto(this.get('/system-owner/news-feed/clubs'))
+  }
+
+  async getNewsLeagues(sport: string): Promise<ApiResponse<{ id: string; name: string }[]>> {
+    return this.oto(this.get('/system-owner/news-feed/leagues', { params: { sport } }))
+  }
+
+  async getNewsTeams(leagueId: string): Promise<ApiResponse<{ id: string; name: string }[]>> {
+    return this.oto(this.get('/system-owner/news-feed/teams', { params: { leagueId } }))
+  }
+
+  async saveNewsOverride(clubId: string, payload: { leagueId: string; teamId: string }): Promise<ApiResponse<unknown>> {
+    return this.put(`/system-owner/news-feed/overrides/${clubId}`, payload)
+  }
+
+  async removeNewsOverride(clubId: string): Promise<ApiResponse<unknown>> {
+    return this.delete(`/system-owner/news-feed/overrides/${clubId}`)
   }
 
   async getOtoOrganizers(): Promise<ApiResponse<OtoOrganizerRow[]>> {

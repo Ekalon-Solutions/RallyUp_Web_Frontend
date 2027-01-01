@@ -70,7 +70,7 @@ export function DetailRow({ label, children }: { label: string; children: React.
   )
 }
 
-const NOTICE = { neutral: "text-muted-foreground", warning: "text-[hsl(var(--oto-warning))]", error: "text-[hsl(var(--oto-error))]" }
+const NOTICE = { neutral: "text-muted-foreground", warning: "text-[hsl(var(--oto-warning))]", error: "text-[hsl(var(--oto-error))]", success: "text-[hsl(var(--oto-success))]" }
 
 export function Notice({ icon, tone = "neutral", title, children, ...props }: { icon: string; tone?: keyof typeof NOTICE; title: string; children?: React.ReactNode; role?: string }) {
   return (
