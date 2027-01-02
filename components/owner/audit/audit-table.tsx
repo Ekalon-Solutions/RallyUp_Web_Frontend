@@ -14,7 +14,7 @@ export function AuditTable({ label, rows, onOpen, footer }: { label: string; row
   const columns: Column<AuditRow>[] = [
     { id: "at", label: "Timestamp", className: "whitespace-nowrap", cell: (r) => <TwoLines title={shortDate(r.at)} sub={ago(r.at)} /> },
     { id: "actor", label: "Actor", className: "min-w-[112px]", cell: (r) => <TwoLines title={r.actor} sub={r.role} /> },
-    { id: "club", label: "Club", cell: (r) => r.club ?? "—" },
+    { id: "club", label: "Club", className: "min-w-[96px]", cell: (r) => r.club ?? "—" },
     { id: "what", label: "What changed", className: "min-w-[180px]", cell: (r) => <><TwoLines title={r.title} sub={r.description && <span className="line-clamp-3">{r.description}</span>} />{r.tag && <div className="mt-1"><OtoTag {...r.tag} /></div>}</> },
     { id: "values", label: "Old → new", className: "min-w-[92px]", cell: (r) => <span className="line-clamp-4">{r.oldValue} → {r.newValue}</span> },
     { id: "reason", label: "Reason", className: "max-xl:hidden", cell: (r) => <span className="line-clamp-4">{r.reason ?? "—"}</span> },
